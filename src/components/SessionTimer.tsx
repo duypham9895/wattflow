@@ -1,0 +1,245 @@
+import { ChevronDown, Pause, Play, RotateCcw, Sun, Timer } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
+
+interface SessionTimerProps {
+  dayDate: string;
+  durationMin: number;
+  targetPower: string | null;
+  targetHr: string | null;
+  cadenceTarget?: string;
+}
+
+interface WakeLockSentinelLike {
+  release: () => Promise<void>;
+}
+
+function formatClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (hrs > 0) return `${hrs}:${pad(mins)}:${pad(secs)}`;
+  return `${pad(mins)}:${pad(secs)}`;
+}
+
+export function SessionTimer({
+  dayDate,
+  durationMin,
+  targetPower,
+  targetHr,
+  cadenceTarget,
+}: SessionTimerProps) {
+  const { t } = useLanguage();
+  const [expanded, setExpanded] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [wakeLockHeld, setWakeLockHeld] = useState(false);
+
+  const accumulatedMsRef = useRef(0);
+  const startedAtMsRef = useRef<number | null>(null);
+  const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
+
+  const releaseWakeLock = () => {
+    if (wakeLockRef.current) {
+      wakeLockRef.current.release().catch(() => {});
+      wakeLockRef.current = null;
+    }
+    setWakeLockHeld(false);
+  };
+
+  useEffect(() => {
+    setRunning(false);
+    setElapsedSec(0);
+    accumulatedMsRef.current = 0;
+    startedAtMsRef.current = null;
+    setExpanded(false);
+    releaseWakeLock();
+  }, [dayDate]);
+
+  useEffect(() => {
+    if (!running) {
+      releaseWakeLock();
+      return;
+    }
+
+    let cancelled = false;
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
+    };
+    if (nav.wakeLock?.request) {
+      nav.wakeLock
+        .request('screen')
+        .then((sentinel) => {
+          if (cancelled) {
+            sentinel.release().catch(() => {});
+            return;
+          }
+          wakeLockRef.current = sentinel;
+          setWakeLockHeld(true);
+        })
+        .catch(() => {
+          if (!cancelled) setWakeLockHeld(false);
+        });
+    }
+
+    const tick = () => {
+      if (startedAtMsRef.current === null) return;
+      const totalMs = accumulatedMsRef.current + (Date.now() - startedAtMsRef.current);
+      setElapsedSec(Math.floor(totalMs / 1000));
+    };
+
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+      releaseWakeLock();
+    };
+  }, [running]);
+
+  const handleToggleRun = () => {
+    if (running) {
+      if (startedAtMsRef.current !== null) {
+        accumulatedMsRef.current += Date.now() - startedAtMsRef.current;
+        startedAtMsRef.current = null;
+      }
+      setElapsedSec(Math.floor(accumulatedMsRef.current / 1000));
+      setRunning(false);
+    } else {
+      startedAtMsRef.current = Date.now();
+      setRunning(true);
+    }
+  };
+
+  const handleReset = () => {
+    setRunning(false);
+    accumulatedMsRef.current = 0;
+    startedAtMsRef.current = null;
+    setElapsedSec(0);
+  };
+
+  const plannedSeconds = Math.max(60, durationMin * 60);
+  const progressPct = Math.min(100, Math.round((elapsedSec / plannedSeconds) * 100));
+
+  if (!expanded) {
+    return (
+      <div className="border-t border-[var(--rule)] pt-3">
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="wf-btn flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-1 text-left wf-hover-elevated"
+        >
+          <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-[var(--accent-volt)]">
+            <Timer className="h-4 w-4 shrink-0" />
+            <span>{t.today.timer.openBtn}</span>
+          </span>
+          <span className="tabular-nums shrink-0 whitespace-nowrap text-[13px] font-medium text-[var(--text-secondary)]">
+            {durationMin}m
+          </span>
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <section
+      aria-label={t.today.timer.openBtn}
+      className="wf-panel space-y-3 border-t border-[var(--rule)] pt-3.5"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex items-center gap-2 text-[13px] font-semibold text-[var(--text-secondary)]">
+          <Timer className="h-4 w-4 shrink-0 text-[var(--accent-volt)]" />
+          <span className="shrink-0 whitespace-nowrap">{t.today.timer.elapsedLabel}</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded(false)}
+          className="wf-btn inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-[var(--text-secondary)] wf-hover-elevated"
+        >
+          <span>{t.today.timer.collapseBtn}</span>
+          <ChevronDown className="h-4 w-4 shrink-0" />
+        </button>
+      </div>
+
+      {wakeLockHeld && (
+        <p className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-[var(--outdoor-text)]">
+          <Sun className="h-3.5 w-3.5 shrink-0" />
+          <span>{t.today.timer.wakeLockActive}</span>
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-display tabular-nums text-4xl font-bold tracking-tight text-[var(--text-primary)]">
+          {formatClock(elapsedSec)}
+        </p>
+        <p className="tabular-nums whitespace-nowrap text-[13px] font-medium text-[var(--text-secondary)]">
+          {t.today.timer.plannedLabel}: {formatClock(plannedSeconds)}
+        </p>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]"
+      >
+        <div
+          className="wf-progress-bar h-full rounded-full bg-[var(--accent-volt)]"
+          style={{ width: `${progressPct}%` }}
+        />
+      </div>
+
+      {(targetPower || targetHr || cadenceTarget) && (
+        <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+          {targetPower && (
+            <span className="tabular-nums font-semibold text-[var(--accent-volt)]">
+              {targetPower}
+            </span>
+          )}
+          {targetHr && (
+            <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+              {targetHr}
+            </span>
+          )}
+          {cadenceTarget && (
+            <span className="tabular-nums text-[var(--text-secondary)]">
+              {cadenceTarget}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="flex items-center gap-2 pt-1">
+        <button
+          type="button"
+          onClick={handleToggleRun}
+          className={`wf-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 text-[14px] font-bold ${
+            running
+              ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] wf-hover-surface'
+              : 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+          }`}
+        >
+          {running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+          <span>
+            {running
+              ? t.today.timer.pauseBtn
+              : elapsedSec > 0
+                ? t.today.timer.resumeBtn
+                : t.today.timer.startBtn}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleReset}
+          disabled={elapsedSec === 0 && !running}
+          aria-label={t.today.timer.resetBtn}
+          className="wf-btn inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-4 text-[13px] font-semibold text-[var(--text-primary)] disabled:opacity-40 wf-hover-elevated"
+        >
+          <RotateCcw className="h-4 w-4" />
+          <span>{t.today.timer.resetBtn}</span>
+        </button>
+      </div>
+    </section>
+  );
+}

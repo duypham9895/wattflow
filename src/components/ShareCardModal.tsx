@@ -67,17 +67,17 @@ export function ShareCardModal({ dialogRef, payload }: ShareCardModalProps) {
             autoFocus
             onClick={() => dialogRef.current?.close()}
             aria-label={t.progress.closeBtn}
-            className="wf-btn flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+            className="wf-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {previewUrl && (
-          <div className="mx-auto w-56 overflow-hidden rounded-2xl border border-[var(--rule)] bg-[#0B0E11]">
+          <div className="mx-auto w-56 max-w-full border-y border-[var(--rule)] bg-[#0C0D0F]">
             <img
               src={previewUrl}
-              alt="WattFlow 9:16 achievement summary"
+              alt={t.progress.shareModalTitle}
               width={1080}
               height={1920}
               className="aspect-[9/16] h-auto w-full object-contain"
@@ -85,7 +85,7 @@ export function ShareCardModal({ dialogRef, payload }: ShareCardModalProps) {
           </div>
         )}
 
-        <div className={`grid gap-2.5 ${canWebShare ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`grid gap-2.5 border-t border-[var(--rule)] pt-4 ${canWebShare ? 'grid-cols-2' : 'grid-cols-1'}`}>
           <button
             type="button"
             onClick={handleDownload}

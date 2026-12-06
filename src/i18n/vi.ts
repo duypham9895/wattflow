@@ -99,13 +99,28 @@ export interface TranslationSchema {
       rest: string;
     };
     adaptiveHeading: string;
+    adaptiveToggleOpen: string;
+    adaptiveToggleClose: string;
     swapDayBtn: string;
     undoSwapBtn: string;
     swapPickerPrompt: string;
+    swapBlockedLogged: string;
     noRestDaysToSwap: string;
     rainIndoorBtn: string;
     quick30Btn: string;
     restoreWorkoutBtn: string;
+    timer: {
+      openBtn: string;
+      collapseBtn: string;
+      startBtn: string;
+      pauseBtn: string;
+      resumeBtn: string;
+      resetBtn: string;
+      finishBtn: string;
+      elapsedLabel: string;
+      plannedLabel: string;
+      wakeLockActive: string;
+    };
     stravaSyncedBadge: string;
     stravaDuration: string;
     stravaDistance: string;
@@ -180,6 +195,15 @@ export interface TranslationSchema {
     newCycleStartDateLabel: string;
     createCycleBtn: string;
     cancelBtn: string;
+    filters: {
+      groupAria: string;
+      all: string;
+      remaining: string;
+      indoor: string;
+      outdoor: string;
+      emptyFiltered: string;
+      ridesShort: string;
+    };
   };
   zones: {
     heading: string;
@@ -200,10 +224,14 @@ export interface TranslationSchema {
       custom: string;
     };
     saveFtpBtn: string;
+    ftpValidationError: string;
+    toggleFtpFormOpen: string;
+    toggleFtpFormClose: string;
     ftpHistoryTitle: string;
     deleteEntry: string;
     powerZonesTitle: string;
     powerZonesSub: string;
+    spectrumTitle: string;
     enterFtpPrompt: string;
     hrZonesTitle: string;
     hrZonesSub: string;
@@ -226,8 +254,13 @@ export interface TranslationSchema {
   };
   progress: {
     heading: string;
+    subTabs: {
+      analytics: string;
+      settings: string;
+    };
     scopeCurrent: string;
     scopeAllTime: string;
+    scopeGroupAria: string;
     shareCardBtn: string;
     shareModalTitle: string;
     downloadPngBtn: string;
@@ -244,11 +277,22 @@ export interface TranslationSchema {
     stravaGuestNotice: string;
     stravaPopupNote: string;
     kpiWeight: string;
+    kpiWeightDelta: string;
     kpiLost: string;
     kpiLostRemaining: string;
     kpiCompletion: string;
     kpiWPerKg: string;
     noFtpShort: string;
+    paceLabel: string;
+    paceUnit: string;
+    paceOnTrack: string;
+    paceBehind: string;
+    pacePreStart: string;
+    paceMaintSteady: string;
+    paceMaintDrifting: string;
+    paceNeedMore: string;
+    projectedGoalLabel: string;
+    ftpGainLabel: string;
     logWeightTitle: string;
     weightDateLabel: string;
     weightValueLabel: string;
@@ -351,12 +395,12 @@ export const vi: TranslationSchema = {
     },
     cut_12w: {
       title: 'Siết mỡ 12 Tuần',
-      subtitle: '3 khối × 4 tuần · Sweet Spot & Z2 đốt mỡ bền',
+      subtitle: '3 khối × 4 tuần · Sweet Spot & Z2 đốt mỡ đều',
       badge: '12 tuần',
     },
     maintenance_4w: {
       title: 'Duy trì Phong độ (Lặp 4 tuần)',
-      subtitle: '3 tuần đều + 1 tuần Deload lặp vô hạn · Calo bằng đúng TDEE',
+      subtitle: '3 tuần đều + 1 tuần xả tải lặp lại · Calo bằng đúng TDEE',
       badge: 'Lặp 4 tuần',
     },
     performance_12w: {
@@ -372,7 +416,7 @@ export const vi: TranslationSchema = {
   sensorTiers: {
     rpe: {
       title: 'Không cảm biến (RPE)',
-      desc: 'Hướng dẫn hoàn toàn theo nhịp thở và cảm giác gắng sức 1–10.',
+      desc: 'Tập theo nhịp thở và thang gắng sức 1–10.',
     },
     hr: {
       title: 'Dây nhịp tim (HR)',
@@ -405,36 +449,36 @@ export const vi: TranslationSchema = {
     BikeComputer: 'Đồng hồ đạp xe / Tự chỉnh lực',
   },
   auth: {
-    heroTitle: 'Lộ trình đạp xe thông minh cho mọi cấp độ',
+    heroTitle: 'Lên lịch đạp xe, theo dõi cân nặng.',
     heroSub:
-      'Quản lý buổi tập Indoor & Outdoor, tự tính vùng Watt/HR/Calo, đồng bộ Strava và giữ chuỗi tuần bền bỉ.',
+      'Xếp buổi tập trong nhà và ngoài trời theo lịch rảnh, tự chia vùng Watt, nhịp tim, calo và đồng bộ Strava.',
     googleBtn: 'Tiếp tục với Google',
-    magicLinkLabel: 'Hoặc đăng nhập bằng Email Magic Link',
+    magicLinkLabel: 'Hoặc nhận liên kết đăng nhập qua email',
     magicLinkPlaceholder: 'ban@example.com',
     magicLinkBtn: 'Gửi liên kết đăng nhập',
-    magicLinkSent: 'Đã gửi Magic Link. Mở email trên máy này và bấm vào liên kết.',
+    magicLinkSent: 'Đã gửi liên kết qua email. Mở hộp thư trên máy này rồi bấm vào để đăng nhập.',
     guestBtn: 'Dùng thử không cần đăng nhập',
-    guestNote: 'Dữ liệu lưu cục bộ trên máy này và sẵn sàng dùng offline.',
+    guestNote: 'Dữ liệu lưu ngay trên máy này và chạy mượt khi mất mạng.',
     supabaseMissingNote:
-      'Chế độ Cloud đang chờ cấu hình biến môi trường Supabase; bạn vẫn dùng đầy đủ mọi tính năng ở chế độ Offline.',
+      'Đăng nhập và đồng bộ hiện chưa khả dụng. Bạn vẫn có thể dùng và lưu dữ liệu trên máy này.',
     signOutBtn: 'Đăng xuất',
-    signInPromptBtn: 'Đăng nhập để đồng bộ Cloud & Strava',
-    errorGeneric: 'Không thể xác thực lúc này. Thử lại sau vài giây.',
+    signInPromptBtn: 'Đăng nhập để đồng bộ & nối Strava',
+    errorGeneric: 'Chưa thể đăng nhập lúc này. Thử lại sau vài giây.',
   },
   onboarding: {
     stepLabel: 'Bước {step} / 3',
     nextBtn: 'Tiếp tục',
     backBtn: 'Quay lại',
-    finishBtn: 'Khởi tạo lộ trình',
+    finishBtn: 'Tạo lộ trình',
     step1Title: 'Thể trạng & Mục tiêu',
-    step1Sub: 'Dùng để tính chính xác BMR, TDEE, đạm và lộ trình cân nặng.',
+    step1Sub: 'Ước tính lượng calo, đạm mỗi ngày và mục tiêu cân nặng từng tuần.',
     genderLabel: 'Giới tính',
     heightLabel: 'Chiều cao (cm)',
     birthYearLabel: 'Năm sinh',
     currentWeightLabel: 'Cân nặng hiện tại (kg)',
     targetWeightLabel: 'Cân nặng mục tiêu (kg)',
     step2Title: 'Lịch rảnh & Thiết bị',
-    step2Sub: 'Chọn từ 3 đến 6 ngày rảnh mỗi tuần và thiết bị bạn đang có.',
+    step2Sub: 'Chọn 3 đến 6 ngày rảnh trong tuần cùng thiết bị bạn đang dùng.',
     weeklyDaysLabel: 'Các ngày có thể đạp trong tuần',
     weeklyDaysHint: 'Chọn tối thiểu 3 ngày và tối đa 6 ngày.',
     rideModeLabel: 'Hình thức tập',
@@ -457,8 +501,8 @@ export const vi: TranslationSchema = {
     streakWeeks: '{n} tuần',
     deloadBadge: 'Tuần Xả Tải',
     ftpTestBadge: 'Ngày Đo FTP',
-    preStartBanner: 'Lộ trình bắt đầu sau {days} ngày ({date}). Đang xem trước Tuần 1.',
-    postEndBanner: 'Chu kỳ đã hoàn tất vào {date}. Xem lại tổng kết bên dưới.',
+    preStartBanner: 'Còn {days} ngày tới ngày bắt đầu ({date}). Bên dưới là lịch tuần 1.',
+    postEndBanner: 'Chu kỳ đã kết thúc ngày {date}. Xem lại tổng kết bên dưới.',
     backToToday: 'Về hôm nay',
     prevWeek: 'Tuần trước',
     nextWeek: 'Tuần sau',
@@ -468,14 +512,29 @@ export const vi: TranslationSchema = {
       rest: 'NGHỈ PHỤC HỒI',
     },
     adaptiveHeading: 'Điều chỉnh linh hoạt hôm nay',
+    adaptiveToggleOpen: 'Điều chỉnh lịch / Thời tiết',
+    adaptiveToggleClose: 'Thu gọn điều chỉnh',
     swapDayBtn: 'Đổi ngày',
     undoSwapBtn: 'Huỷ đổi ngày',
     swapPickerPrompt: 'Chuyển bài này sang ngày nghỉ nào trong tuần?',
+    swapBlockedLogged: 'Không thể đổi ngày vì buổi tập hoặc ngày nghỉ đã có dữ liệu ghi nhận.',
     noRestDaysToSwap: 'Tuần này không có ngày nghỉ trống để hoán đổi.',
     rainIndoorBtn: 'Trời mưa → Đổi Indoor',
     quick30Btn: 'Rút gọn 30p',
     restoreWorkoutBtn: 'Khôi phục bài gốc',
-    stravaSyncedBadge: 'Synced from Strava',
+    timer: {
+      openBtn: 'Bấm giờ buổi tập',
+      collapseBtn: 'Ẩn đồng hồ',
+      startBtn: 'Bắt đầu',
+      pauseBtn: 'Tạm dừng',
+      resumeBtn: 'Tiếp tục',
+      resetBtn: 'Đặt lại',
+      finishBtn: 'Chốt hoàn thành',
+      elapsedLabel: 'Đã đạp',
+      plannedLabel: 'Mục tiêu',
+      wakeLockActive: 'Giữ màn hình luôn sáng',
+    },
+    stravaSyncedBadge: 'Đã nhập từ Strava',
     stravaDuration: 'Thời gian',
     stravaDistance: 'Quãng đường',
     stravaAvgHr: 'HR TB',
@@ -489,7 +548,7 @@ export const vi: TranslationSchema = {
     durationLabel: 'Thời lượng',
     structureLabel: 'Cấu trúc buổi đạp',
     fuelReminderLabel: 'Dinh dưỡng trước giờ đạp',
-    zoneTargetsHeading: 'Vùng tập cá nhân hoá',
+    zoneTargetsHeading: 'Vùng tập cho bạn',
     powerLabel: 'Công suất (Power)',
     hrLabel: 'Nhịp tim (HR)',
     rpeLabel: 'Cảm giác RPE',
@@ -515,7 +574,7 @@ export const vi: TranslationSchema = {
     notePlaceholder: 'Ví dụ: giữ nhịp tim ổn định, chân hơi mỏi đoạn cuối...',
     savedFeedback: 'Đã lưu',
     seasonRecapTitle: 'Tổng kết Chu kỳ',
-    seasonRecapSub: 'Bạn đã hoàn thành toàn bộ lịch của chu kỳ này.',
+    seasonRecapSub: 'Chu kỳ này đã kết thúc. Xem lại những buổi đã đạp.',
     recapCompletion: 'Buổi hoàn thành',
     recapWeight: 'Thay đổi cân nặng',
     recapFtp: 'FTP & W/kg',
@@ -548,31 +607,31 @@ export const vi: TranslationSchema = {
     threshold: {
       title: 'Threshold Intervals (Z4)',
       gearing: 'Đĩa nhỏ, líp giữa (ERG mode)',
-      rpeText: 'Khá căng (RPE 8/10): chân mỏi rõ cuối mỗi hiệp nhưng không hụt hơi hoàn toàn.',
+      rpeText: 'Khá căng (RPE 8/10): chân mỏi rõ cuối mỗi hiệp nhưng chưa kiệt sức.',
       coachTip: 'Chọn bài Threshold 45-50 phút mức cơ bản. Giữ guồng chân đều khi lực tăng.',
     },
     vo2max: {
       title: 'VO2 Max Intervals (Z5)',
       gearing: 'Đĩa nhỏ, líp giữa (ERG mode)',
-      rpeText: 'Rất nặng trong 2-3 phút ngắn (RPE 9/10), nhịp thở dốc mạnh, nghỉ hồi giữa hiệp.',
+      rpeText: 'Rất nặng trong 2-3 phút ngắn (RPE 9/10), thở dốc mạnh, quay nhẹ lúc nghỉ giữa hiệp.',
       coachTip: 'Chọn bài VO2 Max 45 phút. Hít sâu hết cỡ ở các đoạn nghỉ giữa tổ.',
     },
     deload_indoor_mon: {
       title: 'Đạp nhẹ Xả tải (Deload)',
       gearing: 'Đĩa nhỏ, líp nhẹ-giữa (ERG mode)',
-      rpeText: 'Thoải mái, êm chân (RPE 4/10), hoàn toàn không ép nhịp tim.',
-      coachTip: 'Tuần xả tải giúp cơ thể hấp thụ buổi tập cũ và chuẩn bị cho chu kỳ tăng tải mới.',
+      rpeText: 'Nhẹ chân, êm nhịp (RPE 4/10), không ép nhịp tim.',
+      coachTip: 'Tuần xả tải giúp cơ thể hồi phục sau các tuần nặng trước khi bước vào khối mới.',
     },
     endurance_tue: {
       title: 'Endurance Z2 Đều chân',
       gearing: 'Đĩa nhỏ, líp giữa (ERG mode)',
-      rpeText: 'Dễ chịu (RPE 4-5/10): có thể nói chuyện bình thường trọn câu, mồ hôi ra đều.',
-      coachTip: 'Giữ guồng chân nhẹ và tròn 85-95 rpm để tối ưu đốt mỡ và giảm áp lực khớp gối.',
+      rpeText: 'Dễ chịu (RPE 4-5/10): nói chuyện trọn câu tự nhiên, mồ hôi ra đều.',
+      coachTip: 'Giữ guồng chân tròn 85-95 rpm để đốt mỡ đều và đỡ mỏi khớp gối.',
     },
     rest_wed: {
-      title: 'Nghỉ hoàn toàn & Chuẩn bị xe',
-      rpeText: 'Nghỉ đạp 100%, chỉ giãn cơ nhẹ và hít thở sâu.',
-      coachTip: 'Nếu đạp Hybrid 1 xe, tối nay lắp lại bánh sau để sẵn sàng cho sáng hôm sau.',
+      title: 'Nghỉ đạp & Chuẩn bị xe',
+      rpeText: 'Không lên xe hôm nay, chỉ giãn cơ nhẹ và thở sâu.',
+      coachTip: 'Nếu đạp Hybrid 1 xe, tối nay lắp lại bánh sau để sáng mai ra đường ngay.',
     },
     outdoor_thu_tempo: {
       title: 'Sáng sớm: Z2 + 2×10p Tempo',
@@ -583,29 +642,29 @@ export const vi: TranslationSchema = {
     },
     outdoor_thu_deload: {
       title: 'Sáng sớm Xả tải: 20 km Z2 nhẹ',
-      structure: '10p khởi động + duy trì hoàn toàn Z2 êm chân + 5p thả lỏng',
+      structure: '10p khởi động + giữ trọn Z2 nhẹ chân + 5p thả lỏng',
       fuelReminder: 'Ăn nhẹ 1 quả chuối trước 20 phút, giữ bụng nhẹ.',
       rpeText: 'Rất dễ chịu (RPE 3-4/10), bỏ toàn bộ đoạn Tempo Z3 trong tuần xả tải.',
-      coachTip: 'Tận hưởng không khí buổi sáng, tập trung giữ guồng chân đều 85+ rpm.',
+      coachTip: 'Đạp thong thả buổi sáng, giữ guồng chân đều trên 85 rpm.',
     },
     rest_fri: {
-      title: 'Nghỉ hoàn toàn & Ngủ sớm',
-      rpeText: 'Nghỉ ngơi hoàn toàn để tích sức cho buổi đường dài cuối tuần.',
+      title: 'Nghỉ hẳn & Ngủ sớm',
+      rpeText: 'Giữ chân thật tươi cho buổi đường dài cuối tuần.',
       coachTip: 'Uống đủ nước cả ngày, giãn cơ 15 phút buổi tối và đi ngủ trước 22:00.',
     },
     outdoor_sat_long: {
       title: 'Long Ride Z2 Đốt mỡ Chủ lực',
       structure: '15p khởi động chậm + giữ trọn nhịp tim Z2 đều đặn + 10p thả lỏng cuối buổi',
       fuelReminder: 'Ăn sáng nhẹ trước 25-30p (chuối + bánh mì); nạp thêm ở phút 60 nếu đi > 40 km.',
-      rpeText: 'Ổn định, bền bỉ (RPE 4-5/10): luôn nói chuyện được từng câu trọn vẹn suốt cả cung đường.',
-      coachTip: 'Buổi quan trọng nhất để đốt mỡ bền vững. Đừng đua tốc độ với nhóm khác; giữ đúng vùng Z2.',
+      rpeText: 'Ổn định từ đầu đến cuối (RPE 4-5/10): nói được trọn câu suốt cung đường.',
+      coachTip: 'Đây là buổi đốt mỡ chủ lực trong tuần. Đừng đua tốc độ với nhóm khác; giữ đúng vùng Z2.',
     },
     outdoor_sat_deload: {
       title: 'Long Ride Xả tải (~25 km Z2)',
       structure: '10p khởi động + đạp thư giãn Z1-Z2 khoảng 25 km + 5p thả lỏng',
       fuelReminder: 'Ăn nhẹ trước khi xuất phát 20p và mang 2 bình nước điện giải.',
-      rpeText: 'Thư thái (RPE 3-4/10), cảm giác kết thúc buổi vẫn còn dư sức.',
-      coachTip: 'Giữ nhịp tim thấp hơn thường lệ 5-8 bpm để cơ thể phục hồi hoàn toàn.',
+      rpeText: 'Nhẹ nhàng (RPE 3-4/10), về nhà vẫn thấy còn dư sức.',
+      coachTip: 'Giữ nhịp tim thấp hơn mọi tuần 5-8 bpm để chân hồi phục hẳn.',
     },
     gran_fondo_sat: {
       title: 'Gran Fondo Endurance (50–100 km)',
@@ -623,7 +682,7 @@ export const vi: TranslationSchema = {
     indoor_tempo_equiv: {
       title: 'Trời mưa: Indoor Tempo 50p',
       gearing: 'Đĩa nhỏ, líp giữa (ERG mode)',
-      rpeText: 'Tương đương buổi sáng ngoài trời: khởi động 10p + 2×12p Z3 Tempo (RPE 6-7/10).',
+      rpeText: 'Tương đương buổi sáng ngoài trời: 10p khởi động + 2×12p Z3 Tempo (nghỉ 6p) + 10p thả lỏng (RPE 6-7/10).',
       coachTip: 'Mở quạt mạnh vì đạp trong nhà không có gió trời làm mát.',
     },
     indoor_long_equiv: {
@@ -636,7 +695,7 @@ export const vi: TranslationSchema = {
       title: 'Bài Rút Gọn 30 Phút (Sweet Spot)',
       gearing: 'Đĩa nhỏ, líp giữa (ERG mode)',
       rpeText: 'Gọn mà chất (RPE 7/10): 5p khởi động + 2×8p Sweet Spot (nghỉ 2p) + 7p thả lỏng.',
-      coachTip: 'Dành cho ngày bận rộn: chỉ 30 phút vẫn giữ đủ kích thích trao đổi chất và chuỗi tuần.',
+      coachTip: 'Chỉ có 30 phút hôm nay? Tập gọn bài này để giữ nhịp.',
     },
   },
   plan: {
@@ -663,6 +722,15 @@ export const vi: TranslationSchema = {
     newCycleStartDateLabel: 'Ngày bắt đầu (Thứ 2)',
     createCycleBtn: 'Tạo & Kích hoạt',
     cancelBtn: 'Huỷ',
+    filters: {
+      groupAria: 'Lọc buổi tập theo loại',
+      all: 'Tất cả',
+      remaining: 'Chưa đạp',
+      indoor: 'Indoor',
+      outdoor: 'Outdoor',
+      emptyFiltered: 'Không có buổi phù hợp bộ lọc này.',
+      ridesShort: 'buổi',
+    },
   },
   zones: {
     heading: 'Vùng tập & Dinh dưỡng',
@@ -685,10 +753,14 @@ export const vi: TranslationSchema = {
       custom: 'Đo bổ sung',
     },
     saveFtpBtn: 'Lưu FTP',
+    ftpValidationError: 'Nhập FTP từ 50 đến 600 W.',
+    toggleFtpFormOpen: 'Cập nhật FTP',
+    toggleFtpFormClose: 'Đóng biểu mẫu',
     ftpHistoryTitle: 'Lịch sử các lần đo FTP',
     deleteEntry: 'Xoá',
     powerZonesTitle: '6 Vùng Công Suất (Power)',
-    powerZonesSub: 'Tính tự động theo FTP và đồng bộ thư mục cho {app}.',
+    powerZonesSub: 'Tính tự động theo FTP và khớp với mục bài tập trong {app}.',
+    spectrumTitle: 'Phổ phân bổ vùng tập',
     enterFtpPrompt: 'Nhập FTP ở trên để hiện dải Watt chính xác từng vùng.',
     hrZonesTitle: '5 Vùng Nhịp Tim (HR)',
     hrZonesSub: 'Dùng để kiểm soát cường độ trên đồng hồ hoặc dây đo nhịp tim.',
@@ -721,11 +793,11 @@ export const vi: TranslationSchema = {
       },
       SS: {
         name: 'Sweet Spot (Điểm ngọt)',
-        benefit: 'Hiệu suất cao nhất giữa kích thích tăng FTP và mức mệt tích luỹ.',
+        benefit: 'Cải thiện ngưỡng FTP hiệu quả mà ít gây quá tải.',
       },
       Z4: {
         name: 'Z4 · Ngưỡng Lactate (Threshold)',
-        benefit: 'Đẩy trần công suất bền vững trong 30-60 phút.',
+        benefit: 'Nâng công suất giữ đều suốt 30-60 phút.',
       },
       Z5: {
         name: 'Z5 · VO2max',
@@ -738,7 +810,7 @@ export const vi: TranslationSchema = {
         feel: 'Rất nhẹ, thở bằng mũi thoải mái.',
       },
       Z2: {
-        name: 'Z2 · Đốt mỡ bền vững',
+        name: 'Z2 · Đốt mỡ nền tảng',
         feel: 'Nói chuyện trọn câu tự nhiên, đạp nhiều giờ không đuối.',
       },
       Z3: {
@@ -757,8 +829,13 @@ export const vi: TranslationSchema = {
   },
   progress: {
     heading: 'Tiến độ & Cài đặt',
+    subTabs: {
+      analytics: 'Tiến độ',
+      settings: 'Cài đặt',
+    },
     scopeCurrent: 'Chu kỳ hiện tại',
     scopeAllTime: 'Tất cả thời gian',
+    scopeGroupAria: 'Phạm vi thống kê',
     shareCardBtn: 'Chia sẻ thành tích (Story 9:16)',
     shareModalTitle: 'Thẻ thành tích 9:16',
     downloadPngBtn: 'Lưu ảnh PNG',
@@ -772,27 +849,38 @@ export const vi: TranslationSchema = {
     stravaSyncing: 'Đang kéo hoạt động...',
     stravaLastSync: 'Đồng bộ gần nhất',
     stravaSyncedCount: 'Đã cập nhật {n} buổi tập từ Strava.',
-    stravaGuestNotice: 'Đăng nhập tài khoản Cloud (Google / Magic Link) để liên kết Strava an toàn.',
-    stravaPopupNote: 'Đồng bộ tự động 14 ngày gần nhất (Ride, VirtualRide, GravelRide).',
+    stravaGuestNotice: 'Đăng nhập tài khoản để nối Strava.',
+    stravaPopupNote: 'Đồng bộ 14 ngày gần nhất (Ride, VirtualRide, GravelRide).',
     kpiWeight: 'Cân nặng hiện tại',
+    kpiWeightDelta: 'Biến động cân',
     kpiLost: 'Đã giảm',
     kpiLostRemaining: 'Còn {kg} kg tới mục tiêu',
     kpiCompletion: 'Hoàn thành',
     kpiWPerKg: 'Chỉ số W/kg',
     noFtpShort: 'Chưa đo FTP',
+    paceLabel: 'Nhịp cân (14 ngày)',
+    paceUnit: 'kg/tuần',
+    paceOnTrack: 'Đúng nhịp mục tiêu',
+    paceBehind: 'Chậm hơn mục tiêu',
+    pacePreStart: 'Chu kỳ chưa bắt đầu',
+    paceMaintSteady: 'Cân nặng đang giữ ổn định',
+    paceMaintDrifting: 'Cân nặng đang nhích khỏi mốc',
+    paceNeedMore: 'Ghi ít nhất 2 lần cân cách nhau 3 ngày trong 14 ngày gần nhất để tính nhịp cân.',
+    projectedGoalLabel: 'Dự kiến chạm đích',
+    ftpGainLabel: 'Tăng FTP',
     logWeightTitle: 'Ghi cân nặng',
     weightDateLabel: 'Ngày cân',
     weightValueLabel: 'Cân nặng (kg)',
     saveWeightBtn: 'Ghi cân nặng',
     recentWeightsTitle: 'Lịch sử cân nặng',
     chartTitle: 'Biểu đồ cân nặng',
-    chartSub: 'So sánh cân nặng thực tế với đường mục tiêu thẳng xuống đích.',
+    chartSub: 'So sánh cân nặng thực tế với đường mục tiêu.',
     chartActual: 'Thực tế',
     chartTarget: 'Mục tiêu lý tưởng',
     settingsTitle: 'Hồ sơ & Lịch tập',
     accountTitle: 'Tài khoản & Đồng bộ',
     signedInAs: 'Đang đăng nhập',
-    guestModeLabel: 'Chế độ Offline (Guest)',
+    guestModeLabel: 'Lưu trên máy',
     languageLabel: 'Ngôn ngữ hiển thị',
     genderLabel: 'Giới tính',
     birthYearLabel: 'Năm sinh',
@@ -810,7 +898,7 @@ export const vi: TranslationSchema = {
     importBtn: 'Nhập file JSON',
     importSuccess: 'Đã khôi phục dữ liệu thành công.',
     importError: 'File JSON không hợp lệ hoặc sai định dạng WattFlow.',
-    resetBtn: 'Reset toàn bộ dữ liệu',
+    resetBtn: 'Đặt lại toàn bộ dữ liệu',
     resetDialogTitle: 'Xoá toàn bộ dữ liệu đã lưu?',
     resetDialogBody:
       'Tất cả lịch sử tập, cân nặng, FTP và ghi chú trên máy này sẽ quay về mặc định ban đầu. Bạn nên xuất JSON sao lưu trước khi xoá.',

@@ -9,7 +9,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   CartesianGrid,
   Line,
@@ -75,12 +75,22 @@ export function ProgressTab() {
     resetAllData,
   } = useWattFlow();
 
+  const [view, setView] = useState<'analytics' | 'settings'>('analytics');
   const [scope, setScope] = useState<'current' | 'all'>('current');
   const [weightDate, setWeightDate] = useState(getTodayVN);
   const [weightValue, setWeightValue] = useState(String(currentWeightKg));
   const [importStatus, setImportStatus] = useState<'idle' | 'ok' | 'error'>('idle');
   const [stravaBusy, setStravaBusy] = useState(false);
   const [stravaMsg, setStravaMsg] = useState<string | null>(null);
+  const [birthYearDraft, setBirthYearDraft] = useState(String(data.profile.birthYear));
+  const [heightDraft, setHeightDraft] = useState(String(data.profile.heightCm));
+  const [maxHrDraft, setMaxHrDraft] = useState(String(data.profile.maxHr));
+
+  useEffect(() => {
+    setBirthYearDraft(String(data.profile.birthYear));
+    setHeightDraft(String(data.profile.heightCm));
+    setMaxHrDraft(String(data.profile.maxHr));
+  }, [data.profile.birthYear, data.profile.heightCm, data.profile.maxHr]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const resetDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -94,14 +104,28 @@ export function ProgressTab() {
     [data.logs],
   );
 
+  const chronologicalWeights = useMemo(
+    () => [...data.weightHistory].sort((a, b) => a.date.localeCompare(b.date)),
+    [data.weightHistory],
+  );
   const baselineWeight =
     scope === 'current'
       ? activeCycle.startWeightKg
-      : data.weightHistory[0]?.weightKg ?? activeCycle.startWeightKg;
-  const lostKg = Number((baselineWeight - currentWeightKg).toFixed(1));
+      : chronologicalWeights[0]?.weightKg ?? activeCycle.startWeightKg;
+  const weightDeltaKg = Number((currentWeightKg - baselineWeight).toFixed(1));
+  const weightDeltaColor = weightDeltaKg < 0
+    ? 'text-[var(--outdoor-text)]'
+    : weightDeltaKg > 0 && activeCycle.type.includes('cut')
+      ? 'text-[var(--amber-text)]'
+      : 'text-[var(--text-primary)]';
+  const ftpDelta = useMemo(() => {
+    const entries = [...data.ftpHistory].sort((a, b) => a.date.localeCompare(b.date));
+    return entries.length >= 2 ? entries[entries.length - 1].watts - entries[0].watts : null;
+  }, [data.ftpHistory]);
   const remainingKg = Math.max(
     0,
-    Number((currentWeightKg - activeCycle.targetWeightKg).toFixed(1)),
+    Number(((activeCycle.targetWeightKg >= activeCycle.startWeightKg ? 1 : -1) *
+      (activeCycle.targetWeightKg - currentWeightKg)).toFixed(1)),
   );
   const wPerKg = calcWPerKg(latestFtp, currentWeightKg);
 
@@ -122,13 +146,20 @@ export function ProgressTab() {
         if (offset >= 0 && offset <= totalSpanDays) datesSet.add(entry.date);
       }
 
+      // If no weigh-in is logged on startDate itself, include latest pre-start baseline on Day 0
+      const preStartWeight = [...chronologicalWeights]
+        .reverse()
+        .find((w) => w.date <= activeCycle.startDate)?.weightKg;
+
       const pts: ChartPoint[] = Array.from(datesSet)
         .sort((a, b) => a.localeCompare(b))
         .map((date) => ({
           dayOffset: diffDays(activeCycle.startDate, date),
           date,
           target: getIdealWeightAtDate(date, activeCycle),
-          actual: byDate.get(date) ?? null,
+          actual:
+            byDate.get(date) ??
+            (date === activeCycle.startDate ? (preStartWeight ?? null) : null),
         }));
 
       const q1 = Math.round(totalSpanDays * 0.25);
@@ -168,15 +199,78 @@ export function ProgressTab() {
   }, [data.weightHistory, scope, activeCycle, totalSpanDays, cycleEndDate]);
 
   const yDomain = useMemo<[number, number]>(() => {
-    const values = [activeCycle.startWeightKg, activeCycle.targetWeightKg];
-    for (const w of data.weightHistory) values.push(w.weightKg);
+    const values = chartData.flatMap(({ actual, target }) =>
+      [actual, target].filter((value): value is number => value !== null && Number.isFinite(value)),
+    );
+    if (values.length === 0) return [0, 1];
     return [Math.floor(Math.min(...values) - 1), Math.ceil(Math.max(...values) + 1)];
-  }, [data.weightHistory, activeCycle.startWeightKg, activeCycle.targetWeightKg]);
+  }, [chartData]);
+
+  const today = getTodayVN();
+  const pace = useMemo(() => {
+    const windowStart = addDays(today, -14);
+    // Keep one actual measurement per date. No synthetic daily values enter the rate.
+    const byDate = new Map<string, number>();
+    for (const entry of chronologicalWeights) {
+      if (entry.date >= windowStart && entry.date <= today && Number.isFinite(entry.weightKg)) {
+        byDate.set(entry.date, entry.weightKg);
+      }
+    }
+    const logs = [...byDate].sort(([a], [b]) => a.localeCompare(b));
+    if (logs.length < 2) return null;
+    const [firstDate, firstWeight] = logs[0];
+    const [lastDate, lastWeight] = logs[logs.length - 1];
+    const elapsedDays = diffDays(firstDate, lastDate);
+    if (elapsedDays < 3) return null;
+
+    const weeklyRate = ((lastWeight - firstWeight) / elapsedDays) * 7;
+    const direction = Math.sign(activeCycle.targetWeightKg - activeCycle.startWeightKg);
+    const remaining = activeCycle.targetWeightKg - lastWeight;
+
+    if (today < activeCycle.startDate) {
+      return {
+        status: 'pre_start' as const,
+        weeklyRate,
+        lastDate,
+        projectedDate: null,
+      };
+    }
+
+    if (activeCycle.type === 'maintenance_4w' || direction === 0) {
+      const steady = Math.abs(remaining) <= 0.5 && Math.abs(weeklyRate) <= 0.15;
+      return {
+        status: steady ? ('maint_steady' as const) : ('maint_drifting' as const),
+        weeklyRate,
+        lastDate,
+        projectedDate: null,
+      };
+    }
+    if (remaining * direction <= 0) {
+      return { status: 'on_track' as const, weeklyRate, lastDate, projectedDate: null };
+    }
+    if (weeklyRate * direction <= 0 || today > cycleEndDate) {
+      return { status: 'behind' as const, weeklyRate, lastDate, projectedDate: null };
+    }
+    const daysToGoal = Math.ceil((remaining / weeklyRate) * 7);
+    if (!Number.isFinite(daysToGoal) || daysToGoal > 36525) {
+      return { status: 'behind' as const, weeklyRate, lastDate, projectedDate: null };
+    }
+    const projectedDate = addDays(lastDate, daysToGoal);
+    if (projectedDate < today) {
+      return { status: 'behind' as const, weeklyRate, lastDate, projectedDate: null };
+    }
+    return {
+      status: projectedDate <= cycleEndDate ? ('on_track' as const) : ('behind' as const),
+      weeklyRate,
+      lastDate,
+      projectedDate,
+    };
+  }, [chronologicalWeights, today, activeCycle, cycleEndDate]);
 
   const handleWeightSubmit = (e: FormEvent) => {
     e.preventDefault();
     const num = Number(weightValue);
-    if (!Number.isFinite(num) || num < 35 || num > 220) return;
+    if (!Number.isFinite(num) || num < 35 || num > 220 || weightDate > getTodayVN()) return;
     addWeightEntry({
       date: weightDate || getTodayVN(),
       weightKg: Number(num.toFixed(1)),
@@ -264,21 +358,41 @@ export function ProgressTab() {
   );
 
   return (
-    <div className="space-y-5">
-      {/* Header + Scope Filter */}
+    <div className="wf-panel space-y-5">
+      <div role="group" aria-label={t.progress.heading} className="grid grid-cols-2 border-b border-[var(--rule)]">
+        {(['analytics', 'settings'] as const).map((item) => (
+          <button
+            key={item}
+            type="button"
+            aria-pressed={view === item}
+            aria-controls={`progress-${item}`}
+            onClick={() => setView(item)}
+            className={`wf-btn min-h-[48px] border-b-2 px-3 text-[15px] font-semibold ${
+              view === item
+                ? 'border-[var(--accent-volt)] text-[var(--accent-volt)]'
+                : 'border-transparent text-[var(--text-secondary)] wf-hover-surface'
+            }`}
+          >
+            {t.progress.subTabs[item]}
+          </button>
+        ))}
+      </div>
+      <div id="progress-analytics" hidden={view !== 'analytics'} className="space-y-5">
+      {/* Scope remains selected when switching to settings. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
-          {t.progress.heading}
+        <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+          {t.progress.subTabs.analytics}
         </h1>
         <div
           role="group"
-          className="inline-flex rounded-full bg-[var(--bg-surface)] p-1"
+          aria-label={t.progress.scopeGroupAria}
+          className="inline-flex flex-wrap border border-[var(--rule)] p-1"
         >
           <button
             type="button"
             aria-pressed={scope === 'current'}
             onClick={() => setScope('current')}
-            className={`wf-btn min-h-[36px] rounded-full px-3 text-xs font-semibold ${
+            className={`wf-btn min-h-[44px] px-3 text-[13px] font-semibold ${
               scope === 'current'
                 ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                 : 'text-[var(--text-secondary)]'
@@ -290,7 +404,7 @@ export function ProgressTab() {
             type="button"
             aria-pressed={scope === 'all'}
             onClick={() => setScope('all')}
-            className={`wf-btn min-h-[36px] rounded-full px-3 text-xs font-semibold ${
+            className={`wf-btn min-h-[44px] px-3 text-[13px] font-semibold ${
               scope === 'all'
                 ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                 : 'text-[var(--text-secondary)]'
@@ -301,10 +415,10 @@ export function ProgressTab() {
         </div>
       </div>
 
-      {/* 2x2 KPI Grid */}
-      <section className="grid grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-[var(--bg-surface)] p-4">
-          <p className="text-xs font-medium text-[var(--text-muted)]">
+      {/* One open KPI band, separated by hairlines. */}
+      <section className="grid grid-cols-2 border-y border-[var(--rule)]">
+        <div className="min-w-0 border-r border-[var(--rule)] py-4 pr-4">
+          <p className="text-[13px] font-medium text-[var(--text-muted)]">
             {t.progress.kpiWeight}
           </p>
           <p className="tabular-nums mt-1 text-2xl font-bold text-[var(--text-primary)]">
@@ -312,67 +426,62 @@ export function ProgressTab() {
           </p>
         </div>
 
-        <div className="rounded-2xl bg-[var(--bg-surface)] p-4">
-          <p className="text-xs font-medium text-[var(--text-muted)]">
-            {t.progress.kpiLost}
+        <div className="min-w-0 py-4 pl-4">
+          <p className="text-[13px] font-medium text-[var(--text-muted)]">
+            {t.progress.kpiWeightDelta}
           </p>
-          <p className="tabular-nums mt-1 text-2xl font-bold text-[var(--outdoor-text)]">
-            {lostKg > 0 ? `−${lostKg.toFixed(1)}` : lostKg.toFixed(1)} kg
+          <p className={`tabular-nums mt-1 text-2xl font-bold ${weightDeltaColor}`}>
+            {weightDeltaKg > 0 ? '+' : ''}{weightDeltaKg.toFixed(1)} kg
           </p>
-          <p className="tabular-nums mt-0.5 text-xs text-[var(--text-secondary)]">
+          <p className="tabular-nums mt-0.5 text-[13px] text-[var(--text-secondary)]">
             {t.progress.kpiLostRemaining.replace('{kg}', remainingKg.toFixed(1))}
           </p>
         </div>
 
-        <div className="rounded-2xl bg-[var(--bg-surface)] p-4">
-          <p className="text-xs font-medium text-[var(--text-muted)]">
+        <div className="min-w-0 border-r border-t border-[var(--rule)] py-4 pr-4">
+          <p className="text-[13px] font-medium text-[var(--text-muted)]">
             {t.progress.kpiCompletion}
           </p>
           <p className="tabular-nums mt-1 text-2xl font-bold text-[var(--accent-volt)]">
             {scope === 'current' ? `${completionPercent}%` : `${allLogsCompleted}`}
           </p>
-          <p className="tabular-nums mt-0.5 text-xs text-[var(--text-secondary)]">
+          <p className="tabular-nums mt-0.5 text-[13px] text-[var(--text-secondary)]">
             {scope === 'current'
               ? `${completedRidesCount}/${totalRidesCount}`
               : t.progress.scopeAllTime}
           </p>
         </div>
 
-        <div className="rounded-2xl bg-[var(--bg-surface)] p-4">
-          <p className="text-xs font-medium text-[var(--text-muted)]">
+        <div className="min-w-0 border-t border-[var(--rule)] py-4 pl-4">
+          <p className="text-[13px] font-medium text-[var(--text-muted)]">
             {t.progress.kpiWPerKg}
           </p>
           <p className="tabular-nums mt-1 text-2xl font-bold text-[var(--text-primary)]">
-            {wPerKg !== null ? `${wPerKg.toFixed(2)}` : '—'}
+            {wPerKg !== null ? `${wPerKg.toFixed(2)}` : '--'}
           </p>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+          <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
             {wPerKg !== null ? `${latestFtp} W` : t.progress.noFtpShort}
           </p>
+          {ftpDelta !== null && (
+            <p className="tabular-nums mt-1 text-[13px] text-[var(--text-secondary)]">
+              {t.progress.ftpGainLabel}: {ftpDelta > 0 ? '+' : ''}{ftpDelta}W
+            </p>
+          )}
         </div>
       </section>
 
-      {/* Share Story 9:16 CTA */}
-      <button
-        type="button"
-        onClick={() => shareDialogRef.current?.showModal()}
-        className="wf-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--bg-surface)] px-4 text-sm font-bold text-[var(--accent-volt)] ring-1 ring-[var(--accent-volt)]/40 wf-hover-elevated"
-      >
-        <Share2 className="h-4 w-4" />
-        <span>{t.progress.shareCardBtn}</span>
-      </button>
-
       {/* Recharts Weight Trajectory */}
-      <section className="space-y-3 rounded-2xl bg-[var(--bg-surface)] p-4 sm:p-5">
+      <section className="space-y-3 border-b border-[var(--rule)] pb-5">
         <div>
           <h2 className="text-base font-bold text-[var(--text-primary)]">
             {t.progress.chartTitle}
           </h2>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+          <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
             {t.progress.chartSub}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-[13px]">
           <span className="inline-flex items-center gap-1.5 text-[var(--text-primary)]">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--accent-volt)]" />
             <span>{t.progress.chartActual}</span>
@@ -383,39 +492,39 @@ export function ProgressTab() {
           </span>
         </div>
 
-        <div className="h-[240px] w-full min-w-0">
+        <div className="h-[260px] min-h-[240px] w-full min-w-0">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
               data={chartData}
               margin={{ top: 10, right: 14, left: -8, bottom: 4 }}
             >
-              <CartesianGrid stroke="#242D38" strokeDasharray="3 3" vertical={false} />
+              <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="dayOffset"
                 type="number"
                 domain={[0, maxOffset]}
                 ticks={ticks}
                 tickFormatter={(val: number) => formatDateShort(addDays(originDate, val), lang)}
-                stroke="#8999AC"
-                tick={{ fill: '#A6B4C4', fontSize: 11 }}
+                stroke="var(--text-muted)"
+                tick={{ fill: 'var(--text-secondary)', fontSize: 13 }}
                 tickLine={false}
               />
               <YAxis
-                width={48}
+                width={52}
                 domain={yDomain}
-                stroke="#8999AC"
-                tick={{ fill: '#A6B4C4', fontSize: 11 }}
+                stroke="var(--text-muted)"
+                tick={{ fill: 'var(--text-secondary)', fontSize: 13 }}
                 tickLine={false}
                 axisLine={false}
                 unit="kg"
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#1D242D',
-                  borderColor: '#5C6B7E',
-                  borderRadius: '12px',
-                  color: '#F2F5F8',
-                  fontSize: '12px',
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--rule-ui)',
+                  borderRadius: '4px',
+                  color: 'var(--text-primary)',
+                  fontSize: '13px',
                 }}
                 labelFormatter={(val) => formatDateFull(addDays(originDate, Number(val)), lang)}
                 formatter={(value, name) => [
@@ -426,7 +535,7 @@ export function ProgressTab() {
               <Line
                 type="linear"
                 dataKey="target"
-                stroke="#8999AC"
+                stroke="var(--text-muted)"
                 strokeWidth={2}
                 strokeDasharray="5 5"
                 connectNulls
@@ -434,7 +543,7 @@ export function ProgressTab() {
                 isAnimationActive={false}
               />
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="actual"
                 stroke="#D4F34A"
                 strokeWidth={2.5}
@@ -448,22 +557,68 @@ export function ProgressTab() {
         </div>
       </section>
 
+      {/* The rate uses only dated measurements in the last 14 days. */}
+      <section className="grid gap-2 border-b border-[var(--rule)] pb-5 sm:grid-cols-2">
+        <div>
+          <h2 className="text-[13px] font-semibold text-[var(--text-secondary)]">{t.progress.paceLabel}</h2>
+          <p className="tabular-nums mt-1 text-lg font-bold text-[var(--text-primary)]">
+            {pace
+              ? (() => {
+                  const rounded = Number(pace.weeklyRate.toFixed(1));
+                  const safe = Object.is(rounded, -0) ? 0 : rounded;
+                  return `${safe > 0 ? '+' : ''}${safe.toFixed(1)} ${t.progress.paceUnit}`;
+                })()
+              : '--'}
+          </p>
+          {pace && <p className="tabular-nums text-[13px] text-[var(--text-muted)]">{formatDateFull(pace.lastDate, lang)}</p>}
+        </div>
+        <div className="text-[13px] text-[var(--text-secondary)]">
+          {pace ? (
+            <>
+              <p
+                className={
+                  pace.status === 'on_track' || pace.status === 'maint_steady'
+                    ? 'text-[var(--outdoor-text)]'
+                    : pace.status === 'pre_start'
+                      ? 'text-[var(--text-secondary)]'
+                      : 'text-[var(--amber-text)]'
+                }
+              >
+                {pace.status === 'on_track'
+                  ? t.progress.paceOnTrack
+                  : pace.status === 'maint_steady'
+                    ? t.progress.paceMaintSteady
+                    : pace.status === 'maint_drifting'
+                      ? t.progress.paceMaintDrifting
+                      : pace.status === 'pre_start'
+                        ? t.progress.pacePreStart
+                        : t.progress.paceBehind}
+              </p>
+              {pace.projectedDate && (
+                <p className="tabular-nums mt-1">{t.progress.projectedGoalLabel}: {formatDateFull(pace.projectedDate, lang)}</p>
+              )}
+            </>
+          ) : <p>{t.progress.paceNeedMore}</p>}
+        </div>
+      </section>
+
       {/* Weight Log Form */}
-      <section className="space-y-3 rounded-2xl bg-[var(--bg-surface)] p-4 sm:p-5">
+      <section className="space-y-3 border-b border-[var(--rule)] pb-5">
         <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
           <Scale className="h-4 w-4 text-[var(--accent-volt)]" />
           <h2>{t.progress.logWeightTitle}</h2>
         </div>
 
-        <form onSubmit={handleWeightSubmit} className="grid grid-cols-2 gap-3">
+        <form onSubmit={handleWeightSubmit} className="grid grid-cols-2 gap-3 [&>div]:min-w-0">
           <div className="space-y-1">
-            <label htmlFor="weight-date-input" className="block text-xs font-medium text-[var(--text-secondary)]">
+            <label htmlFor="weight-date-input" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.weightDateLabel}
             </label>
             <input
               id="weight-date-input"
               type="date"
               required
+              max={today}
               value={weightDate}
               onChange={(e) => setWeightDate(e.target.value)}
               className="tabular-nums min-h-[44px] w-full px-3"
@@ -471,7 +626,7 @@ export function ProgressTab() {
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="weight-kg-input" className="block text-xs font-medium text-[var(--text-secondary)]">
+            <label htmlFor="weight-kg-input" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.weightValueLabel}
             </label>
             <input
@@ -498,7 +653,7 @@ export function ProgressTab() {
 
         {sortedWeights.length > 0 && (
           <div className="border-t border-[var(--rule)] pt-3">
-            <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+            <h3 className="mb-1.5 text-[13px] font-semibold text-[var(--text-secondary)]">
               {t.progress.recentWeightsTitle}
             </h3>
             <ul className="divide-y divide-[var(--rule)]">
@@ -511,7 +666,7 @@ export function ProgressTab() {
                     <span className="tabular-nums font-bold text-[var(--text-primary)]">
                       {entry.weightKg.toFixed(1)} kg
                     </span>
-                    <span className="tabular-nums ml-2.5 text-xs text-[var(--text-muted)]">
+                    <span className="tabular-nums ml-2.5 text-[13px] text-[var(--text-muted)]">
                       {formatDateFull(entry.date, lang)}
                     </span>
                   </div>
@@ -520,7 +675,7 @@ export function ProgressTab() {
                       type="button"
                       onClick={() => deleteWeightEntry(entry.id)}
                       aria-label={`${t.zones.deleteEntry} ${entry.weightKg}kg`}
-                      className="wf-btn flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] wf-hover-elevated"
+                      className="wf-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] wf-hover-elevated"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -532,17 +687,67 @@ export function ProgressTab() {
         )}
       </section>
 
+      {/* Share Story 9:16 CTA */}
+      <button
+        type="button"
+        onClick={() => shareDialogRef.current?.showModal()}
+        className="wf-btn flex min-h-[48px] w-full items-center justify-center gap-2 border-y border-[var(--rule)] px-4 text-sm font-bold text-[var(--accent-volt)] wf-hover-elevated"
+      >
+        <Share2 className="h-4 w-4" />
+        <span>{t.progress.shareCardBtn}</span>
+      </button>
+
+      </div>
+      <div id="progress-settings" hidden={view !== 'settings'} className="space-y-5">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+          {t.progress.subTabs.settings}
+        </h1>
+        <section className="space-y-2 border-b border-[var(--rule)] pb-5">
+          <h2 className="text-base font-bold text-[var(--text-primary)]">
+            {t.progress.accountTitle}
+          </h2>
+          {authMode === 'cloud' && sessionEmail ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[13px] text-[var(--text-secondary)]">
+                {t.progress.signedInAs}: <strong className="text-[var(--text-primary)]">{sessionEmail}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => signOutCloud()}
+                className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--bg-elevated)] px-3 text-[13px] font-semibold text-[var(--text-primary)]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>{t.auth.signOutBtn}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[13px] text-[var(--text-secondary)]">
+                {t.progress.guestModeLabel}
+              </span>
+              <button
+                type="button"
+                onClick={openAuthGate}
+                className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--bg-elevated)] px-3 text-[13px] font-semibold text-[var(--accent-volt)]"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>{t.auth.signInPromptBtn}</span>
+              </button>
+            </div>
+          )}
+        </section>
+
       {/* Strava Sync Card */}
-      <section className="space-y-3 rounded-2xl bg-[var(--bg-surface)] p-4 sm:p-5">
+      <section className="space-y-3 border-b border-[var(--rule)] pb-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-bold text-[var(--text-primary)]">
             {t.progress.stravaTitle}
           </h2>
           <span
-            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+            className={`text-right text-[13px] font-semibold ${
               data.stravaConnected
-                ? 'bg-[var(--outdoor-bg)] text-[var(--outdoor-text)]'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+                ? 'text-[var(--outdoor-text)]'
+                : 'text-[var(--text-secondary)]'
             }`}
           >
             {data.stravaConnected
@@ -551,15 +756,15 @@ export function ProgressTab() {
           </span>
         </div>
 
-        <p className="text-xs text-[var(--text-secondary)]">{t.progress.stravaPopupNote}</p>
+        <p className="text-[13px] text-[var(--text-secondary)]">{t.progress.stravaPopupNote}</p>
 
         {authMode !== 'cloud' ? (
           <div className="space-y-2">
-            <p className="text-xs text-[var(--amber-text)]">{t.progress.stravaGuestNotice}</p>
+            <p className="text-[13px] text-[var(--amber-text)]">{t.progress.stravaGuestNotice}</p>
             <button
               type="button"
               onClick={handleStravaConnect}
-              className="wf-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FC4C02] px-4 text-sm font-bold text-[#0B0E11]"
+              className="wf-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FC4C02] px-4 text-sm font-bold text-[#0C0D0F]"
             >
               <span>{t.progress.stravaConnectBtn}</span>
             </button>
@@ -571,7 +776,7 @@ export function ProgressTab() {
                 type="button"
                 disabled={stravaBusy}
                 onClick={handleStravaConnect}
-                className="wf-btn sm:col-span-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FC4C02] px-4 text-sm font-bold text-[#0B0E11] disabled:opacity-60"
+                className="wf-btn sm:col-span-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FC4C02] px-4 text-sm font-bold text-[#0C0D0F] disabled:opacity-60"
               >
                 <span>{t.progress.stravaConnectBtn}</span>
               </button>
@@ -580,9 +785,9 @@ export function ProgressTab() {
                 type="button"
                 disabled={stravaBusy}
                 onClick={handleStravaSync}
-                className="wf-btn sm:col-span-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FC4C02] px-4 text-sm font-bold text-[#0B0E11] disabled:opacity-60"
+                className="wf-btn sm:col-span-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FC4C02] px-4 text-sm font-bold text-[#0C0D0F] disabled:opacity-60"
               >
-                <RefreshCw className={`h-4 w-4 ${stravaBusy ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-4 w-4 ${stravaBusy ? 'animate-spin motion-reduce:animate-none' : ''}`} />
                 <span>{stravaBusy ? t.progress.stravaSyncing : t.progress.stravaSyncBtn}</span>
               </button>
             )}
@@ -590,48 +795,15 @@ export function ProgressTab() {
         )}
 
         {(stravaToast === 'connected' || stravaMsg) && (
-          <p className="rounded-xl bg-[var(--outdoor-bg)] px-3 py-2 text-xs font-medium text-[var(--outdoor-text)]">
+          <p className="border-l-2 border-[var(--outdoor)] pl-3 py-2 text-[13px] font-medium text-[var(--outdoor-text)]">
             {stravaToast === 'connected' ? t.progress.stravaConnectedStatus : stravaMsg}
           </p>
         )}
       </section>
 
       {/* Account, Profile & Schedule Settings */}
-      <section className="space-y-4 rounded-2xl bg-[var(--bg-surface)] p-4 sm:p-5">
-        <div className="space-y-2 border-b border-[var(--rule)] pb-4">
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
-            {t.progress.accountTitle}
-          </h2>
-          {authMode === 'cloud' && sessionEmail ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-[var(--text-secondary)]">
-                {t.progress.signedInAs}: <strong className="text-[var(--text-primary)]">{sessionEmail}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => signOutCloud()}
-                className="wf-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[var(--bg-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)]"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>{t.auth.signOutBtn}</span>
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-[var(--text-secondary)]">
-                {t.progress.guestModeLabel}
-              </span>
-              <button
-                type="button"
-                onClick={openAuthGate}
-                className="wf-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[var(--bg-elevated)] px-3 text-xs font-semibold text-[var(--accent-volt)]"
-              >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>{t.auth.signInPromptBtn}</span>
-              </button>
-            </div>
-          )}
-        </div>
+      <section className="space-y-4">
+
 
         <h2 className="text-base font-bold text-[var(--text-primary)]">
           {t.progress.settingsTitle}
@@ -649,7 +821,7 @@ export function ProgressTab() {
                 updateProfile({ preferredLang: 'vi' });
               }}
               aria-pressed={lang === 'vi'}
-              className={`wf-btn min-h-[38px] min-w-[48px] rounded-full px-3 text-sm font-semibold ${
+              className={`wf-btn min-h-[44px] min-w-[48px] rounded-full px-3 text-sm font-semibold ${
                 lang === 'vi'
                   ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                   : 'text-[var(--text-secondary)]'
@@ -664,7 +836,7 @@ export function ProgressTab() {
                 updateProfile({ preferredLang: 'en' });
               }}
               aria-pressed={lang === 'en'}
-              className={`wf-btn min-h-[38px] min-w-[48px] rounded-full px-3 text-sm font-semibold ${
+              className={`wf-btn min-h-[44px] min-w-[48px] rounded-full px-3 text-sm font-semibold ${
                 lang === 'en'
                   ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                   : 'text-[var(--text-secondary)]'
@@ -677,10 +849,10 @@ export function ProgressTab() {
 
         {/* Weekly Days */}
         <div className="space-y-1.5">
-          <span className="block text-xs font-medium text-[var(--text-secondary)]">
+          <span className="block text-[13px] font-medium text-[var(--text-secondary)]">
             {t.progress.weeklyDaysLabel} ({data.profile.weeklyDays.length}/6)
           </span>
-          <div className="grid grid-cols-7 gap-1">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-2">
             {ALL_DAYS.map((d) => {
               const active = data.profile.weeklyDays.includes(d);
               return (
@@ -689,7 +861,7 @@ export function ProgressTab() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => toggleWeeklyDay(d)}
-                  className={`wf-btn min-h-[42px] rounded-lg text-xs font-bold ${
+                  className={`wf-btn min-h-[44px] rounded-lg text-[13px] font-bold ${
                     active
                       ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                       : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
@@ -702,9 +874,9 @@ export function ProgressTab() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 [&>div]:min-w-0">
           <div className="space-y-1">
-            <label htmlFor="st-gender" className="block text-xs font-medium text-[var(--text-secondary)]">
+            <label htmlFor="st-gender" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.genderLabel}
             </label>
             <select
@@ -719,7 +891,7 @@ export function ProgressTab() {
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="st-birth-year" className="block text-xs font-medium text-[var(--text-secondary)]">
+            <label htmlFor="st-birth-year" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.birthYearLabel}
             </label>
             <input
@@ -728,17 +900,22 @@ export function ProgressTab() {
               inputMode="numeric"
               min={1940}
               max={2012}
-              value={data.profile.birthYear}
+              value={birthYearDraft}
               onChange={(e) => {
-                const n = Math.round(Number(e.target.value));
-                if (n >= 1940 && n <= 2012) updateProfile({ birthYear: n });
+                const raw = e.target.value;
+                setBirthYearDraft(raw);
+                const n = Math.round(Number(raw));
+                if (raw.trim() !== '' && Number.isFinite(n) && n >= 1940 && n <= 2012) {
+                  updateProfile({ birthYear: n });
+                }
               }}
+              onBlur={() => setBirthYearDraft(String(data.profile.birthYear))}
               className="tabular-nums min-h-[44px] w-full px-3"
             />
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="st-height" className="block text-xs font-medium text-[var(--text-secondary)]">
+            <label htmlFor="st-height" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.heightLabel}
             </label>
             <input
@@ -747,17 +924,22 @@ export function ProgressTab() {
               inputMode="numeric"
               min={120}
               max={220}
-              value={data.profile.heightCm}
+              value={heightDraft}
               onChange={(e) => {
-                const n = Math.round(Number(e.target.value));
-                if (n >= 120 && n <= 220) updateProfile({ heightCm: n });
+                const raw = e.target.value;
+                setHeightDraft(raw);
+                const n = Math.round(Number(raw));
+                if (raw.trim() !== '' && Number.isFinite(n) && n >= 120 && n <= 220) {
+                  updateProfile({ heightCm: n });
+                }
               }}
+              onBlur={() => setHeightDraft(String(data.profile.heightCm))}
               className="tabular-nums min-h-[44px] w-full px-3"
             />
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="st-max-hr" className="block text-xs font-medium text-[var(--text-secondary)]">
+            <label htmlFor="st-max-hr" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.maxHrLabel}
             </label>
             <input
@@ -766,17 +948,22 @@ export function ProgressTab() {
               inputMode="numeric"
               min={120}
               max={230}
-              value={data.profile.maxHr}
+              value={maxHrDraft}
               onChange={(e) => {
-                const n = Math.round(Number(e.target.value));
-                if (n >= 120 && n <= 230) updateProfile({ maxHr: n });
+                const raw = e.target.value;
+                setMaxHrDraft(raw);
+                const n = Math.round(Number(raw));
+                if (raw.trim() !== '' && Number.isFinite(n) && n >= 120 && n <= 230) {
+                  updateProfile({ maxHr: n });
+                }
               }}
+              onBlur={() => setMaxHrDraft(String(data.profile.maxHr))}
               className="tabular-nums min-h-[44px] w-full px-3"
             />
           </div>
 
-          <div className="space-y-1">
-            <label htmlFor="st-ride-mode" className="block text-xs font-medium text-[var(--text-secondary)]">
+          <div className="col-span-2 sm:col-span-1 space-y-1">
+            <label htmlFor="st-ride-mode" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.rideModeLabel}
             </label>
             <select
@@ -791,8 +978,8 @@ export function ProgressTab() {
             </select>
           </div>
 
-          <div className="space-y-1">
-            <label htmlFor="st-sensor-tier" className="block text-xs font-medium text-[var(--text-secondary)]">
+          <div className="col-span-2 sm:col-span-1 space-y-1">
+            <label htmlFor="st-sensor-tier" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.sensorTierLabel}
             </label>
             <select
@@ -808,7 +995,7 @@ export function ProgressTab() {
           </div>
 
           <div className="col-span-2 space-y-1">
-            <label htmlFor="st-indoor-app" className="block text-xs font-medium text-[var(--text-secondary)]">
+            <label htmlFor="st-indoor-app" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.indoorAppLabel}
             </label>
             <select
@@ -827,14 +1014,14 @@ export function ProgressTab() {
         </div>
 
         {data.profile.rideMode === 'hybrid' && (
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl bg-[var(--bg-elevated)] px-3 py-2">
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 border-y border-[var(--rule)] py-3">
             <input
               type="checkbox"
               checked={data.profile.clusterHybrid}
               onChange={(e) => updateProfile({ clusterHybrid: e.target.checked })}
               className="h-5 w-5 shrink-0"
             />
-            <span className="text-xs font-medium text-[var(--text-primary)]">
+            <span className="text-[13px] font-medium text-[var(--text-primary)]">
               {t.progress.clusterHybridLabel}
             </span>
           </label>
@@ -871,16 +1058,18 @@ export function ProgressTab() {
             type="file"
             accept=".json,application/json"
             onChange={handleFileChange}
+            tabIndex={-1}
+            aria-hidden="true"
             className="sr-only"
           />
 
           {importStatus === 'ok' && (
-            <p className="rounded-xl bg-[var(--outdoor-bg)] px-3 py-2 text-xs font-medium text-[var(--outdoor-text)]">
+            <p className="border-l-2 border-[var(--outdoor)] pl-3 py-2 text-[13px] font-medium text-[var(--outdoor-text)]">
               {t.progress.importSuccess}
             </p>
           )}
           {importStatus === 'error' && (
-            <p className="rounded-xl bg-[#2A1417] px-3 py-2 text-xs font-medium text-[var(--danger)]">
+            <p className="border-l-2 border-[var(--danger)] pl-3 py-2 text-[13px] font-medium text-[var(--danger)]">
               {t.progress.importError}
             </p>
           )}
@@ -897,6 +1086,8 @@ export function ProgressTab() {
           </div>
         </div>
       </section>
+
+      </div>
 
       <ShareCardModal dialogRef={shareDialogRef} payload={sharePayload} />
 

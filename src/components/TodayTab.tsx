@@ -4,6 +4,7 @@ import {
   Award,
   Bike,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -19,7 +20,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { buildSeasonSummary } from '../data/cycleGenerator';
 import { useLanguage } from '../i18n/LanguageContext';
-import { useWattFlow } from '../store/useWattFlowStore';
+import { hasDayActivity, useWattFlow } from '../store/useWattFlowStore';
 import type { DayKey, PlannedDay } from '../types/wattflow';
 import {
   diffDays,
@@ -32,6 +33,7 @@ import {
   formatTargetPowerRange,
 } from '../utils/physiology';
 import { NewCycleModal } from './NewCycleModal';
+import { SessionTimer } from './SessionTimer';
 
 interface TodayTabProps {
   selectedDayKey: DayKey;
@@ -45,21 +47,21 @@ interface TodayTabProps {
 function getTypeStyle(type: PlannedDay['type']) {
   if (type === 'indoor') {
     return {
-      accentBar: 'bg-[var(--indoor)]',
-      pillBg: 'bg-[var(--indoor-bg)] text-[var(--indoor-text)]',
+      leftBorder: 'border-l-[var(--indoor)]',
+      labelClass: 'text-[var(--indoor-text)]',
       icon: Zap,
     };
   }
   if (type === 'outdoor') {
     return {
-      accentBar: 'bg-[var(--outdoor)]',
-      pillBg: 'bg-[var(--outdoor-bg)] text-[var(--outdoor-text)]',
+      leftBorder: 'border-l-[var(--outdoor)]',
+      labelClass: 'text-[var(--outdoor-text)]',
       icon: Bike,
     };
   }
   return {
-    accentBar: 'bg-[var(--recovery)]',
-    pillBg: 'bg-[var(--recovery-bg)] text-[var(--recovery-text)]',
+    leftBorder: 'border-l-[var(--recovery)]',
+    labelClass: 'text-[var(--recovery-text)]',
     icon: Sparkles,
   };
 }
@@ -99,13 +101,18 @@ export function TodayTab({
 
   const [noteDraft, setNoteDraft] = useState(log.note ?? '');
   const [savedFlag, setSavedFlag] = useState(false);
+  const [adaptiveOpen, setAdaptiveOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
   const newCycleRef = useRef<HTMLDialogElement | null>(null);
 
   useEffect(() => {
-    setNoteDraft(log.note ?? '');
     setSavedFlag(false);
+    setAdaptiveOpen(false);
     setSwapOpen(false);
+  }, [selectedDay.date]);
+
+  useEffect(() => {
+    setNoteDraft(log.note ?? '');
   }, [selectedDay.date, log.note]);
 
   const sensorTier = data.profile.sensorTier;
@@ -130,9 +137,37 @@ export function TodayTab({
   const restDaysInWeek = currentWeek.days.filter(
     (d) => d.type === 'rest' && d.dayOfWeek !== selectedDay.dayOfWeek,
   );
-  const weekHasSwaps = activeCycle.customSwaps.swappedPairs.some(
+  const selectedDayHasActivity = hasDayActivity(log);
+  const availableRestDays = restDaysInWeek.filter(
+    (d) => !hasDayActivity(getLog(d.date)),
+  );
+  const weekPairs = activeCycle.customSwaps.swappedPairs.filter(
     (s) => s.weekNumber === currentWeek.weekNumber,
   );
+  const weekHasSwaps = weekPairs.length > 0;
+  const undoBlocked = weekPairs.some((pair) => {
+    const fDate = currentWeek.days.find((d) => d.dayOfWeek === pair.fromDay)?.date;
+    const tDate = currentWeek.days.find((d) => d.dayOfWeek === pair.toDay)?.date;
+    return Boolean(
+      (fDate && hasDayActivity(getLog(fDate))) ||
+        (tDate && hasDayActivity(getLog(tDate))),
+    );
+  });
+
+  const canSwapSelected =
+    selectedDay.type !== 'rest' &&
+    !selectedDayHasActivity &&
+    availableRestDays.length > 0;
+  const canRainIndoor =
+    selectedDay.originalType === 'outdoor' &&
+    data.profile.rideMode !== 'outdoor' &&
+    !selectedDay.rainMode;
+  const canQuick30 =
+    selectedDay.type !== 'rest' &&
+    !selectedDay.isDeload &&
+    selectedDay.archetype !== 'recovery_sun' &&
+    data.profile.rideMode !== 'outdoor' &&
+    !selectedDay.rainMode;
 
   const seasonSummary =
     dateStatus === 'after_end'
@@ -175,9 +210,9 @@ export function TodayTab({
     : null;
 
   return (
-    <div className="space-y-4">
+    <div className="wf-panel space-y-5">
       {dateStatus === 'before_start' && (
-        <div className="rounded-2xl bg-[var(--indoor-bg)] px-4 py-3 text-sm text-[var(--indoor-text)]">
+        <div className="border-l-2 border-[var(--indoor)] pl-3 text-[13px] leading-relaxed text-[var(--indoor-text)]">
           {t.today.preStartBanner
             .replace('{days}', String(daysUntilStart))
             .replace('{date}', formatDateFull(activeCycle.startDate, lang))}
@@ -188,35 +223,35 @@ export function TodayTab({
         <section className="space-y-3 rounded-2xl border border-[var(--accent-volt)]/40 bg-[var(--bg-surface)] p-4 sm:p-5">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-lg font-bold text-[var(--accent-volt)]">
+              <h2 className="font-display text-lg font-bold text-[var(--accent-volt)]">
                 {t.today.seasonRecapTitle}
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="text-[13px] text-[var(--text-secondary)]">
                 {t.today.postEndBanner.replace('{date}', formatDateFull(endIso, lang))}
               </p>
             </div>
             <Award className="h-6 w-6 shrink-0 text-[var(--accent-volt)]" />
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-xl bg-[var(--bg-elevated)] p-2.5">
-              <p className="text-[11px] text-[var(--text-muted)]">{t.today.recapCompletion}</p>
-              <p className="tabular-nums text-base font-bold text-[var(--text-primary)]">
+          <div className="grid grid-cols-3 divide-x divide-[var(--rule)] border-y border-[var(--rule)] py-3">
+            <div className="pr-3">
+              <p className="text-[13px] text-[var(--text-muted)]">{t.today.recapCompletion}</p>
+              <p className="tabular-nums text-[17px] font-bold text-[var(--text-primary)]">
                 {seasonSummary.completedRides}/{seasonSummary.totalRides}
               </p>
             </div>
-            <div className="rounded-xl bg-[var(--bg-elevated)] p-2.5">
-              <p className="text-[11px] text-[var(--text-muted)]">{t.today.recapWeight}</p>
-              <p className="tabular-nums text-base font-bold text-[var(--outdoor-text)]">
+            <div className="px-3">
+              <p className="text-[13px] text-[var(--text-muted)]">{t.today.recapWeight}</p>
+              <p className="tabular-nums text-[17px] font-bold text-[var(--outdoor-text)]">
                 {seasonSummary.weightChangeKg <= 0
                   ? `${seasonSummary.weightChangeKg.toFixed(1)} kg`
                   : `+${seasonSummary.weightChangeKg.toFixed(1)} kg`}
               </p>
             </div>
-            <div className="rounded-xl bg-[var(--bg-elevated)] p-2.5">
-              <p className="text-[11px] text-[var(--text-muted)]">{t.today.recapFtp}</p>
-              <p className="tabular-nums text-base font-bold text-[var(--text-primary)]">
-                {seasonSummary.endFtp ? `${seasonSummary.endFtp}W` : '—'}
+            <div className="pl-3">
+              <p className="text-[13px] text-[var(--text-muted)]">{t.today.recapFtp}</p>
+              <p className="tabular-nums text-[17px] font-bold text-[var(--text-primary)]">
+                {seasonSummary.endFtp ? `${seasonSummary.endFtp}W` : '--'}
               </p>
             </div>
           </div>
@@ -224,7 +259,7 @@ export function TodayTab({
           <button
             type="button"
             onClick={() => newCycleRef.current?.showModal()}
-            className="wf-btn min-h-[44px] w-full rounded-xl bg-[var(--accent-volt)] px-4 text-sm font-bold text-[var(--accent-volt-ink)]"
+            className="wf-btn min-h-[44px] w-full rounded-xl bg-[var(--accent-volt)] px-4 text-[15px] font-bold text-[var(--accent-volt-ink)]"
           >
             {t.today.startNewCycleBtn}
           </button>
@@ -232,10 +267,10 @@ export function TodayTab({
       )}
 
       {/* Week, Season & Streak Header */}
-      <section className="space-y-2.5">
+      <section className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="tabular-nums text-xl font-bold tracking-tight text-[var(--text-primary)]">
+            <h1 className="font-display tabular-nums text-2xl font-bold tracking-tight text-[var(--text-primary)]">
               {activeCycle.isRepeating && currentWeek.loopIndex > 1
                 ? `${t.today.loopLabel} #${currentWeek.loopIndex} · `
                 : ''}
@@ -244,25 +279,25 @@ export function TodayTab({
                 {t.today.ofTotalWeeks.replace('{total}', String(activeCycle.totalWeeks))}
               </span>
             </h1>
-            <p className="truncate text-sm text-[var(--text-secondary)]">
+            <p className="truncate text-[14px] text-[var(--text-secondary)]">
               {seasonTitle}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="tabular-nums inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-volt)]">
-              <Flame className="h-3.5 w-3.5" />
+          <div className="flex flex-wrap items-center gap-3 pt-0.5">
+            <span className="tabular-nums inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--accent-volt)]">
+              <Flame className="h-4 w-4" />
               <span>
                 {t.today.streakWeeks.replace('{n}', String(weeklyStreak))}
               </span>
             </span>
             {currentWeek.isDeload && (
-              <span className="rounded-full bg-[var(--amber-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--amber-text)]">
+              <span className="border-l-2 border-[var(--amber)] pl-2 text-[13px] font-semibold text-[var(--amber-text)]">
                 {t.today.deloadBadge}
               </span>
             )}
             {selectedDay.isFtpTest && (
-              <span className="rounded-full bg-[var(--accent-volt)] px-2.5 py-1 text-xs font-bold text-[var(--accent-volt-ink)]">
+              <span className="border-l-2 border-[var(--accent-volt)] pl-2 text-[13px] font-bold text-[var(--accent-volt)]">
                 {t.today.ftpTestBadge}
               </span>
             )}
@@ -270,7 +305,7 @@ export function TodayTab({
               <button
                 type="button"
                 onClick={() => onSelectDay(todayDayKey)}
-                className="wf-btn inline-flex min-h-[36px] items-center gap-1 rounded-full bg-[var(--bg-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)] wf-hover-surface"
+                className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--rule-ui)] px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>{t.today.backToToday}</span>
@@ -279,19 +314,19 @@ export function TodayTab({
           </div>
         </div>
 
-        {/* 7-day selector strip */}
-        <div className="rounded-2xl bg-[var(--bg-surface)] p-3">
+        {/* Hairline 7-day selector strip */}
+        <div className="border-y border-[var(--rule)] py-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">
+            <span className="tabular-nums text-[13px] font-medium text-[var(--text-secondary)]">
               {t.weekdaysFull[selectedDay.dayOfWeek]} · {formatDateFull(selectedDay.date, lang)}
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={handlePrevWeek}
                 disabled={currentWeek.weekNumber === 1}
                 aria-label={t.today.prevWeek}
-                className="wf-btn flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[var(--text-primary)] disabled:opacity-35"
+                className="wf-btn flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--rule-ui)] text-[var(--text-primary)] disabled:opacity-35 wf-hover-surface"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -300,14 +335,14 @@ export function TodayTab({
                 onClick={handleNextWeek}
                 disabled={currentWeek.weekNumber === weeks.length}
                 aria-label={t.today.nextWeek}
-                className="wf-btn flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[var(--text-primary)] disabled:opacity-35"
+                className="wf-btn flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--rule-ui)] text-[var(--text-primary)] disabled:opacity-35 wf-hover-surface"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-1">
+          <div className="flex gap-1 overflow-x-auto no-scrollbar py-0.5">
             {currentWeek.days.map((day) => {
               const dayLog = getLog(day.date);
               const isSelected = day.dayKey === selectedDay.dayKey;
@@ -330,14 +365,14 @@ export function TodayTab({
                   type="button"
                   onClick={() => onSelectDay(day.dayKey)}
                   aria-current={isSelected ? 'date' : undefined}
-                  className={`wf-btn flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 ${
+                  className={`wf-btn flex min-h-[58px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 ${
                     isSelected
-                      ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-volt)]'
-                      : 'wf-hover-elevated'
+                      ? 'bg-[var(--bg-surface)] ring-1 ring-[var(--accent-volt)]'
+                      : 'wf-hover-surface'
                   }`}
                 >
                   <span
-                    className={`text-[11px] font-semibold ${
+                    className={`text-[13px] font-semibold ${
                       isSelected
                         ? 'text-[var(--accent-volt)]'
                         : 'text-[var(--text-secondary)]'
@@ -345,7 +380,7 @@ export function TodayTab({
                   >
                     {t.weekdaysShort[day.dayOfWeek]}
                   </span>
-                  <span className="tabular-nums text-sm font-bold text-[var(--text-primary)]">
+                  <span className="tabular-nums text-[15px] font-bold text-[var(--text-primary)]">
                     {formatDayNumber(day.date)}
                   </span>
                   <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dotClass}`} />
@@ -358,13 +393,13 @@ export function TodayTab({
 
       {/* Wheel swap reminder */}
       {selectedDay.wheelSwapBanner && (
-        <aside className="flex items-start gap-3 rounded-2xl border border-[var(--amber)]/40 bg-[var(--amber-bg)] p-4">
+        <aside className="flex items-start gap-3 border-l-2 border-[var(--amber)] pl-3.5 py-1">
           <Wrench className="mt-0.5 h-5 w-5 shrink-0 text-[var(--amber)]" />
-          <div className="min-w-0 space-y-1">
-            <p className="text-xs font-bold uppercase tracking-wide text-[var(--amber-text)]">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-[13px] font-bold text-[var(--amber-text)]">
               {t.today.wheelSwapHeading}
             </p>
-            <p className="text-sm leading-relaxed text-[var(--text-primary)]">
+            <p className="text-[14px] leading-relaxed text-[var(--text-primary)]">
               {selectedDay.wheelSwapBanner === 'mount'
                 ? t.today.wheelSwapMount
                 : t.today.wheelSwapDismount}
@@ -373,80 +408,99 @@ export function TodayTab({
         </aside>
       )}
 
-      {/* Main Workout Hero Card */}
-      <article className="overflow-hidden rounded-2xl bg-[var(--bg-surface)]">
-        <div className={`h-1.5 w-full ${typeStyle.accentBar}`} />
-
+      {/* Guided Ride Sheet (Flat hairline sections, zero nested card cages) */}
+      <article className={`rounded-2xl border-l-[3px] bg-[var(--bg-surface)] ${typeStyle.leftBorder}`}>
         <div className="space-y-4 p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${typeStyle.pillBg}`}
-              >
-                <TypeIcon className="h-3.5 w-3.5 shrink-0" />
-                <span>{t.today.typeBadges[selectedDay.type]}</span>
-              </span>
-              {log.stravaActivityId && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#FC4C02]/20 px-2.5 py-1 text-xs font-bold text-[#FF8A50]">
-                  {t.today.stravaSyncedBadge}
+          {/* Header Row */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className={`inline-flex items-center gap-1.5 text-[13px] font-bold ${typeStyle.labelClass}`}>
+                  <TypeIcon className="h-4 w-4 shrink-0" />
+                  <span>{t.today.typeBadges[selectedDay.type]}</span>
                 </span>
-              )}
+                {log.stravaActivityId && (
+                  <span className="text-[13px] font-semibold text-[#FF8A50]">
+                    {t.today.stravaSyncedBadge}
+                  </span>
+                )}
+              </div>
+
+              <span className="tabular-nums inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-secondary)]">
+                <Clock className="h-4 w-4 text-[var(--text-muted)]" />
+                <span>{selectedDay.timeWindow}</span>
+              </span>
             </div>
 
-            <span className="tabular-nums inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)]">
-              <Clock className="h-4 w-4 text-[var(--text-muted)]" />
-              <span>{selectedDay.timeWindow}</span>
-            </span>
-          </div>
-
-          <div className="space-y-1.5">
-            <h2 className="text-2xl font-bold leading-snug text-[var(--text-primary)]">
+            <h2 className="font-display text-2xl font-bold leading-snug text-[var(--text-primary)]">
               {workoutCopy.title}
             </h2>
-            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+            <p className="text-[15px] leading-relaxed text-[var(--text-secondary)]">
               {workoutCopy.coachTip}
             </p>
           </div>
 
+          {/* Quick Metrics Strip */}
+          <div className="grid grid-cols-2 gap-4 border-t border-[var(--rule)] pt-3.5">
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-[var(--text-muted)]">
+                {selectedDay.distanceKm ? t.today.distanceLabel : t.today.durationLabel}
+              </p>
+              <p className="tabular-nums text-[17px] font-bold text-[var(--text-primary)]">
+                {selectedDay.distanceKm
+                  ? `${selectedDay.distanceKm} · ${selectedDay.durationMin}m`
+                  : `${selectedDay.durationMin} min`}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-[var(--text-muted)]">
+                {t.today.cadenceLabel}
+              </p>
+              <p className="tabular-nums text-[17px] font-bold text-[var(--text-primary)]">
+                {selectedDay.cadenceTarget ?? '--'}
+              </p>
+            </div>
+          </div>
+
           {/* Strava Actual Telemetry Strip (when synced) */}
           {log.stravaActivityId && (
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#FC4C02]/10 p-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 border-t border-[var(--rule)] pt-3.5 sm:grid-cols-4">
               {log.durationMin && (
                 <div>
-                  <span className="block text-[11px] text-[var(--text-muted)]">
+                  <span className="block text-[13px] text-[var(--text-muted)]">
                     {t.today.stravaDuration}
                   </span>
-                  <span className="tabular-nums text-sm font-bold text-[var(--text-primary)]">
+                  <span className="tabular-nums text-[15px] font-bold text-[var(--text-primary)]">
                     {log.durationMin}m
                   </span>
                 </div>
               )}
               {log.distanceKm && (
                 <div>
-                  <span className="block text-[11px] text-[var(--text-muted)]">
+                  <span className="block text-[13px] text-[var(--text-muted)]">
                     {t.today.stravaDistance}
                   </span>
-                  <span className="tabular-nums text-sm font-bold text-[var(--text-primary)]">
+                  <span className="tabular-nums text-[15px] font-bold text-[var(--text-primary)]">
                     {log.distanceKm} km
                   </span>
                 </div>
               )}
               {log.avgHr && (
                 <div>
-                  <span className="block text-[11px] text-[var(--text-muted)]">
+                  <span className="block text-[13px] text-[var(--text-muted)]">
                     {t.today.stravaAvgHr}
                   </span>
-                  <span className="tabular-nums text-sm font-bold text-[var(--text-primary)]">
+                  <span className="tabular-nums text-[15px] font-bold text-[var(--text-primary)]">
                     {log.avgHr} bpm
                   </span>
                 </div>
               )}
               {log.avgWatts && (
                 <div>
-                  <span className="block text-[11px] text-[var(--text-muted)]">
+                  <span className="block text-[13px] text-[var(--text-muted)]">
                     {t.today.stravaAvgWatts}
                   </span>
-                  <span className="tabular-nums text-sm font-bold text-[var(--accent-volt)]">
+                  <span className="tabular-nums text-[15px] font-bold text-[var(--accent-volt)]">
                     {log.avgWatts} W
                   </span>
                 </div>
@@ -454,77 +508,133 @@ export function TodayTab({
             </div>
           )}
 
-          {/* Adaptive Controls: Swap Day & Rain/30m */}
-          <div className="space-y-2 rounded-xl bg-[var(--bg-elevated)] p-3">
-            <p className="text-xs font-semibold text-[var(--text-secondary)]">
-              {t.today.adaptiveHeading}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {selectedDay.type !== 'rest' && (
-                <button
-                  type="button"
-                  onClick={() => setSwapOpen((v) => !v)}
-                  className="wf-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] wf-hover-surface"
-                >
-                  <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--accent-volt)]" />
-                  <span>{t.today.swapDayBtn}</span>
-                </button>
-              )}
+          {/* Live Ride Cockpit Timer (non-rest days) */}
+          {selectedDay.type !== 'rest' && (
+            <SessionTimer
+              dayDate={selectedDay.date}
+              durationMin={selectedDay.durationMin}
+              targetPower={targetPower}
+              targetHr={targetHr}
+              cadenceTarget={selectedDay.cadenceTarget}
+            />
+          )}
 
-              {weekHasSwaps && (
-                <button
-                  type="button"
-                  onClick={() => undoWeekSwap(currentWeek.weekNumber)}
-                  className="wf-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--amber-text)] wf-hover-surface"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>{t.today.undoSwapBtn}</span>
-                </button>
-              )}
+          {/* Primary Complete CTA + Collapsible Adaptive Schedule Bar */}
+          <div className="space-y-2 border-t border-[var(--rule)] pt-3.5">
+            <button
+              type="button"
+              onClick={() => toggleWorkoutComplete(selectedDay.date)}
+              className={`wf-btn flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-bold ${
+                log.completed
+                  ? 'border border-[var(--outdoor)] bg-[var(--outdoor-bg)] text-[var(--outdoor-text)]'
+                  : 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+              }`}
+            >
+              <Check className="h-5 w-5" strokeWidth={2.5} />
+              <span>
+                {log.completed ? t.today.completedState : t.today.markCompleted}
+              </span>
+            </button>
 
-              {selectedDay.originalType === 'outdoor' && !selectedDay.rainMode && (
-                <button
-                  type="button"
-                  onClick={() => setRainOverride(selectedDay.date, 'indoor_equiv')}
-                  className="wf-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--indoor-text)] wf-hover-surface"
-                >
-                  <CloudRain className="h-3.5 w-3.5" />
-                  <span>{t.today.rainIndoorBtn}</span>
-                </button>
-              )}
+            <button
+              type="button"
+              onClick={() => {
+                setAdaptiveOpen((v) => !v);
+                setSwapOpen(false);
+              }}
+              aria-expanded={adaptiveOpen}
+              className="wf-btn flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-1 text-left text-[13px] font-semibold text-[var(--text-secondary)] wf-hover-elevated"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                <span>{adaptiveOpen ? t.today.adaptiveToggleClose : t.today.adaptiveToggleOpen}</span>
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform motion-reduce:transition-none duration-150 ${
+                  adaptiveOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
 
-              {selectedDay.type !== 'rest' && !selectedDay.rainMode && (
-                <button
-                  type="button"
-                  onClick={() => setRainOverride(selectedDay.date, 'quick_30m')}
-                  className="wf-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] wf-hover-surface"
-                >
-                  <Timer className="h-3.5 w-3.5 text-[var(--amber)]" />
-                  <span>{t.today.quick30Btn}</span>
-                </button>
-              )}
+            {adaptiveOpen && (
+              <div className="wf-panel space-y-2.5 border-l-2 border-[var(--rule-ui)] pl-3 pt-1">
+                <div className="flex flex-wrap gap-2">
+                  {selectedDay.type !== 'rest' && (
+                    <button
+                      type="button"
+                      disabled={!canSwapSelected}
+                      onClick={() => setSwapOpen((v) => !v)}
+                      className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--rule-ui)] px-3.5 text-[13px] font-semibold text-[var(--text-primary)] disabled:opacity-40 wf-hover-elevated"
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--accent-volt)]" />
+                      <span>{t.today.swapDayBtn}</span>
+                    </button>
+                  )}
 
-              {selectedDay.rainMode && (
-                <button
-                  type="button"
-                  onClick={() => setRainOverride(selectedDay.date, null)}
-                  className="wf-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--outdoor-text)] wf-hover-surface"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>{t.today.restoreWorkoutBtn}</span>
-                </button>
-              )}
-            </div>
+                  {weekHasSwaps && (
+                    <button
+                      type="button"
+                      disabled={undoBlocked}
+                      onClick={() => undoWeekSwap(currentWeek.weekNumber)}
+                      className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--rule-ui)] px-3.5 text-[13px] font-semibold text-[var(--amber-text)] disabled:opacity-40 wf-hover-elevated"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>{t.today.undoSwapBtn}</span>
+                    </button>
+                  )}
 
-            {swapOpen && (
-              <div className="border-t border-[var(--rule)] pt-2">
-                {restDaysInWeek.length > 0 ? (
-                  <div className="space-y-1.5">
-                    <p className="text-xs text-[var(--text-secondary)]">
+                  {canRainIndoor && (
+                    <button
+                      type="button"
+                      onClick={() => setRainOverride(selectedDay.date, 'indoor_equiv')}
+                      className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--rule-ui)] px-3.5 text-[13px] font-semibold text-[var(--indoor-text)] wf-hover-elevated"
+                    >
+                      <CloudRain className="h-3.5 w-3.5" />
+                      <span>{t.today.rainIndoorBtn}</span>
+                    </button>
+                  )}
+
+                  {canQuick30 && (
+                    <button
+                      type="button"
+                      onClick={() => setRainOverride(selectedDay.date, 'quick_30m')}
+                      className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--rule-ui)] px-3.5 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-elevated"
+                    >
+                      <Timer className="h-3.5 w-3.5 text-[var(--amber)]" />
+                      <span>{t.today.quick30Btn}</span>
+                    </button>
+                  )}
+
+                  {selectedDay.rainMode && (
+                    <button
+                      type="button"
+                      onClick={() => setRainOverride(selectedDay.date, null)}
+                      className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--rule-ui)] px-3.5 text-[13px] font-semibold text-[var(--outdoor-text)] wf-hover-elevated"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>{t.today.restoreWorkoutBtn}</span>
+                    </button>
+                  )}
+                </div>
+
+                {(
+                  (selectedDay.type !== 'rest' &&
+                    (selectedDayHasActivity ||
+                      (availableRestDays.length === 0 && restDaysInWeek.length > 0))) ||
+                  (weekHasSwaps && undoBlocked)
+                ) && (
+                  <p className="text-[13px] leading-relaxed text-[var(--amber-text)]">
+                    {t.today.swapBlockedLogged}
+                  </p>
+                )}
+
+                {swapOpen && canSwapSelected && (
+                  <div className="space-y-2 border-t border-[var(--rule)] pt-2">
+                    <p className="text-[13px] text-[var(--text-secondary)]">
                       {t.today.swapPickerPrompt}
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      {restDaysInWeek.map((restDay) => (
+                      {availableRestDays.map((restDay) => (
                         <button
                           key={restDay.dayKey}
                           type="button"
@@ -537,15 +647,17 @@ export function TodayTab({
                             setSwapOpen(false);
                             onSelectDay(restDay.dayKey);
                           }}
-                          className="wf-btn min-h-[40px] rounded-lg bg-[var(--accent-volt)] px-3 text-xs font-bold text-[var(--accent-volt-ink)]"
+                          className="wf-btn min-h-[44px] rounded-xl bg-[var(--accent-volt)] px-3.5 text-[13px] font-bold text-[var(--accent-volt-ink)]"
                         >
                           {t.weekdaysFull[restDay.dayOfWeek]} ({formatDateShort(restDay.date, lang)})
                         </button>
                       ))}
                     </div>
                   </div>
-                ) : (
-                  <p className="text-xs text-[var(--text-muted)]">
+                )}
+
+                {selectedDay.type !== 'rest' && restDaysInWeek.length === 0 && (
+                  <p className="text-[13px] text-[var(--text-muted)]">
                     {t.today.noRestDaysToSwap}
                   </p>
                 )}
@@ -553,106 +665,79 @@ export function TodayTab({
             )}
           </div>
 
-          {/* Quick metrics row */}
-          <div className="grid grid-cols-2 gap-3 border-y border-[var(--rule)] py-3">
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-[var(--text-muted)]">
-                {selectedDay.distanceKm ? t.today.distanceLabel : t.today.durationLabel}
-              </p>
-              <p className="tabular-nums text-base font-bold text-[var(--text-primary)]">
-                {selectedDay.distanceKm
-                  ? `${selectedDay.distanceKm} · ${selectedDay.durationMin}m`
-                  : `${selectedDay.durationMin} min`}
-              </p>
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-[var(--text-muted)]">
-                {t.today.cadenceLabel}
-              </p>
-              <p className="tabular-nums text-base font-bold text-[var(--text-primary)]">
-                {selectedDay.cadenceTarget ?? '—'}
-              </p>
-            </div>
-          </div>
+          {/* Step-by-step Guide (Hairline definition list, zero inner boxes) */}
+          {(indoorPathDisplay || workoutCopy.gearing || workoutCopy.structure || workoutCopy.fuelReminder) && (
+            <div className="space-y-2 border-t border-[var(--rule)] pt-3.5">
+              <h3 className="text-[14px] font-bold text-[var(--text-primary)]">
+                {t.today.guideHeading}
+              </h3>
 
-          {/* Step-by-step Guide */}
-          <div className="space-y-2.5">
-            <h3 className="text-sm font-bold text-[var(--text-primary)]">
-              {t.today.guideHeading}
-            </h3>
-
-            {selectedDay.type === 'indoor' && indoorPathDisplay && (
-              <dl className="space-y-2 text-sm">
-                <div className="rounded-xl bg-[var(--bg-elevated)] px-3.5 py-2.5">
-                  <dt className="text-xs font-medium text-[var(--text-muted)]">
-                    {t.today.indoorInstructionLabel} ({data.profile.indoorApp})
-                  </dt>
-                  <dd className="mt-0.5 font-semibold text-[var(--indoor-text)]">
-                    {indoorPathDisplay}
-                  </dd>
-                </div>
-                {workoutCopy.gearing && (
-                  <div className="rounded-xl bg-[var(--bg-elevated)] px-3.5 py-2.5">
-                    <dt className="text-xs font-medium text-[var(--text-muted)]">
+              <dl className="divide-y divide-[var(--rule)] text-[14px]">
+                {selectedDay.type === 'indoor' && indoorPathDisplay && (
+                  <div className="py-2 first:pt-0 last:pb-0">
+                    <dt className="text-[13px] font-medium text-[var(--text-muted)]">
+                      {t.today.indoorInstructionLabel} ({data.profile.indoorApp})
+                    </dt>
+                    <dd className="mt-0.5 font-semibold text-[var(--indoor-text)]">
+                      {indoorPathDisplay}
+                    </dd>
+                  </div>
+                )}
+                {selectedDay.type === 'indoor' && workoutCopy.gearing && (
+                  <div className="py-2 first:pt-0 last:pb-0">
+                    <dt className="text-[13px] font-medium text-[var(--text-muted)]">
                       {t.today.gearingLabel}
                     </dt>
                     <dd className="mt-0.5 text-[var(--text-primary)]">{workoutCopy.gearing}</dd>
                   </div>
                 )}
-              </dl>
-            )}
-
-            {selectedDay.type === 'outdoor' && (
-              <dl className="space-y-2 text-sm">
-                {workoutCopy.structure && (
-                  <div className="rounded-xl bg-[var(--bg-elevated)] px-3.5 py-2.5">
-                    <dt className="text-xs font-medium text-[var(--text-muted)]">
+                {selectedDay.type === 'outdoor' && workoutCopy.structure && (
+                  <div className="py-2 first:pt-0 last:pb-0">
+                    <dt className="text-[13px] font-medium text-[var(--text-muted)]">
                       {t.today.structureLabel}
                     </dt>
                     <dd className="mt-0.5 text-[var(--text-primary)]">{workoutCopy.structure}</dd>
                   </div>
                 )}
-                {workoutCopy.fuelReminder && (
-                  <div className="rounded-xl bg-[var(--bg-elevated)] px-3.5 py-2.5">
-                    <dt className="text-xs font-medium text-[var(--text-muted)]">
+                {selectedDay.type === 'outdoor' && workoutCopy.fuelReminder && (
+                  <div className="py-2 first:pt-0 last:pb-0">
+                    <dt className="text-[13px] font-medium text-[var(--text-muted)]">
                       {t.today.fuelReminderLabel}
                     </dt>
-                    <dd className="mt-0.5 text-[var(--outdoor-text)]">
-                      {workoutCopy.fuelReminder}
-                    </dd>
+                    <dd className="mt-0.5 text-[var(--outdoor-text)]">{workoutCopy.fuelReminder}</dd>
                   </div>
                 )}
               </dl>
-            )}
-          </div>
+            </div>
+          )}
 
-          {/* 3-Tier Sensor Targets */}
-          <div className="space-y-2.5">
-            <h3 className="text-sm font-bold text-[var(--text-primary)]">
+          {/* 3-Tier Sensor Targets (Hairline layout) */}
+          <div className="space-y-3 border-t border-[var(--rule)] pt-3.5">
+            <h3 className="text-[14px] font-bold text-[var(--text-primary)]">
               {t.today.zoneTargetsHeading}
             </h3>
 
-            {(sensorTier === 'power' || sensorTier === 'hr') && (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {(sensorTier === 'power' || sensorTier === 'hr') && (targetPower || targetHr || (sensorTier === 'power' && selectedDay.powerZones.length > 0)) && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {sensorTier === 'power' && selectedDay.powerZones.length > 0 && (
-                  <div className="rounded-xl bg-[var(--bg-elevated)] p-3">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+                  <div className="border-l-2 border-[var(--accent-volt)] pl-3">
+                    <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-muted)]">
                       <Activity className="h-3.5 w-3.5 text-[var(--accent-volt)]" />
                       <span>{t.today.powerLabel}</span>
                     </div>
                     {targetPower ? (
-                      <p className="tabular-nums mt-1 text-lg font-bold text-[var(--accent-volt)]">
+                      <p className="tabular-nums mt-0.5 text-[17px] font-bold text-[var(--accent-volt)]">
                         {targetPower}
                       </p>
                     ) : (
-                      <div className="mt-1 space-y-1">
-                        <p className="text-xs text-[var(--text-secondary)]">
+                      <div className="mt-0.5 space-y-1">
+                        <p className="text-[13px] text-[var(--text-secondary)]">
                           {t.today.noFtpHint}
                         </p>
                         <button
                           type="button"
                           onClick={onGoToZones}
-                          className="text-xs font-semibold text-[var(--indoor-text)] underline underline-offset-2"
+                          className="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-[var(--indoor-text)] underline underline-offset-2"
                         >
                           {t.today.enterFtpLink}
                         </button>
@@ -662,12 +747,12 @@ export function TodayTab({
                 )}
 
                 {targetHr && (
-                  <div className="rounded-xl bg-[var(--bg-elevated)] p-3">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+                  <div className="border-l-2 border-[var(--danger)] pl-3">
+                    <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-muted)]">
                       <Heart className="h-3.5 w-3.5 text-[var(--danger)]" />
                       <span>{t.today.hrLabel}</span>
                     </div>
-                    <p className="tabular-nums mt-1 text-lg font-bold text-[var(--text-primary)]">
+                    <p className="tabular-nums mt-0.5 text-[17px] font-bold text-[var(--text-primary)]">
                       {targetHr}
                     </p>
                   </div>
@@ -675,20 +760,20 @@ export function TodayTab({
               </div>
             )}
 
-            <div className="rounded-xl bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+            <div className="border-l-2 border-[var(--amber)] pl-3">
+              <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-muted)]">
                 <Flame className="h-3.5 w-3.5 text-[var(--amber)]" />
                 <span>{t.today.rpeLabel}</span>
               </div>
-              <p className="mt-1 leading-relaxed text-[var(--text-primary)]">
+              <p className="mt-0.5 text-[14px] leading-relaxed text-[var(--text-primary)]">
                 {workoutCopy.rpeText}
               </p>
             </div>
           </div>
 
           {/* Checklist */}
-          <div className="space-y-2 border-t border-[var(--rule)] pt-4">
-            <h3 className="text-sm font-bold text-[var(--text-primary)]">
+          <div className="space-y-2 border-t border-[var(--rule)] pt-3.5">
+            <h3 className="text-[14px] font-bold text-[var(--text-primary)]">
               {t.today.checklistHeading}
             </h3>
             <ul className="divide-y divide-[var(--rule)]">
@@ -704,7 +789,7 @@ export function TodayTab({
                         className="h-5 w-5 shrink-0 rounded"
                       />
                       <span
-                        className={`text-sm leading-snug ${
+                        className={`text-[14px] leading-snug ${
                           checked
                             ? 'text-[var(--text-muted)] line-through'
                             : 'text-[var(--text-primary)]'
@@ -719,30 +804,15 @@ export function TodayTab({
             </ul>
           </div>
 
-          {/* Complete CTA + Fatigue + Notes */}
-          <div className="space-y-4 border-t border-[var(--rule)] pt-4">
-            <button
-              type="button"
-              onClick={() => toggleWorkoutComplete(selectedDay.date)}
-              className={`wf-btn flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-base font-bold ${
-                log.completed
-                  ? 'bg-[var(--outdoor-bg)] text-[var(--outdoor-text)] ring-1 ring-[var(--outdoor)]'
-                  : 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
-              }`}
-            >
-              <Check className="h-5 w-5" strokeWidth={2.5} />
-              <span>
-                {log.completed ? t.today.completedState : t.today.markCompleted}
-              </span>
-            </button>
-
+          {/* Fatigue + Notes */}
+          <div className="space-y-4 border-t border-[var(--rule)] pt-3.5">
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                <span className="text-[13px] font-semibold text-[var(--text-secondary)]">
                   {t.today.fatigueLabel}
                 </span>
                 {log.fatigue && (
-                  <span className="text-xs font-medium text-[var(--accent-volt)]">
+                  <span className="text-[13px] font-medium text-[var(--accent-volt)]">
                     {t.today.fatigueScale[log.fatigue]}
                   </span>
                 )}
@@ -750,7 +820,7 @@ export function TodayTab({
               <div
                 role="group"
                 aria-label={t.today.fatigueLabel}
-                className="grid grid-cols-5 overflow-hidden rounded-xl bg-[var(--bg-elevated)] p-1"
+                className="grid grid-cols-5 overflow-hidden rounded-xl border border-[var(--rule)] bg-[var(--bg-app)] p-1"
               >
                 {([1, 2, 3, 4, 5] as const).map((level) => {
                   const active = log.fatigue === level;
@@ -764,7 +834,7 @@ export function TodayTab({
                           fatigue: active ? undefined : level,
                         })
                       }
-                      className={`wf-btn tabular-nums min-h-[44px] rounded-lg text-sm font-bold ${
+                      className={`wf-btn tabular-nums min-h-[44px] rounded-lg text-[14px] font-bold ${
                         active
                           ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                           : 'text-[var(--text-secondary)]'
@@ -781,12 +851,12 @@ export function TodayTab({
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor={`note-${selectedDay.date}`}
-                  className="text-xs font-semibold text-[var(--text-secondary)]"
+                  className="text-[13px] font-semibold text-[var(--text-secondary)]"
                 >
                   {t.today.noteLabel}
                 </label>
                 {savedFlag && (
-                  <span className="text-xs font-medium text-[var(--outdoor-text)]">
+                  <span className="text-[13px] font-medium text-[var(--outdoor-text)]">
                     {t.today.savedFeedback}
                   </span>
                 )}

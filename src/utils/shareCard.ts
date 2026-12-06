@@ -169,7 +169,7 @@ export function renderShareCardCanvas(payload: ShareCardPayload): HTMLCanvasElem
   ctx.fillStyle = '#A6B4C4';
   ctx.font = '500 30px -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
   ctx.fillText(
-    isVi ? 'Lộ trình Đạp xe & Giảm cân Bền vững' : 'Structured Indoor + Outdoor Cycling PWA',
+    isVi ? 'Lộ trình Đạp xe & Giảm cân' : 'Indoor + Outdoor Cycling Tracker',
     88,
     1735,
   );
