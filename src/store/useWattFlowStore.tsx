@@ -802,9 +802,15 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       nameVi?: string;
       nameEn?: string;
     }) => {
+      const runningCycle =
+        data.cycles.find((c) => c.status === 'active') ?? activeCycle;
+      const runningWeeks =
+        runningCycle.id === activeCycle.id
+          ? weeks
+          : generateCycle(data.profile, runningCycle, todayIso);
       const summary = buildSeasonSummary(
-        activeCycle,
-        weeks,
+        runningCycle,
+        runningWeeks,
         data.logs,
         data.weightHistory,
         data.ftpHistory,
@@ -826,11 +832,15 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       setData((prev) => ({
         ...prev,
         cycles: [
-          ...prev.cycles.map((c) =>
-            c.id === activeCycle.id
-              ? { ...c, status: 'completed' as const, summary }
-              : c,
-          ),
+          ...prev.cycles.map((c) => {
+            if (c.id === runningCycle.id) {
+              return { ...c, status: 'completed' as const, summary };
+            }
+            if (c.status === 'active') {
+              return { ...c, status: 'completed' as const };
+            }
+            return c;
+          }),
           newCycle,
         ],
         activeCycleId: newCycle.id,
@@ -838,12 +848,20 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
 
       syncSupabaseRow(async (userId) => {
         const client = getSupabaseClient()!;
-        await client
+        const { error: sweepErr } = await client
+          .from('cycles')
+          .update({ status: 'completed' })
+          .eq('user_id', userId)
+          .eq('status', 'active')
+          .neq('id', runningCycle.id);
+        if (sweepErr) throw sweepErr;
+        const { error: closeErr } = await client
           .from('cycles')
           .update({ status: 'completed', summary_json: summary })
-          .eq('id', activeCycle.id)
+          .eq('id', runningCycle.id)
           .eq('user_id', userId);
-        await client.from('cycles').insert({
+        if (closeErr) throw closeErr;
+        const { error: insertErr } = await client.from('cycles').insert({
           id: newCycle.id,
           user_id: userId,
           name_vi: newCycle.nameVi,
@@ -857,9 +875,21 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
           status: 'active',
           custom_swaps_json: newCycle.customSwaps,
         });
+        if (insertErr) throw insertErr;
       });
     },
-    [activeCycle, weeks, data.logs, data.weightHistory, data.ftpHistory, currentWeightKg, syncSupabaseRow],
+    [
+      data.cycles,
+      data.profile,
+      activeCycle,
+      weeks,
+      todayIso,
+      data.logs,
+      data.weightHistory,
+      data.ftpHistory,
+      currentWeightKg,
+      syncSupabaseRow,
+    ],
   );
 
   const completeOnboarding = useCallback(

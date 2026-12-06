@@ -1,6 +1,5 @@
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useState } from 'react';
-import { CYCLE_DEFAULTS } from '../data/cycleGenerator';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type {
@@ -424,7 +423,7 @@ export function OnboardingWizard() {
                       </p>
                     </div>
                     <span className="tabular-nums shrink-0 px-1 py-1 text-[13px] font-semibold text-[var(--accent-volt)]">
-                      {CYCLE_DEFAULTS[ct].totalWeeks}w
+                      {copy.badge}
                     </span>
                   </button>
                 );
