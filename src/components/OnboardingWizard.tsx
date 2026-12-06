@@ -116,7 +116,7 @@ export function OnboardingWizard() {
         {step === 1 && (
           <section className="wf-panel space-y-5 border-y border-[var(--rule)] py-5">
             <div>
-              <h1 className="text-xl font-bold text-[var(--text-primary)]">
+              <h1 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)]">
                 {t.onboarding.step1Title}
               </h1>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -218,7 +218,7 @@ export function OnboardingWizard() {
         {step === 2 && (
           <section className="wf-panel space-y-5 border-y border-[var(--rule)] py-5">
             <div>
-              <h1 className="text-xl font-bold text-[var(--text-primary)]">
+              <h1 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)]">
                 {t.onboarding.step2Title}
               </h1>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -235,7 +235,7 @@ export function OnboardingWizard() {
                   {weeklyDays.length}/6
                 </span>
               </div>
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-1">
+              <div className="-mx-1 flex gap-1.5 overflow-x-auto no-scrollbar px-1 py-1 scroll-px-1 snap-x snap-proximity">
                 {ALL_DAYS.map((d) => {
                   const active = weeklyDays.includes(d);
                   return (
@@ -244,10 +244,10 @@ export function OnboardingWizard() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => toggleDay(d)}
-                      className={`wf-btn min-h-[44px] rounded-xl text-[13px] font-bold ${
+                      className={`wf-btn snap-start min-h-[44px] min-w-[44px] flex-1 rounded-xl border text-[13px] font-bold ${
                         active
-                          ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
-                          : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+                          ? 'border-[var(--accent-volt)] bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                          : 'border-transparent bg-[var(--bg-elevated)] text-[var(--text-secondary)] wf-hover-surface'
                       }`}
                     >
                       {t.weekdaysShort[d]}
@@ -262,17 +262,17 @@ export function OnboardingWizard() {
               <span className="block text-[13px] font-semibold text-[var(--text-secondary)]">
                 {t.onboarding.rideModeLabel}
               </span>
-              <div className="grid grid-cols-1 gap-2">
+              <div className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
                 {(['hybrid', 'indoor', 'outdoor'] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     aria-pressed={rideMode === m}
                     onClick={() => setRideMode(m)}
-                    className={`wf-btn flex min-h-[48px] flex-col items-start border-b border-[var(--rule)] px-1 py-3 text-left ${
+                    className={`wf-btn flex min-h-[48px] w-full flex-col items-start border-l-2 px-3 py-3 text-left ${
                       rideMode === m
-                        ? 'border-l-2 border-l-[var(--accent-volt)] pl-3'
-                        : 'border-l-2 border-l-transparent pl-3 wf-hover-elevated'
+                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-surface)]'
+                        : 'border-l-transparent wf-hover-elevated'
                     }`}
                   >
                     <span className="text-sm font-bold text-[var(--text-primary)]">
@@ -329,17 +329,17 @@ export function OnboardingWizard() {
               <span className="block text-[13px] font-semibold text-[var(--text-secondary)]">
                 {t.onboarding.sensorTierLabel}
               </span>
-              <div className="grid grid-cols-1 gap-2">
+              <div className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
                 {(['rpe', 'hr', 'power'] as const).map((tier) => (
                   <button
                     key={tier}
                     type="button"
                     aria-pressed={sensorTier === tier}
                     onClick={() => setSensorTier(tier)}
-                    className={`wf-btn flex min-h-[48px] flex-col items-start border-b border-[var(--rule)] px-1 py-3 text-left ${
+                    className={`wf-btn flex min-h-[48px] w-full flex-col items-start border-l-2 px-3 py-3 text-left ${
                       sensorTier === tier
-                        ? 'border-l-2 border-l-[var(--accent-volt)] pl-3'
-                        : 'border-l-2 border-l-transparent pl-3 wf-hover-elevated'
+                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-surface)]'
+                        : 'border-l-transparent wf-hover-elevated'
                     }`}
                   >
                     <span className="text-sm font-bold text-[var(--text-primary)]">
@@ -391,7 +391,7 @@ export function OnboardingWizard() {
         {step === 3 && (
           <section className="wf-panel space-y-5 border-y border-[var(--rule)] py-5">
             <div>
-              <h1 className="text-xl font-bold text-[var(--text-primary)]">
+              <h1 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)]">
                 {t.onboarding.step3Title}
               </h1>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -399,7 +399,7 @@ export function OnboardingWizard() {
               </p>
             </div>
 
-            <div className="space-y-2">
+            <div className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
               {CYCLE_ORDER.map((ct) => {
                 const copy = t.cycleTypes[ct];
                 const active = cycleType === ct;
@@ -409,10 +409,10 @@ export function OnboardingWizard() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setCycleType(ct)}
-                    className={`wf-btn flex min-h-[56px] w-full items-center justify-between gap-3 border-b border-[var(--rule)] px-1 py-3 text-left ${
+                    className={`wf-btn flex min-h-[56px] w-full items-center justify-between gap-3 border-l-2 px-3 py-3 text-left ${
                       active
-                        ? 'border-l-2 border-l-[var(--accent-volt)] pl-3'
-                        : 'border-l-2 border-l-transparent pl-3 wf-hover-elevated'
+                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-surface)]'
+                        : 'border-l-transparent wf-hover-elevated'
                     }`}
                   >
                     <div className="min-w-0">

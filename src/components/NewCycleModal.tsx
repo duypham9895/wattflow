@@ -64,7 +64,7 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
           </button>
         </div>
 
-        <div className="border-y border-[var(--rule)]">
+        <div className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
           {CYCLE_LIST.map((ct) => {
             const copy = t.cycleTypes[ct];
             const selected = type === ct;
@@ -74,10 +74,10 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setType(ct)}
-                className={`wf-btn flex min-h-[44px] w-full items-center justify-between gap-2 border-b border-[var(--rule)] px-3 py-3 text-left ${
+                className={`wf-btn flex min-h-[44px] w-full items-center justify-between gap-2 border-l-2 px-3 py-3 text-left ${
                   selected
-                    ? 'border-l-2 border-l-[var(--accent-volt)] pl-3'
-                    : 'border-l-2 border-l-transparent pl-3 wf-hover-elevated'
+                    ? 'border-l-[var(--accent-volt)] bg-[var(--bg-elevated)]'
+                    : 'border-l-transparent wf-hover-elevated'
                 }`}
               >
                 <div className="min-w-0">
@@ -106,7 +106,7 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
           <div className="min-w-0 space-y-1">
             <label htmlFor="nc-start" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.plan.newCycleStartDateLabel}
@@ -124,23 +124,23 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
             <label htmlFor="nc-target" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.plan.newCycleTargetWeightLabel}
             </label>
-              <input
-                id="nc-target"
-                type="number"
-                inputMode="decimal"
-                step="0.1"
-                min={35}
-                max={200}
-                required={type !== 'maintenance_4w'}
-                value={type === 'maintenance_4w' ? currentWeightKg : targetWeight}
-                disabled={type === 'maintenance_4w'}
-                onChange={(e) => setTargetWeight(e.target.value)}
-                className="tabular-nums min-h-[44px] min-w-0 max-w-full w-full px-3 disabled:opacity-50"
-              />
-            </div>
+            <input
+              id="nc-target"
+              type="number"
+              inputMode="decimal"
+              step="0.1"
+              min={35}
+              max={200}
+              required={type !== 'maintenance_4w'}
+              value={type === 'maintenance_4w' ? currentWeightKg : targetWeight}
+              disabled={type === 'maintenance_4w'}
+              onChange={(e) => setTargetWeight(e.target.value)}
+              className="tabular-nums min-h-[44px] min-w-0 max-w-full w-full px-3 disabled:opacity-50"
+            />
           </div>
+        </div>
 
-          <div className="grid grid-cols-2 gap-2.5 border-t border-[var(--rule)] pt-4">
+        <div className="grid grid-cols-2 gap-2.5 border-t border-[var(--rule)] pt-4">
             <button
               type="button"
               onClick={() => dialogRef.current?.close()}

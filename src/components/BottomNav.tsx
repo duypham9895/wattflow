@@ -20,7 +20,7 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
   return (
     <nav
       aria-label={lang === 'vi' ? 'Điều hướng chính' : 'Primary navigation'}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--rule)] bg-[#0C0D0F]/95 backdrop-blur-md pb-safe"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--rule)] bg-[var(--bg-chrome)] backdrop-blur-md pb-safe"
     >
       <div className="mx-auto grid max-w-2xl grid-cols-4 px-1 pt-1">
         {TAB_ITEMS.map(({ id, icon: Icon }) => {

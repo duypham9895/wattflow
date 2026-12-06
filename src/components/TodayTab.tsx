@@ -47,20 +47,20 @@ interface TodayTabProps {
 function getTypeStyle(type: PlannedDay['type']) {
   if (type === 'indoor') {
     return {
-      leftBorder: 'border-l-[var(--indoor)]',
+      accentBar: 'bg-[var(--indoor)]',
       labelClass: 'text-[var(--indoor-text)]',
       icon: Zap,
     };
   }
   if (type === 'outdoor') {
     return {
-      leftBorder: 'border-l-[var(--outdoor)]',
+      accentBar: 'bg-[var(--outdoor)]',
       labelClass: 'text-[var(--outdoor-text)]',
       icon: Bike,
     };
   }
   return {
-    leftBorder: 'border-l-[var(--recovery)]',
+    accentBar: 'bg-[var(--recovery)]',
     labelClass: 'text-[var(--recovery-text)]',
     icon: Sparkles,
   };
@@ -220,7 +220,7 @@ export function TodayTab({
       )}
 
       {dateStatus === 'after_end' && seasonSummary && (
-        <section className="space-y-3 rounded-2xl border border-[var(--accent-volt)]/40 bg-[var(--bg-surface)] p-4 sm:p-5">
+        <section className="space-y-3 rounded-2xl border border-[var(--accent-volt-border)] bg-[var(--bg-surface)] p-4 sm:p-5">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="font-display text-lg font-bold text-[var(--accent-volt)]">
@@ -234,13 +234,13 @@ export function TodayTab({
           </div>
 
           <div className="grid grid-cols-3 divide-x divide-[var(--rule)] border-y border-[var(--rule)] py-3">
-            <div className="pr-3">
+            <div className="min-w-0 pr-3">
               <p className="text-[13px] text-[var(--text-muted)]">{t.today.recapCompletion}</p>
               <p className="tabular-nums text-[17px] font-bold text-[var(--text-primary)]">
                 {seasonSummary.completedRides}/{seasonSummary.totalRides}
               </p>
             </div>
-            <div className="px-3">
+            <div className="min-w-0 px-3">
               <p className="text-[13px] text-[var(--text-muted)]">{t.today.recapWeight}</p>
               <p className="tabular-nums text-[17px] font-bold text-[var(--outdoor-text)]">
                 {seasonSummary.weightChangeKg <= 0
@@ -248,7 +248,7 @@ export function TodayTab({
                   : `+${seasonSummary.weightChangeKg.toFixed(1)} kg`}
               </p>
             </div>
-            <div className="pl-3">
+            <div className="min-w-0 pl-3">
               <p className="text-[13px] text-[var(--text-muted)]">{t.today.recapFtp}</p>
               <p className="tabular-nums text-[17px] font-bold text-[var(--text-primary)]">
                 {seasonSummary.endFtp ? `${seasonSummary.endFtp}W` : '--'}
@@ -279,7 +279,7 @@ export function TodayTab({
                 {t.today.ofTotalWeeks.replace('{total}', String(activeCycle.totalWeeks))}
               </span>
             </h1>
-            <p className="truncate text-[14px] text-[var(--text-secondary)]">
+            <p className="text-[14px] leading-snug text-[var(--text-secondary)]">
               {seasonTitle}
             </p>
           </div>
@@ -342,7 +342,7 @@ export function TodayTab({
             </div>
           </div>
 
-          <div className="flex gap-1 overflow-x-auto no-scrollbar py-0.5">
+          <div className="-mx-1 flex gap-1 overflow-x-auto no-scrollbar px-1 py-1 scroll-px-1 snap-x snap-proximity">
             {currentWeek.days.map((day) => {
               const dayLog = getLog(day.date);
               const isSelected = day.dayKey === selectedDay.dayKey;
@@ -356,7 +356,7 @@ export function TodayTab({
               } else if (isTodayItem) {
                 dotClass = 'border-2 border-[var(--indoor)] bg-transparent';
               } else if (isRest) {
-                dotClass = 'bg-[var(--rule-ui)]/60 border border-transparent';
+                dotClass = 'bg-[var(--dot-rest)] border border-transparent';
               }
 
               return (
@@ -365,10 +365,10 @@ export function TodayTab({
                   type="button"
                   onClick={() => onSelectDay(day.dayKey)}
                   aria-current={isSelected ? 'date' : undefined}
-                  className={`wf-btn flex min-h-[58px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 ${
+                  className={`wf-btn snap-start flex min-h-[58px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-xl border px-0.5 py-1.5 ${
                     isSelected
-                      ? 'bg-[var(--bg-surface)] ring-1 ring-[var(--accent-volt)]'
-                      : 'wf-hover-surface'
+                      ? 'border-[var(--accent-volt)] bg-[var(--bg-surface)]'
+                      : 'border-transparent wf-hover-surface'
                   }`}
                 >
                   <span
@@ -409,7 +409,11 @@ export function TodayTab({
       )}
 
       {/* Guided Ride Sheet (Flat hairline sections, zero nested card cages) */}
-      <article className={`rounded-2xl border-l-[3px] bg-[var(--bg-surface)] ${typeStyle.leftBorder}`}>
+      <article className="relative rounded-2xl border border-[var(--rule)] bg-[var(--bg-surface)]">
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-4 left-0 w-[3px] rounded-r-full ${typeStyle.accentBar}`}
+        />
         <div className="space-y-4 p-4 sm:p-5">
           {/* Header Row */}
           <div className="space-y-2">
@@ -466,7 +470,7 @@ export function TodayTab({
           {log.stravaActivityId && (
             <div className="grid grid-cols-2 gap-3 border-t border-[var(--rule)] pt-3.5 sm:grid-cols-4">
               {log.durationMin && (
-                <div>
+                <div className="min-w-0">
                   <span className="block text-[13px] text-[var(--text-muted)]">
                     {t.today.stravaDuration}
                   </span>
@@ -476,7 +480,7 @@ export function TodayTab({
                 </div>
               )}
               {log.distanceKm && (
-                <div>
+                <div className="min-w-0">
                   <span className="block text-[13px] text-[var(--text-muted)]">
                     {t.today.stravaDistance}
                   </span>
@@ -486,7 +490,7 @@ export function TodayTab({
                 </div>
               )}
               {log.avgHr && (
-                <div>
+                <div className="min-w-0">
                   <span className="block text-[13px] text-[var(--text-muted)]">
                     {t.today.stravaAvgHr}
                   </span>
@@ -496,7 +500,7 @@ export function TodayTab({
                 </div>
               )}
               {log.avgWatts && (
-                <div>
+                <div className="min-w-0">
                   <span className="block text-[13px] text-[var(--text-muted)]">
                     {t.today.stravaAvgWatts}
                   </span>
@@ -527,7 +531,7 @@ export function TodayTab({
               className={`wf-btn flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-bold ${
                 log.completed
                   ? 'border border-[var(--outdoor)] bg-[var(--outdoor-bg)] text-[var(--outdoor-text)]'
-                  : 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                  : 'border border-transparent bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
               }`}
             >
               <Check className="h-5 w-5" strokeWidth={2.5} />
@@ -543,7 +547,7 @@ export function TodayTab({
                 setSwapOpen(false);
               }}
               aria-expanded={adaptiveOpen}
-              className="wf-btn flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-1 text-left text-[13px] font-semibold text-[var(--text-secondary)] wf-hover-elevated"
+              className="wf-btn flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2.5 text-left text-[13px] font-semibold text-[var(--text-secondary)] wf-hover-elevated"
             >
               <span className="inline-flex items-center gap-1.5">
                 <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
@@ -820,7 +824,7 @@ export function TodayTab({
               <div
                 role="group"
                 aria-label={t.today.fatigueLabel}
-                className="grid grid-cols-5 overflow-hidden rounded-xl border border-[var(--rule)] bg-[var(--bg-app)] p-1"
+                className="grid grid-cols-5 gap-1 rounded-xl border border-[var(--rule)] bg-[var(--bg-app)] p-1"
               >
                 {([1, 2, 3, 4, 5] as const).map((level) => {
                   const active = log.fatigue === level;
