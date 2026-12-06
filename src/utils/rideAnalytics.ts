@@ -288,6 +288,9 @@ export function computeBanisterTrimpTssEquiv(params: {
 function sourceRichnessScore(a: RideActivity): number {
   let score = 0;
   if (a.source === 'fit_file') score += 50;
+  else if (a.source === 'garmin') score += 42;
+  else if (a.source === 'wahoo') score += 40;
+  else if (a.source === 'intervals') score += 38;
   else if (a.source === 'tcx_file') score += 35;
   else if (a.source === 'gpx_file') score += 20;
   else if (a.source === 'strava') score += 10;

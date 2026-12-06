@@ -101,11 +101,11 @@ create table if not exists public.strava_connections (
   updated_at timestamptz not null default now()
 );
 
--- 7. User-uploaded ride telemetry (.FIT / .TCX / .GPX only; excludes Strava per Strava API Policy §5.5)
+-- 7. User-uploaded & non-Strava cloud ride telemetry (excludes Strava per Strava API Policy §5.5)
 create table if not exists public.ride_activities (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  source text not null check (source in ('fit_file', 'tcx_file', 'gpx_file', 'manual')),
+  source text not null check (source in ('fit_file', 'tcx_file', 'gpx_file', 'intervals', 'wahoo', 'garmin', 'manual')),
   external_id text,
   name text not null,
   start_time_iso timestamptz not null,
@@ -136,6 +136,38 @@ create table if not exists public.ride_activities (
 );
 
 create index if not exists ride_activities_user_date_idx on public.ride_activities (user_id, workout_date);
+create unique index if not exists ride_activities_user_src_ext_uq
+  on public.ride_activities (user_id, source, external_id);
+
+-- 8. Daily recovery & wellness metrics (Intervals.icu / Garmin Connect / Wahoo)
+create table if not exists public.wellness_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  log_date date not null,
+  resting_hr integer,
+  hrv_rmssd numeric(5,1),
+  sleep_sec integer,
+  sleep_score integer,
+  readiness_score integer,
+  source text not null default 'intervals',
+  updated_at timestamptz not null default now(),
+  unique (user_id, log_date)
+);
+
+-- 9. External cloud sync tokens (Server-only encrypted storage)
+create table if not exists public.provider_connections (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  provider text not null check (provider in ('intervals', 'wahoo', 'garmin')),
+  auth_mode text not null default 'oauth2' check (auth_mode in ('personal_token', 'oauth2')),
+  external_athlete_id text,
+  access_token_enc text not null,
+  refresh_token_enc text,
+  expires_at bigint,
+  scopes text,
+  last_synced_at timestamptz,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, provider)
+);
 
 -- Enable Row Level Security on every table
 alter table public.profiles enable row level security;
@@ -145,9 +177,12 @@ alter table public.weight_logs enable row level security;
 alter table public.ftp_logs enable row level security;
 alter table public.strava_connections enable row level security;
 alter table public.ride_activities enable row level security;
+alter table public.wellness_logs enable row level security;
+alter table public.provider_connections enable row level security;
 
--- Lock strava_connections completely from anon & authenticated client roles
+-- Lock server-only token tables completely from anon & authenticated client roles
 revoke all on table public.strava_connections from anon, authenticated;
+revoke all on table public.provider_connections from anon, authenticated;
 
 -- Strict owner policies (auth.uid() = user_id)
 drop policy if exists "profiles_owner_all" on public.profiles;
@@ -182,6 +217,12 @@ create policy "ftp_logs_owner_all" on public.ftp_logs
 
 drop policy if exists "ride_activities_owner_all" on public.ride_activities;
 create policy "ride_activities_owner_all" on public.ride_activities
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "wellness_logs_owner_all" on public.wellness_logs;
+create policy "wellness_logs_owner_all" on public.wellness_logs
   for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);

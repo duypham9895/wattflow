@@ -669,12 +669,12 @@ export function TodayTab({
                   </ul>
                 </details>
 
-                {/* 1-Tap .ZWO / .ERG Exports */}
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {/* 1-Tap .ZWO / .ERG / .FIT Exports */}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <button
                     type="button"
                     onClick={() =>
-                      downloadWorkoutFile({
+                      void downloadWorkoutFile({
                         format: 'zwo',
                         name: workoutCopy.title,
                         description: workoutCopy.coachTip,
@@ -685,13 +685,13 @@ export function TodayTab({
                     }
                     className="wf-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-elevated"
                   >
-                    <Download className="h-4 w-4 text-[var(--indoor)]" />
-                    <span>{t.today.exportZwoBtn}</span>
+                    <Download className="h-4 w-4 shrink-0 text-[var(--indoor)]" />
+                    <span className="truncate">{t.today.exportZwoBtn}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() =>
-                      downloadWorkoutFile({
+                      void downloadWorkoutFile({
                         format: 'erg',
                         name: workoutCopy.title,
                         description: workoutCopy.coachTip,
@@ -702,8 +702,25 @@ export function TodayTab({
                     }
                     className="wf-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-elevated"
                   >
-                    <Download className="h-4 w-4 text-[var(--accent-volt)]" />
-                    <span>{t.today.exportErgBtn}</span>
+                    <Download className="h-4 w-4 shrink-0 text-[var(--accent-volt)]" />
+                    <span className="truncate">{t.today.exportErgBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void downloadWorkoutFile({
+                        format: 'fit',
+                        name: workoutCopy.title,
+                        description: workoutCopy.coachTip,
+                        blocks: selectedDay.plannedBlocks!,
+                        ftpWatts: effectiveFtpInfo.ftp,
+                        dateIso: selectedDay.date,
+                      })
+                    }
+                    className="wf-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-elevated"
+                  >
+                    <Download className="h-4 w-4 shrink-0 text-[var(--outdoor)]" />
+                    <span className="truncate">{t.today.exportFitBtn}</span>
                   </button>
                 </div>
               </div>

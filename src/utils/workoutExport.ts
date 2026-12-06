@@ -120,27 +120,124 @@ export function buildErgContent(params: {
   };
 }
 
-export function downloadWorkoutFile(params: {
-  format: 'zwo' | 'erg';
+export async function buildFitWorkoutBytes(params: {
+  name: string;
+  blocks: WorkoutBlock[];
+  ftpWatts?: number | null;
+}): Promise<Uint8Array> {
+  const { FitBaseType, FitEncoder } = await import('fit-file-parser/encoder');
+  const enc = new FitEncoder();
+  const hasFtp = Boolean(params.ftpWatts && params.ftpWatts >= 50);
+  const safeFtp = hasFtp ? Math.round(params.ftpWatts!) : 0;
+
+  const fixedAsciiBytes = (raw: string, byteWidth: number): Uint8Array => {
+    const ascii = raw
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^\x20-\x7e]/g, ' ')
+      .trim();
+    const out = new Uint8Array(byteWidth);
+    const maxCopy = Math.min(byteWidth - 1, ascii.length);
+    for (let i = 0; i < maxCopy; i += 1) {
+      out[i] = ascii.charCodeAt(i);
+    }
+    return out;
+  };
+
+  enc.writeMessage(
+    0,
+    [
+      { number: 0, size: 1, baseType: FitBaseType.Enum, value: 5 }, // workout file
+      { number: 1, size: 2, baseType: FitBaseType.Uint16, value: 1 }, // development/garmin
+      { number: 2, size: 2, baseType: FitBaseType.Uint16, value: 1 },
+      { number: 3, size: 4, baseType: FitBaseType.Uint32z, value: 1001 },
+      {
+        number: 4,
+        size: 4,
+        baseType: FitBaseType.Uint32,
+        value: FitEncoder.toFitTimestamp(new Date()),
+      },
+    ],
+    0,
+  );
+
+  const wktNameBytes = fixedAsciiBytes(params.name || 'WattFlow Workout', 32);
+  enc.writeMessage(
+    26,
+    [
+      { number: 4, size: 1, baseType: FitBaseType.Enum, value: 2 }, // cycling
+      { number: 5, size: 4, baseType: FitBaseType.Uint32z, value: 32 },
+      { number: 6, size: 2, baseType: FitBaseType.Uint16, value: params.blocks.length },
+      { number: 8, size: wktNameBytes.byteLength, baseType: FitBaseType.String, value: wktNameBytes },
+    ],
+    1,
+  );
+
+  params.blocks.forEach((b, idx) => {
+    const stepLabel = fixedAsciiBytes(`${b.zoneId} ${b.kind}`, 24);
+    const durMs = Math.max(15, Math.round(b.durationSec)) * 1000;
+    const lowTarget = hasFtp
+      ? 1000 + Math.max(40, Math.round((safeFtp * b.powerPctLow) / 100))
+      : Math.max(20, Math.round(b.powerPctLow));
+    const highTarget = hasFtp
+      ? 1000 + Math.max(45, Math.round((safeFtp * b.powerPctHigh) / 100))
+      : Math.max(25, Math.round(b.powerPctHigh));
+    const intensity =
+      b.kind === 'warmup' ? 2 : b.kind === 'cooldown' ? 3 : b.kind === 'rest' ? 1 : 0;
+
+    enc.writeMessage(
+      27,
+      [
+        { number: 254, size: 2, baseType: FitBaseType.Uint16, value: idx },
+        { number: 0, size: stepLabel.byteLength, baseType: FitBaseType.String, value: stepLabel },
+        { number: 1, size: 1, baseType: FitBaseType.Enum, value: 0 }, // time duration
+        { number: 2, size: 4, baseType: FitBaseType.Uint32, value: durMs },
+        { number: 3, size: 1, baseType: FitBaseType.Enum, value: 4 }, // power target
+        { number: 4, size: 4, baseType: FitBaseType.Uint32, value: 0 }, // custom power range
+        { number: 5, size: 4, baseType: FitBaseType.Uint32, value: lowTarget },
+        { number: 6, size: 4, baseType: FitBaseType.Uint32, value: highTarget },
+        { number: 7, size: 1, baseType: FitBaseType.Enum, value: intensity },
+      ],
+      2,
+    );
+  });
+
+  return enc.close();
+}
+
+export async function downloadWorkoutFile(params: {
+  format: 'zwo' | 'erg' | 'fit';
   name: string;
   description: string;
   blocks: WorkoutBlock[];
   ftpWatts?: number | null;
   dateIso: string;
-}): void {
+}): Promise<void> {
   if (typeof document === 'undefined' || params.blocks.length === 0) return;
 
-  let content = '';
+  let body: BlobPart = '';
   let ext = 'zwo';
   let mime = 'application/xml;charset=utf-8';
 
   if (params.format === 'zwo') {
-    content = buildZwoContent({
+    body = buildZwoContent({
       name: params.name,
       description: params.description,
       blocks: params.blocks,
     });
     ext = 'zwo';
+  } else if (params.format === 'fit') {
+    const rawBytes = await buildFitWorkoutBytes({
+      name: params.name,
+      blocks: params.blocks,
+      ftpWatts: params.ftpWatts,
+    });
+    body = rawBytes.buffer.slice(
+      rawBytes.byteOffset,
+      rawBytes.byteOffset + rawBytes.byteLength,
+    ) as ArrayBuffer;
+    ext = 'fit';
+    mime = 'application/octet-stream';
   } else {
     const built = buildErgContent({
       name: params.name,
@@ -148,12 +245,12 @@ export function downloadWorkoutFile(params: {
       blocks: params.blocks,
       ftpWatts: params.ftpWatts,
     });
-    content = built.content;
+    body = built.content;
     ext = built.ext;
     mime = 'text/plain;charset=utf-8';
   }
 
-  const blob = new Blob([content], { type: mime });
+  const blob = new Blob([body], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

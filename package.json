@@ -14,6 +14,7 @@
     "sync:emails:dry": "node scripts/sync-supabase-emails.mjs --dry-run",
     "test:sync-emails": "node scripts/test-sync-supabase-emails.mjs",
     "test:engine": "node scripts/test-endurance-engine.mjs",
+    "test:connectors": "node scripts/test-cloud-connectors.mjs",
     "audit": "node scripts/audit-ui-copy.mjs && node scripts/build-emails.mjs --check"
   },
   "dependencies": {

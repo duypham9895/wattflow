@@ -137,8 +137,35 @@ export type RideActivitySource =
   | 'fit_file'
   | 'tcx_file'
   | 'gpx_file'
+  | 'intervals'
+  | 'wahoo'
+  | 'garmin'
   | 'strava'
   | 'manual';
+
+export interface WellnessEntry {
+  date: string; // YYYY-MM-DD
+  restingHr?: number | null;
+  hrvRmssd?: number | null;
+  sleepSec?: number | null;
+  sleepScore?: number | null;
+  readinessScore?: number | null;
+  source: 'intervals' | 'garmin' | 'manual';
+}
+
+export interface ProviderIntegrationStatus {
+  connected: boolean;
+  authMode: 'personal_token' | 'oauth2' | null;
+  externalAthleteId: string | null;
+  lastSyncedAt: string | null;
+  oauthEnabled: boolean;
+}
+
+export interface IntegrationsState {
+  intervals: ProviderIntegrationStatus;
+  wahoo: ProviderIntegrationStatus;
+  garmin: ProviderIntegrationStatus;
+}
 
 export type TssSource = 'power' | 'hr_trimp' | 'srpe' | 'estimated';
 
@@ -254,6 +281,8 @@ export interface WattFlowDataV2 {
   ftpHistory: FtpEntry[];
   weightHistory: WeightEntry[];
   activities?: RideActivity[];
+  wellnessHistory?: WellnessEntry[];
+  integrations?: IntegrationsState;
   stravaConnected: boolean;
   stravaLastSyncedAt?: string | null;
 }

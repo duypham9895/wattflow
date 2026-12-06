@@ -1,4 +1,4 @@
-import { ArrowUpRight, CalendarPlus, Check, ChevronDown, Plus } from 'lucide-react';
+import { ArrowUpRight, CalendarPlus, Check, ChevronDown, Plus, Upload } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
@@ -39,6 +39,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
   const { lang, t } = useLanguage();
   const {
     data,
+    authMode,
     activeCycle,
     weeks,
     todayIso,
@@ -48,7 +49,13 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
     setActiveCycle,
     getLog,
     toggleWorkoutComplete,
+    pushPlanToProvider,
   } = useWattFlow();
+
+  const [intervalsPushBusy, setIntervalsPushBusy] = useState(false);
+  const [intervalsPushMsg, setIntervalsPushMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(
+    null,
+  );
 
   const [filter, setFilter] = useState<PlanFilter>(
     () => readPersistedUiState()?.planFilter ?? 'all',
@@ -269,15 +276,54 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
               })}
             </div>
 
-            <button
-              type="button"
-              onClick={() => downloadCycleIcs(activeCycle, weeks, t, lang)}
-              className="wf-btn inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3.5 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface"
-            >
-              <CalendarPlus className="h-4 w-4 text-[var(--indoor)]" />
-              <span>{t.plan.exportIcsBtn}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => downloadCycleIcs(activeCycle, weeks, t, lang)}
+                className="wf-btn inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3.5 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface"
+              >
+                <CalendarPlus className="h-4 w-4 text-[var(--indoor)]" />
+                <span>{t.plan.exportIcsBtn}</span>
+              </button>
+
+              {authMode === 'cloud' && data.integrations?.intervals.connected && (
+                <button
+                  type="button"
+                  disabled={intervalsPushBusy}
+                  onClick={async () => {
+                    setIntervalsPushBusy(true);
+                    setIntervalsPushMsg(null);
+                    const res = await pushPlanToProvider('intervals', 14);
+                    setIntervalsPushBusy(false);
+                    if (res.ok) {
+                      setIntervalsPushMsg({
+                        kind: 'ok',
+                        text: t.plan.pushIntervalsSuccess.replace('{n}', String(res.pushedCount ?? 0)),
+                      });
+                    } else {
+                      setIntervalsPushMsg({ kind: 'error', text: t.plan.pushIntervalsError });
+                    }
+                  }}
+                  className="wf-btn inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--accent-volt)] px-3.5 text-[13px] font-bold text-[var(--accent-volt-ink)] disabled:opacity-60"
+                >
+                  <Upload className="h-4 w-4" />
+                  <span>{intervalsPushBusy ? t.plan.pushIntervalsBusy : t.plan.pushIntervalsBtn}</span>
+                </button>
+              )}
+            </div>
           </div>
+
+          {intervalsPushMsg && (
+            <p
+              className={`border-l-2 pl-3 py-1 text-[13px] font-medium ${
+                intervalsPushMsg.kind === 'error'
+                  ? 'border-[var(--danger)] text-[var(--danger)]'
+                  : 'border-[var(--outdoor)] text-[var(--outdoor-text)]'
+              }`}
+            >
+              {intervalsPushMsg.text}
+            </p>
+          )}
         </div>
       </section>
 

@@ -156,6 +156,7 @@ export interface TranslationSchema {
     blocksHeading: string;
     exportZwoBtn: string;
     exportErgBtn: string;
+    exportFitBtn: string;
     readinessRedTitle: string;
     readinessYellowTitle: string;
     readinessSwitchZ2Btn: string;
@@ -217,6 +218,10 @@ export interface TranslationSchema {
     seasonLabel: string;
     newCycleBtn: string;
     exportIcsBtn: string;
+    pushIntervalsBtn: string;
+    pushIntervalsBusy: string;
+    pushIntervalsSuccess: string;
+    pushIntervalsError: string;
     overallProgress: string;
     ridesCompleted: string;
     jumpToCurrent: string;
@@ -440,9 +445,45 @@ export interface TranslationSchema {
     fitGuidePlatforms: string;
     ridesLedgerTitle: string;
     ridesLedgerEmpty: string;
-    rideSourceLabels: Record<'fit_file' | 'tcx_file' | 'gpx_file' | 'strava' | 'manual', string>;
-    upcomingSyncTitle: string;
-    upcomingSyncBody: string;
+    rideSourceLabels: Record<
+      'fit_file' | 'tcx_file' | 'gpx_file' | 'intervals' | 'wahoo' | 'garmin' | 'strava' | 'manual',
+      string
+    >;
+    wellnessTitle: string;
+    wellnessHrvLabel: string;
+    wellnessRhrLabel: string;
+    wellnessSleepLabel: string;
+    wellnessBaselineUnit: string;
+    intervalsTitle: string;
+    intervalsSub: string;
+    intervalsConnectedStatus: string;
+    intervalsDisconnectedStatus: string;
+    intervalsTokenLabel: string;
+    intervalsTokenPlaceholder: string;
+    intervalsAthleteIdLabel: string;
+    intervalsHelper: string;
+    intervalsConnectBtn: string;
+    intervalsOAuthBtn: string;
+    intervalsSyncBtn: string;
+    intervalsPushBtn: string;
+    intervalsDisconnectBtn: string;
+    intervalsBusy: string;
+    intervalsGuestNotice: string;
+    intervalsSyncReceipt: string;
+    intervalsPushReceipt: string;
+    intervalsError: string;
+    directSyncTitle: string;
+    directSyncSub: string;
+    garminTitle: string;
+    wahooTitle: string;
+    providerReadyViaBridge: string;
+    providerConnectedStatus: string;
+    providerConnectBtn: string;
+    providerSyncBtn: string;
+    providerPushBtn: string;
+    providerDisconnectBtn: string;
+    providerActionDone: string;
+    providerActionError: string;
   };
 }
 
@@ -709,6 +750,7 @@ export const vi: TranslationSchema = {
     blocksHeading: 'Cấu trúc từng pha công suất',
     exportZwoBtn: 'Tải .ZWO (Zwift / MyWhoosh)',
     exportErgBtn: 'Tải .ERG (Trainer / Đồng hồ)',
+    exportFitBtn: 'Tải .FIT (Garmin / Wahoo / Magene)',
     readinessRedTitle: 'Cảnh báo tải cao: Nên hạ sang Z2 hoặc nghỉ',
     readinessYellowTitle: 'Cơ thể đang mỏi nhẹ: Giữ chặt vùng dễ',
     readinessSwitchZ2Btn: 'Đổi sang bài 30p gọn',
@@ -945,6 +987,10 @@ export const vi: TranslationSchema = {
     seasonLabel: 'Chu kỳ đang theo dõi',
     newCycleBtn: '+ Tạo chu kỳ mới',
     exportIcsBtn: 'Xuất tệp lịch (.ics)',
+    pushIntervalsBtn: 'Đẩy 14 ngày lên Intervals.icu',
+    pushIntervalsBusy: 'Đang đẩy bài lên Intervals.icu...',
+    pushIntervalsSuccess: 'Đã đẩy {n} buổi tới lên Intervals.icu (MyWhoosh / Zwift / Garmin / Wahoo).',
+    pushIntervalsError: 'Không đẩy được lịch lên Intervals.icu. Hãy kiểm tra lại kết nối.',
     overallProgress: 'Tiến độ chu kỳ',
     ridesCompleted: 'buổi đã tập',
     jumpToCurrent: 'Tới tuần hiện tại',
@@ -1257,10 +1303,48 @@ export const vi: TranslationSchema = {
       fit_file: 'File .FIT',
       tcx_file: 'File .TCX',
       gpx_file: 'File .GPX',
+      intervals: 'Intervals.icu',
+      wahoo: 'Wahoo Cloud',
+      garmin: 'Garmin Connect',
       strava: 'Strava (7d)',
       manual: 'Ghi tay',
     },
-    upcomingSyncTitle: 'Sắp mở rộng đồng bộ trực tiếp',
-    upcomingSyncBody: 'Intervals.icu hai chiều (tự đẩy bài tập vào MyWhoosh, Zwift, Garmin, Wahoo), Garmin Connect và Wahoo Cloud.',
+    wellnessTitle: 'Hồi phục hằng ngày (HRV & Giấc ngủ)',
+    wellnessHrvLabel: 'HRV',
+    wellnessRhrLabel: 'HR nghỉ',
+    wellnessSleepLabel: 'Giấc ngủ',
+    wellnessBaselineUnit: 'nền 28d',
+    intervalsTitle: 'Intervals.icu Hai Chiều',
+    intervalsSub:
+      'Đẩy thẳng giáo án sang MyWhoosh, Zwift, Garmin, Wahoo và kéo bài tập không qua Strava kèm HRV, HR nghỉ, giấc ngủ.',
+    intervalsConnectedStatus: 'Đã nối Intervals.icu',
+    intervalsDisconnectedStatus: 'Chưa kết nối',
+    intervalsTokenLabel: 'Mã kết nối cá nhân',
+    intervalsTokenPlaceholder: 'Dán mã cá nhân từ Intervals.icu',
+    intervalsAthleteIdLabel: 'Athlete ID (mặc định 0)',
+    intervalsHelper:
+      'Mở Intervals.icu -> Settings -> Developer Settings để sao chép mã cá nhân rồi dán vào đây.',
+    intervalsConnectBtn: 'Kết nối Intervals.icu',
+    intervalsOAuthBtn: 'Nối nhanh qua Intervals.icu',
+    intervalsSyncBtn: 'Kéo buổi đạp & HRV',
+    intervalsPushBtn: 'Đẩy 14 ngày tới lên lịch',
+    intervalsDisconnectBtn: 'Ngắt kết nối',
+    intervalsBusy: 'Đang đồng bộ Intervals.icu...',
+    intervalsGuestNotice: 'Đăng nhập tài khoản WattFlow để lưu kết nối Intervals.icu an toàn.',
+    intervalsSyncReceipt: 'Đã kéo {acts} buổi đạp và {well} ngày HRV/giấc ngủ từ Intervals.icu.',
+    intervalsPushReceipt: 'Đã đẩy {n} buổi tới lên lịch Intervals.icu.',
+    intervalsError: 'Intervals.icu từ chối mã hoặc Athlete ID. Hãy kiểm tra lại.',
+    directSyncTitle: 'Garmin Connect & Wahoo Cloud Trực Tiếp',
+    directSyncSub: 'Kênh đồng bộ trực tiếp không qua app trung gian.',
+    garminTitle: 'Garmin Connect',
+    wahooTitle: 'Wahoo Cloud (ELEMNT)',
+    providerReadyViaBridge: 'Đang đồng bộ qua Intervals.icu hoặc tải tệp .FIT trực tiếp trên buổi tập',
+    providerConnectedStatus: 'Đã kết nối',
+    providerConnectBtn: 'Kết nối',
+    providerSyncBtn: 'Đồng bộ buổi đạp',
+    providerPushBtn: 'Đẩy 14 ngày tới',
+    providerDisconnectBtn: 'Ngắt nối',
+    providerActionDone: 'Đã đồng bộ xong dữ liệu mới nhất.',
+    providerActionError: 'Chưa hoàn tất kết nối với nền tảng này. Hãy thử lại sau.',
   },
 };
