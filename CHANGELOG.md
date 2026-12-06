@@ -3,6 +3,12 @@
 Quy chuẩn bắt buộc cho mọi lần nâng cấp, sửa UI/UX hoặc refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 Mandatory standard for every feature update, UI/UX polish, or refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 
+## 2026-12-06 (`feat/instant-boot-url-routing`): Instant-On SWR Cache, URL Routing, Persistent Timer & Code Splitting
+
+- **Tiếng Việt:** Loại bỏ màn hình chờ khi mở khoá máy và rút gọn gói tải đầu từ `296,81 kB` xuống `42,71 kB` gzip (`index-*.js`): thêm bộ đệm `SWR` vẽ ngay từ `localStorage` kèm chấm `syncing` trên Header, điều hướng URL thật (`/today`, `/plan`, `/zones`, `/progress`, `/progress/settings`) kèm khôi phục vị trí trên iOS PWA từ `/`, giữ tab sống khi chuyển màn hình, lưu mốc đồng hồ `SessionTimer` qua reload và xin lại `Wake Lock`, nhúng app-shell tối tĩnh vào `index.html`, tách `recharts` sang chunk tải lười, và gộp `api/bootstrap.ts` còn 1 chặng đọc song song cho user cũ.
+- **English:** Eliminated wake-up reload stalls and cut initial entry JS from `296.81 kB` to `42.71 kB` gzip (`index-*.js`): added cache-first `SWR` rendering with silent `syncing` header indicator, clean History API routes (`/today`, `/plan`, `/zones`, `/progress`, `/progress/settings`) with same-day iOS PWA state restore from `/`, keep-alive tabs, reload-proof `SessionTimer` with `Wake Lock` re-acquire, pre-JS dark app-shell HTML, `React.lazy` + `manualChunks` isolating `recharts`, and a single-hop parallel fast path in `api/bootstrap.ts`.
+- **Đối chiếu Before & After / Full Visual Comparison (4 màn hình / 4 screens):** [docs/changelog/2026-12-06-instant-boot-url-routing.md](./docs/changelog/2026-12-06-instant-boot-url-routing.md)
+
 ## 2026-12-06 · PR #10 (`fix/multi-cycle-clarity-and-dedupe`): Dọn Trùng Mùa 1 & Làm Rõ Lộ Trình Đa Chu Kỳ / Season 1 Dedupe & Multi-Cycle UX Clarity
 
 - **Tiếng Việt:** Tự dọn an toàn các bản sao Mùa 1 rỗng trên máy chủ (`api/bootstrap.ts`), khoá quy tắc chỉ một chu kỳ `Đang chạy` khi tạo mùa mới kèm kiểm lỗi trước khi ghi, biến tên mùa ở tab Hôm nay thành nút mở Lộ trình giữ nguyên nút Chính không bị che, thêm dòng ngày tháng và mục tiêu cân nặng ở danh sách mùa, thêm khối hướng dẫn cuối tuần 16 / chế độ tự lặp 4 tuần, cảnh báo giữ dữ liệu và vá submit `maintenance_4w` trong modal tạo chu kỳ, cùng nhãn `Lặp 4 tuần` ở Onboarding.

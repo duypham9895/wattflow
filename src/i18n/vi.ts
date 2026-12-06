@@ -19,6 +19,8 @@ export interface TranslationSchema {
     langSwitchAria: string;
     cloudBadge: string;
     guestBadge: string;
+    syncingAria: string;
+    loadingTab: string;
   };
   tabs: {
     today: string;
@@ -354,6 +356,8 @@ export const vi: TranslationSchema = {
     langSwitchAria: 'Chuyển đổi ngôn ngữ Việt hoặc Anh',
     cloudBadge: 'Đồng bộ',
     guestBadge: 'Máy này',
+    syncingAria: 'Đang cập nhật dữ liệu',
+    loadingTab: 'Đang mở...',
   },
   tabs: {
     today: 'Hôm nay',

@@ -15,7 +15,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const baseUrl = (process.env.APP_BASE_URL || '').replace(/\/+$/, '');
-  const failRedirect = `${baseUrl || ''}/?strava=error`;
+  const failRedirect = `${baseUrl || ''}/progress/settings?strava=error`;
 
   try {
     const code = typeof req.query.code === 'string' ? req.query.code : '';
@@ -74,7 +74,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.redirect(302, failRedirect);
     }
 
-    return res.redirect(302, `${baseUrl || ''}/?strava=connected`);
+    return res.redirect(302, `${baseUrl || ''}/progress/settings?strava=connected`);
   } catch {
     return res.redirect(302, failRedirect);
   }

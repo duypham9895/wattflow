@@ -17,7 +17,7 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { buildSeasonSummary } from '../data/cycleGenerator';
 import { useLanguage } from '../i18n/LanguageContext';
 import { hasDayActivity, useWattFlow } from '../store/useWattFlowStore';
@@ -32,8 +32,12 @@ import {
   formatTargetHrRange,
   formatTargetPowerRange,
 } from '../utils/physiology';
-import { NewCycleModal } from './NewCycleModal';
 import { SessionTimer } from './SessionTimer';
+
+const loadNewCycleModal = () => import('./NewCycleModal');
+const NewCycleModal = lazy(() =>
+  loadNewCycleModal().then((m) => ({ default: m.NewCycleModal })),
+);
 
 interface TodayTabProps {
   selectedDayKey: DayKey;
@@ -260,7 +264,17 @@ export function TodayTab({
 
           <button
             type="button"
-            onClick={() => newCycleRef.current?.showModal()}
+            onMouseEnter={() => void loadNewCycleModal()}
+            onFocus={() => void loadNewCycleModal()}
+            onClick={() => {
+              if (newCycleRef.current) {
+                newCycleRef.current.showModal();
+                return;
+              }
+              void loadNewCycleModal().then(() => {
+                window.setTimeout(() => newCycleRef.current?.showModal(), 0);
+              });
+            }}
             className="wf-btn min-h-[44px] w-full rounded-xl bg-[var(--accent-volt)] px-4 text-[15px] font-bold text-[var(--accent-volt-ink)]"
           >
             {t.today.startNewCycleBtn}
@@ -891,7 +905,9 @@ export function TodayTab({
         </div>
       </article>
 
-      <NewCycleModal dialogRef={newCycleRef} />
+      <Suspense fallback={null}>
+        <NewCycleModal dialogRef={newCycleRef} />
+      </Suspense>
     </div>
   );
 }

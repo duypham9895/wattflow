@@ -19,6 +19,92 @@ import { getTodayVN } from '../utils/dates';
 export const V1_STORAGE_KEY = 'wattflow_data_v1';
 export const V2_STORAGE_KEY = 'wattflow_data_v2';
 export const GUEST_FLAG_KEY = 'wattflow_guest_mode';
+export const CLOUD_CACHE_META_KEY = 'wattflow_cloud_meta_v1';
+
+export interface CloudCacheMeta {
+  userId: string;
+  email?: string;
+  lastSyncedAt: number;
+}
+
+export function readCloudCacheMeta(): CloudCacheMeta | null {
+  try {
+    const raw = localStorage.getItem(CLOUD_CACHE_META_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CloudCacheMeta>;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      typeof parsed.userId !== 'string' ||
+      !parsed.userId
+    ) {
+      return null;
+    }
+    return {
+      userId: parsed.userId,
+      email: typeof parsed.email === 'string' ? parsed.email : undefined,
+      lastSyncedAt:
+        typeof parsed.lastSyncedAt === 'number' &&
+        Number.isFinite(parsed.lastSyncedAt)
+          ? parsed.lastSyncedAt
+          : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeCloudCacheMeta(meta: CloudCacheMeta): void {
+  try {
+    localStorage.setItem(CLOUD_CACHE_META_KEY, JSON.stringify(meta));
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+export function clearCloudCacheMeta(): void {
+  try {
+    localStorage.removeItem(CLOUD_CACHE_META_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+}
+
+export function hasCachedSupabaseSessionHint(): boolean {
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !/^sb-.*-auth-token$/.test(key)) continue;
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as {
+        access_token?: unknown;
+        currentSession?: { access_token?: unknown };
+      };
+      if (
+        (typeof parsed?.access_token === 'string' &&
+          parsed.access_token.length > 0) ||
+        (typeof parsed?.currentSession?.access_token === 'string' &&
+          parsed.currentSession.access_token.length > 0)
+      ) {
+        return true;
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return false;
+}
+
+export function clearLocalUserData(): void {
+  try {
+    localStorage.removeItem(V2_STORAGE_KEY);
+    localStorage.removeItem(GUEST_FLAG_KEY);
+    localStorage.removeItem(CLOUD_CACHE_META_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+}
 
 export const DEFAULT_USER_PROFILE: UserProfile = {
   gender: 'male',
