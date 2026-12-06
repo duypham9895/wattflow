@@ -5,6 +5,12 @@ const DEFAULT_TOKENS = JSON.parse(
   fs.readFileSync(new URL('../../src/design/tokens.json', import.meta.url), 'utf8'),
 );
 
+function pickCopy(lang, vi, en) {
+  if (lang === 'en') return en;
+  if (lang === 'vi') return vi;
+  return goBi(vi, en);
+}
+
 export function renderAuthEmailLayout({
   titleVi,
   titleEn,
@@ -24,31 +30,34 @@ export function renderAuthEmailLayout({
   securityVi,
   securityEn,
   showFallbackUrl = true,
+  lang = 'bilingual-go',
   tokens = DEFAULT_TOKENS,
 }) {
   const c = tokens.color;
   const font = tokens.typography.email.replace(/"/g, "'");
-  const preheader = goBi(preheaderVi, preheaderEn);
-  const title = goBi(titleVi, titleEn);
-  const heading = goBi(headingVi, headingEn);
-  const body = goBi(bodyHtmlVi, bodyHtmlEn);
-  const ctaLabel = showButton ? goBi(ctaLabelVi, ctaLabelEn) : '';
-  const otpLabel = showOtp ? goBi(otpLabelVi, otpLabelEn) : '';
-  const security = goBi(securityVi, securityEn);
+  const preheader = pickCopy(lang, preheaderVi, preheaderEn);
+  const title = pickCopy(lang, titleVi, titleEn);
+  const heading = pickCopy(lang, headingVi, headingEn);
+  const body = pickCopy(lang, bodyHtmlVi, bodyHtmlEn);
+  const ctaLabel = showButton ? pickCopy(lang, ctaLabelVi, ctaLabelEn) : '';
+  const otpLabel = showOtp ? pickCopy(lang, otpLabelVi, otpLabelEn) : '';
+  const security = pickCopy(lang, securityVi, securityEn);
 
-  const fallbackIntro = goBi(
+  const fallbackIntro = pickCopy(
+    lang,
     'Nếu nút không bấm được, sao chép đường dẫn dưới đây vào trình duyệt:',
     'If the button does not open, copy this link into your browser:',
   );
 
-  const footerLine = goBi(
+  const footerLine = pickCopy(
+    lang,
     `Thư xác thực tự động từ ${tokens.brand.name} (${tokens.brand.domain}). Bạn không cần trả lời thư này.`,
     `Automated security email from ${tokens.brand.name} (${tokens.brand.domain}). No reply needed.`,
   );
 
   const signatureHtml = renderEmailSignature({
     theme: 'dark',
-    lang: 'bilingual-go',
+    lang,
     compact: true,
     tokens,
   });
@@ -108,7 +117,7 @@ export function renderAuthEmailLayout({
     : '';
 
   return `<!doctype html>
-<html lang="${goBi('vi', 'en')}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<html lang="${pickCopy(lang, 'vi', 'en')}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />

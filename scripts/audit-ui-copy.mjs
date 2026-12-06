@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const root = process.cwd();
 const srcDir = path.join(root, 'src');
@@ -285,6 +286,81 @@ if (!fs.existsSync(previewPath)) {
   if (FONT_CDN_RE.test(previewHtml)) errors.push('docs/design-system-preview.html references external font CDN');
   if (TRANSITION_ALL_RE.test(previewHtml)) errors.push('docs/design-system-preview.html contains transition: all');
   if (VW_100_RE.test(previewHtml)) errors.push('docs/design-system-preview.html contains 100vw');
+}
+
+// Edge Function generated templates module audit
+const edgeTemplatesRel = 'supabase/functions/send-auth-email/templates.generated.js';
+const edgeTemplatesAbs = path.join(root, edgeTemplatesRel);
+if (!fs.existsSync(edgeTemplatesAbs)) {
+  errors.push(`Missing generated Edge Function module: ${edgeTemplatesRel}`);
+} else {
+  const rawModule = fs.readFileSync(edgeTemplatesAbs, 'utf8');
+  if (/supabase/i.test(rawModule)) {
+    errors.push(`${edgeTemplatesRel} leaks third-party auth brand text`);
+  }
+  if (/magic\s+link/i.test(rawModule)) {
+    errors.push(`${edgeTemplatesRel} contains dev jargon ("magic link")`);
+  }
+  if (EM_DASH_RE.test(rawModule)) {
+    errors.push(`${edgeTemplatesRel} contains prose em-dash`);
+  }
+  if (DINGBAT_RE.test(rawModule)) {
+    errors.push(`${edgeTemplatesRel} contains Unicode dingbat`);
+  }
+  if (CLICHE_RE.test(rawModule)) {
+    errors.push(`${edgeTemplatesRel} contains banned AI cliché`);
+  }
+
+  const { EMAIL_TEMPLATES } = await import(pathToFileURL(edgeTemplatesAbs).href);
+  const slotMap = {
+    magic_link: authTemplateExpectations['supabase/templates/magic_link.html'],
+    confirmation: authTemplateExpectations['supabase/templates/confirmation.html'],
+    email_change: authTemplateExpectations['supabase/templates/email_change.html'],
+    recovery: authTemplateExpectations['supabase/templates/recovery.html'],
+    invite: authTemplateExpectations['supabase/templates/invite.html'],
+    reauthentication: authTemplateExpectations['supabase/templates/reauthentication.html'],
+  };
+  for (const [slot, reqVars] of Object.entries(slotMap)) {
+    const entry = EMAIL_TEMPLATES?.[slot];
+    if (!entry) {
+      errors.push(`${edgeTemplatesRel} missing slot "${slot}"`);
+      continue;
+    }
+    for (const lang of ['vi', 'en']) {
+      const subject = entry.subject?.[lang];
+      const html = entry.html?.[lang];
+      if (!subject || !html) {
+        errors.push(`${edgeTemplatesRel} slot "${slot}" missing ${lang} subject or html`);
+        continue;
+      }
+      if (/supabase/i.test(subject) || /supabase/i.test(html)) {
+        errors.push(`${edgeTemplatesRel} [${slot}.${lang}] leaks third-party brand text`);
+      }
+      if (/<svg/i.test(html) || /data:image\//i.test(html)) {
+        errors.push(`${edgeTemplatesRel} [${slot}.${lang}] contains <svg> or data:image/`);
+      }
+      if (/\{\{\s*if\b/.test(html)) {
+        errors.push(`${edgeTemplatesRel} [${slot}.${lang}] contains unresolved Go conditional`);
+      }
+      for (const required of ['WattFlow', 'wattflow.duypham.me', 'wattflow-mark-96.png']) {
+        if (!html.includes(required)) {
+          errors.push(`${edgeTemplatesRel} [${slot}.${lang}] missing brand token "${required}"`);
+        }
+      }
+      for (const reqVar of reqVars) {
+        if (!html.includes(reqVar)) {
+          errors.push(`${edgeTemplatesRel} [${slot}.${lang}] missing placeholder ${reqVar}`);
+        }
+      }
+      const textOnly = html
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\{\{[\s\S]*?\}\}/g, ' ');
+      if (VI_NOM_RE.test(textOnly)) {
+        errors.push(`${edgeTemplatesRel} [${slot}.${lang}] contains VI nominalization`);
+      }
+    }
+  }
 }
 
 if (errors.length > 0) {

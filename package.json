@@ -12,6 +12,7 @@
     "check:emails": "node scripts/build-emails.mjs --check",
     "sync:emails": "node scripts/sync-supabase-emails.mjs",
     "sync:emails:dry": "node scripts/sync-supabase-emails.mjs --dry-run",
+    "test:send-email-hook": "node scripts/test-send-auth-email.mjs",
     "test:sync-emails": "node scripts/test-sync-supabase-emails.mjs",
     "test:engine": "node scripts/test-endurance-engine.mjs",
     "test:connectors": "node scripts/test-cloud-connectors.mjs",

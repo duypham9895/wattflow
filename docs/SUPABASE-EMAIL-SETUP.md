@@ -48,6 +48,17 @@ Unlike `supabase config push`, which reads the partial [`supabase/config.toml`](
 
 *(Note: Avoid running `supabase config push` against the hosted project until `supabase/config.toml` mirrors all live redirect URLs and OAuth settings.)*
 
+### Option C: Send Email Auth Hook + Resend via `supabase_mcp` (Recommended for Full Branding)
+
+Unlike built-in auth templates, Supabase Edge Functions can be deployed directly through `supabase_mcp` (`deploy_edge_function` with `verify_jwt: false`) and completely bypass the default shared mailer (removing both the `Supabase Auth` sender name and default footer).
+
+- **Single-source templates:** `npm run build:emails` compiles all 6 bilingual slots (`magic_link`, `confirmation`, `email_change`, `recovery`, `invite`, `reauthentication`) from [`src/design/tokens.json`](../src/design/tokens.json) and [`emails/partials/`](../emails/partials/layout.mjs) into [`supabase/functions/send-auth-email/templates.generated.js`](../supabase/functions/send-auth-email/templates.generated.js).
+- **Zero-dependency Edge Function:** [`supabase/functions/send-auth-email/`](../supabase/functions/send-auth-email/index.ts) uses Web Standard Crypto and `fetch` to verify Standard Webhooks signatures, render localized `VI | EN` HTML + plain-text emails, handle dual `email_change` confirmations, and deliver through Resend (`WattFlow <noreply@wattflow.duypham.me>`). Resend's free tier covers up to 3,000 emails/month (100/day) with custom domains and zero third-party footer branding.
+- **Automated CI deploy & tests:** Run `npm run test:send-email-hook` locally to verify the mock-server test suite. Pushes to `main` touching [`supabase/functions/send-auth-email/**`](../supabase/functions/send-auth-email/index.ts), `src/design/tokens.json`, `emails/**`, or `scripts/build-emails.mjs` also trigger [`.github/workflows/deploy-send-auth-email.yml`](../.github/workflows/deploy-send-auth-email.yml).
+- **One-time activation on Resend & Supabase Dashboard:**
+  1. Verify DNS records (`SPF` and `DKIM`) for `wattflow.duypham.me` (or `duypham.me`) in Resend, and keep click-tracking link rewrites **off** so auth confirmation links stay intact.
+  2. Open **Supabase Dashboard → Authentication → Hooks → Send Email**, choose **HTTPS**, and point the hook URL to `https://bafhczoitnzlvbqcfuju.supabase.co/functions/v1/send-auth-email`.
+
 ---
 
 ## Step 2: Enable Custom SMTP to Remove "Supabase Auth" & Default Footer
