@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+:root {
+  --bg-app: #0B0E11;
+  --bg-surface: #14191F;
+  --bg-elevated: #1D242D;
+  --bg-hover: #252E3A;
+  --rule: #242D38;
+  --rule-ui: #5C6B7E;
+  --text-primary: #F2F5F8;
+  --text-secondary: #A6B4C4;
+  --text-muted: #8999AC;
+  --accent-volt: #D4F34A;
+  --accent-volt-ink: #0B0E11;
+  --indoor: #38BDF8;
+  --indoor-text: #7DD3FC;
+  --indoor-bg: #112433;
+  --outdoor: #34D399;
+  --outdoor-text: #6EE7B7;
+  --outdoor-bg: #102621;
+  --recovery: #A78BFA;
+  --recovery-text: #C4B5FD;
+  --recovery-bg: #1E1A2E;
+  --amber: #FBBF24;
+  --amber-text: #FDE68A;
+  --amber-bg: #292112;
+  --danger: #F87171;
+  --danger-fill: #DC2626;
+}
+
+html {
+  color-scheme: dark;
+  background-color: var(--bg-app);
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pb-nav-clearance {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+
+/* Prevent iOS Safari zoom on input focus while respecting WCAG border contrast */
+input,
+select,
+textarea {
+  font-size: max(16px, 1rem);
+  color: var(--text-primary);
+  background-color: var(--bg-app);
+  border: 1px solid var(--rule-ui);
+  border-radius: 0.75rem;
+}
+
+input:not([type="range"]):user-invalid,
+textarea:user-invalid,
+select:user-invalid {
+  border-color: var(--danger);
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent-volt);
+}
+
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-volt);
+  outline-offset: 2px;
+}
+
+/* Native <details> accordion styling */
+details.wf-week > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+details.wf-week > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.wf-week > summary .wf-chevron {
+  transform: rotate(-90deg);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+details.wf-week[open] > summary .wf-chevron {
+  transform: rotate(0deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  details.wf-week::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+    transition: block-size 220ms cubic-bezier(0.22, 1, 0.36, 1), content-visibility 220ms allow-discrete;
+  }
+
+  details.wf-week:not([open])::details-content {
+    block-size: 0;
+  }
+}
+
+/* Native top-layer <dialog> */
+dialog.wf-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--rule-ui);
+  border-radius: 1.25rem;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  width: min(calc(100vw - 2rem), 26rem);
+  max-height: min(85dvh, 36rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+dialog.wf-dialog[open] {
+  display: block;
+}
+
+dialog.wf-dialog::backdrop {
+  background-color: rgba(5, 7, 10, 0.78);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.wf-dialog[open] {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition:
+      opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+
+  @starting-style {
+    dialog.wf-dialog[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+    }
+  }
+}
+
+/* Interactive transitions scoped away from transition: all */
+.wf-btn {
+  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out, transform 120ms ease-out, opacity 150ms ease-out;
+}
+
+.wf-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Scroller helper without visible scrollbar */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wf-hover-surface:hover {
+    background-color: var(--bg-hover);
+  }
+  .wf-hover-elevated:hover {
+    background-color: var(--bg-elevated);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  details.wf-week > summary .wf-chevron,
+  .wf-btn,
+  dialog.wf-dialog[open] {
+    transition: none;
+  }
+  .wf-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
