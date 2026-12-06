@@ -62,6 +62,8 @@ Sao chép toàn bộ khung dưới đây sang `docs/coaching-research/entries/YY
 | Sau buổi | ... | ... |
 
 ## 7. Bằng chứng Khoa học & Nguồn Tham chiếu
+- *Ghi chú tra cứu:* Kiểm trước `docs/coaching-research/evidence/sources.jsonl` để tái dùng nguồn đã xác minh; bảo đảm tối thiểu 2 URL/DOI `Tier A`/`Tier B` kèm trích dẫn nguyên văn tối thiểu 12 ký tự.
+
 | Tier | Nguồn (Tác giả, Năm, Tên tài liệu) | URL / Định danh | Trích dẫn nguyên văn ngắn (Verbatim) | Áp dụng vào mục nào |
 |---|---|---|---|---|
 | `Tier A` | <PubMed / Peer-reviewed journal> | <URL / DOI> | "..." | Mục 2, 4 |
@@ -73,13 +75,14 @@ Sao chép toàn bộ khung dưới đây sang `docs/coaching-research/entries/YY
 ## 8. Chống "Bro-Science" & Lỗi Phổ biến
 - **Myth 1:** <Hiểu lầm phổ biến> → **Thực tế sinh lý:** <Giải thích gọn kèm nguồn>
 - **Myth 2:** ...
+- **Phản biện cốt lõi (REFUTE / kill-argument):** <Bẻ gãy ít nhất 1 giả định mạnh nhất của chuyên đề kèm đường sửa fix_if_any>
 - **Rà soát WattFlow:** <App hiện có đang lặp lại lỗi nào trong danh sách này không?>
 
 ## 9. Chưa Xác minh Được (Open Gaps)
 - Liệt kê thẳng các thông số còn tranh cãi trong giới khoa học thể thao, hoặc chưa đủ dữ liệu kiểm chứng cho nhóm người đạp phong trào trong khí hậu nóng ẩm.
 
 ## 10. Đối chiếu Gap với Codebase WattFlow Hiện tại
-- Liệt kê chính xác đường dẫn file + hàm liên quan (`src/data/cycleGenerator.ts`, `src/utils/physiology.ts`, `src/types/wattflow.ts`, `src/components/...`, `src/i18n/{vi,en}.ts`).
+- Liệt kê chính xác đường dẫn file + hàm liên quan (`src/data/cycleGenerator.ts`, `src/utils/physiology.ts`, `src/types/wattflow.ts`, `src/utils/workoutBlocks.ts`, `src/utils/diagnostics.ts`, `src/utils/rideAnalytics.ts`, `src/components/...`, `src/i18n/{vi,en}.ts`).
 - Mô tả ngắn: hiện tại đang làm gì so với thiếu hoặc sai gì ở Mục 4–6.
 
 ## 11. Đề xuất Nâng cấp Cụ thể cho WattFlow (1 PR Gọn / Ngày)
@@ -91,7 +94,8 @@ Sao chép toàn bộ khung dưới đây sang `docs/coaching-research/entries/YY
 
 ## 12. Tiêu chí Nghiệm thu & Coaching Sanity Check
 - **Test case số học:** <Đầu vào giả lập: cân nặng, FTP, ngày tập → đầu ra mong đợi>
-- **Cổng kỹ thuật:** `npm run typecheck`, `npm run build`, `npm run audit` xanh; kiểm tra giao diện mobile `390×844` và desktop.
+- **Cổng kỹ thuật:** `npm run test:engine`, `npm run typecheck`, `npm run build`, `npm run audit` xanh; kiểm tra giao diện mobile `390×844` và desktop.
+- **Cổng hồ sơ nghiên cứu (`T0` & tự hoàn thiện 2 tầng):** `validate-research.mjs validate --strict-vi` trả `PASS`, chạy `sync-vault`, `log-lesson`, và `ratchet-check`.
 - **Changelog bắt buộc:** Nếu PR sửa code, UI hoặc câu chữ, hoàn thiện bản ghi Before & After song ngữ theo `docs/CHANGELOG-RULE.md`.
 - **Coaching QA (tự phản biện):**
   - [ ] Không xếp 2 ngày intensity nặng liền nhau sai nguyên tắc hồi phục.
