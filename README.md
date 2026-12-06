@@ -9,6 +9,11 @@ Multi-user mobile-first PWA for structured Indoor + Outdoor cycling and sustaina
 - **Zones (`Vùng tập`)**: FTP & W/kg tracker, platform-matched Power Zones, HR Zones, and Mifflin-St Jeor Calorie & Protein targets per cycle goal.
 - **Progress (`Tiến độ`)**: `Current Cycle | All-Time` weight trajectory chart, **9:16 Achievement Story Card (PNG)** generator, Strava sync, JSON export/import backup, and Offline Guest mode (`wattflow_data_v2` with automatic non-destructive migration from `wattflow_data_v1`).
 
+## Roadmap & Milestones
+
+- **Visual Gantt & Issue Map (`M0–M5`):** [`docs/ROADMAP.md`](./docs/ROADMAP.md)
+- **Live GitHub Tracking:** [Milestones (`M0`–`M5`)](https://github.com/duypham9895/wattflow/milestones) · [Coaching Backlog (`D01–D16`)](./docs/coaching-research/BACKLOG.md)
+
 ## Local Development
 
 ```bash

@@ -1,0 +1,92 @@
+# WattFlow Product Roadmap (VI | EN)
+
+Bản đồ trực quan toàn bộ các cột mốc phát triển (`M0–M5`) của **`duypham9895/wattflow`**, đồng bộ trực tiếp với [GitHub Milestones](https://github.com/duypham9895/wattflow/milestones), [GitHub Issues](https://github.com/duypham9895/wattflow/issues) và [Coaching Research Backlog](./coaching-research/BACKLOG.md).
+
+Visual roadmap across all delivery milestones (`M0–M5`) for **`duypham9895/wattflow`**, backed directly by live [GitHub Milestones](https://github.com/duypham9895/wattflow/milestones), [GitHub Issues](https://github.com/duypham9895/wattflow/issues), and the [Coaching Research Backlog](./coaching-research/BACKLOG.md).
+
+---
+
+## 1. Timeline Trực Quan / Visual Gantt Timeline (`2026-12-06` → `2027-02-21`)
+
+```mermaid
+gantt
+    title WattFlow Milestones & Delivery Roadmap (M0–M5)
+    dateFormat YYYY-MM-DD
+    axisFormat %b %d
+
+    section M0 Foundation & Phase 1 (Closed)
+    Shipped PWA, Design System & Phase 1 (#15) :done, m0, 2026-12-06, 2026-12-07
+
+    section M1 Phase 2 Adaptive Load & Strava
+    Supabase Profile Prefs Migration (#19)     :active, m1d, 2026-12-07, 2026-12-10
+    Session/Weekly TSS, IF & Ramp Rate (#16)   :active, m1a, 2026-12-07, 2026-12-11
+    Strava 42-60d CTL/ATL/TSB & kJ Burn (#17)  :m1b, 2026-12-10, 2026-12-16
+    Adaptive Yellow/Red Readiness Rules (#18)  :m1c, 2026-12-14, 2026-12-20
+
+    section M2 Workout Blocks & Progression
+    WorkoutBlock[] & SessionTimer Cues (#20)   :m2a, 2026-12-21, 2026-12-25
+    Sweet Spot TiZ Ladder L1-L5 (#21)          :m2b, 2026-12-24, 2026-12-28
+    Threshold Over-Unders & VO2max (#22)       :m2c, 2026-12-27, 2026-12-31
+    Selectable FTP Test Protocols (#23)        :m2d, 2026-12-30, 2027-01-03
+
+    section M3 Physiology & Periodized Fueling
+    Complete 7 Power Zones + Copy Fix (#24)    :m3a, 2027-01-04, 2027-01-08
+    Periodized Daily Fueling (#25)             :m3b, 2027-01-07, 2027-01-12
+    On-Bike Carbs & Heat Derating (#26)        :m3c, 2027-01-11, 2027-01-17
+
+    section M4 Training Models & Goal Seasons
+    Polarized vs Pyramidal vs SST (#27)        :m4a, 2027-01-18, 2027-01-23
+    Time-Crunched & Reverse Seasons (#28)      :m4b, 2027-01-22, 2027-01-27
+    Gran Fondo & Climbing W/kg Plans (#29)     :m4c, 2027-01-26, 2027-01-31
+    Fast Group & Return-to-Ride Plans (#30)    :m4d, 2027-01-30, 2027-02-04
+    Adaptive 2-1 Recovery Prompt (#31)         :m4e, 2027-02-03, 2027-02-07
+
+    section M5 Strength, Mobility & Exports
+    Off-Bike Strength & Mobility (#32)         :m5a, 2027-02-08, 2027-02-14
+    One-Tap .zwo / .erg / .mrc Export (#33)    :m5b, 2027-02-13, 2027-02-21
+```
+
+---
+
+## 2. Tổng hợp 6 Milestones trên GitHub / GitHub Milestones Summary
+
+| Milestone | Mục tiêu chính / Scope | Tiến độ / Progress | Hạn mốc / Due Date | Link GitHub |
+|---|---|---|---|---|
+| **M0** | Core PWA, Design System, Auth Hardening & Phase 1 Plan Engine (`PR #1–#14`) | Closed (`1/1`) | `2026-12-06` | [Milestone #1](https://github.com/duypham9895/wattflow/milestone/1) |
+| **M1** | **Phase 2:** Adaptive Fatigue Engine & Strava 42–60d (`TSS/CTL/TSB`, Đèn Vàng/Đỏ, migration SQL) | Open (`0/4`) | `2026-12-20` | [Milestone #2](https://github.com/duypham9895/wattflow/milestone/2) |
+| **M2** | Workout Block Architecture (`WorkoutBlock[]`, `SessionTimer` cues, `D02–D05`) | Open (`0/4`) | `2027-01-03` | [Milestone #3](https://github.com/duypham9895/wattflow/milestone/3) |
+| **M3** | Physiology Depth (`7` Power Zones `D01`, Periodized Fueling `D08`, Heat Derating `D09`) | Open (`0/3`) | `2027-01-17` | [Milestone #4](https://github.com/duypham9895/wattflow/milestone/4) |
+| **M4** | Training Intensity Models (`Polarized`/`Pyramidal`/`SST`) & Goal Seasons (`D10–D14`) | Open (`0/5`) | `2027-02-07` | [Milestone #5](https://github.com/duypham9895/wattflow/milestone/5) |
+| **M5** | Off-Bike Strength (Rønnestad `D15`) & `.zwo` / `.erg` / `.mrc` Exports (`D16`) | Open (`0/2`) | `2027-02-21` | [Milestone #6](https://github.com/duypham9895/wattflow/milestone/6) |
+
+---
+
+## 3. Danh sách toàn bộ 19 Issues theo Milestone / Issue Breakdown
+
+| Milestone | Issue | Backlog / Pillar | Start | Target | Trạng thái / Status |
+|---|---|---|---|---|---|
+| M0 | [#15 Core PWA, Design System, Auth & Phase 1 Plan Engine](https://github.com/duypham9895/wattflow/issues/15) | `PR #1–#14` | `2026-12-06` | `2026-12-06` | Closed |
+| M1 | [#19 Apply Supabase migration `20261206_profile_training_prefs.sql`](https://github.com/duypham9895/wattflow/issues/19) | Ops · DB | `2026-12-07` | `2026-12-10` | Open |
+| M1 | [#16 Estimate session/weekly TSS & IF + Ramp Rate](https://github.com/duypham9895/wattflow/issues/16) | `D06` · P5 | `2026-12-07` | `2026-12-11` | Open |
+| M1 | [#17 Expand Strava sync (42–60d) for CTL/ATL/TSB & kJ burn](https://github.com/duypham9895/wattflow/issues/17) | Phase 2 · P5 | `2026-12-10` | `2026-12-16` | Open |
+| M1 | [#18 Adaptive Yellow/Red readiness rules from fatigue & missed rides](https://github.com/duypham9895/wattflow/issues/18) | `D07` · P5 | `2026-12-14` | `2026-12-20` | Open |
+| M2 | [#20 Structured `WorkoutBlock[]`, power bar & `SessionTimer` cues](https://github.com/duypham9895/wattflow/issues/20) | `D02` · P2 | `2026-12-21` | `2026-12-25` | Open |
+| M2 | [#21 Sweet Spot weekly TiZ progression ladder (`L1..L5`)](https://github.com/duypham9895/wattflow/issues/21) | `D03` · P2 | `2026-12-24` | `2026-12-28` | Open |
+| M2 | [#22 Threshold Over-Unders & VO2max interval variety](https://github.com/duypham9895/wattflow/issues/22) | `D04` · P2 | `2026-12-27` | `2026-12-31` | Open |
+| M2 | [#23 Selectable FTP test protocols (Ramp vs 20m vs Empirical)](https://github.com/duypham9895/wattflow/issues/23) | `D05` · P4 | `2026-12-30` | `2027-01-03` | Open |
+| M3 | [#24 Complete Coggan 7 Power Zones & fix `recovery_sun` copy](https://github.com/duypham9895/wattflow/issues/24) | `D01` · P4 | `2027-01-04` | `2027-01-08` | Open |
+| M3 | [#25 Periodized daily fueling (Rest / Z2 / Intensity / Long)](https://github.com/duypham9895/wattflow/issues/25) | `D08` · P6 | `2027-01-07` | `2027-01-12` | Open |
+| M3 | [#26 On-bike carb/electrolyte calculator & heat/humidity derating](https://github.com/duypham9895/wattflow/issues/26) | `D09` · P6 | `2027-01-11` | `2027-01-17` | Open |
+| M4 | [#27 Intensity distribution selector (Polarized / Pyramidal / SST)](https://github.com/duypham9895/wattflow/issues/27) | `D10` · P1 | `2027-01-18` | `2027-01-23` | Open |
+| M4 | [#28 Time-Crunched (3–5 h/wk) & Reverse Periodization](https://github.com/duypham9895/wattflow/issues/28) | `D11` · P1 | `2027-01-22` | `2027-01-27` | Open |
+| M4 | [#29 Gran Fondo / Century (100–160 km) & Climbing W/kg plans](https://github.com/duypham9895/wattflow/issues/29) | `D12` · P3 | `2027-01-26` | `2027-01-31` | Open |
+| M4 | [#30 Fast Group Ride & 4-Week Return-to-Ride plan](https://github.com/duypham9895/wattflow/issues/30) | `D13` · P3 | `2027-01-30` | `2027-02-04` | Open |
+| M4 | [#31 Adaptive `2:1` recovery auto-suggestion for Masters & Female loops](https://github.com/duypham9895/wattflow/issues/31) | `D14` · P3 | `2027-02-03` | `2027-02-07` | Open |
+| M5 | [#32 Off-bike Heavy Strength (Rønnestad) & mobility sessions](https://github.com/duypham9895/wattflow/issues/32) | `D15` · P7 | `2027-02-08` | `2027-02-14` | Open |
+| M5 | [#33 One-tap `.zwo` / `.erg` / `.mrc` structured workout export](https://github.com/duypham9895/wattflow/issues/33) | `D16` · P8 | `2027-02-13` | `2027-02-21` | Open |
+
+---
+
+## 4. Đồng bộ lên GitHub Projects v2 Roadmap Layout
+
+Các Milestone và Issue trên GitHub đã ghi sẵn cặp mốc **`Start`** và **`Target`** trong phần mô tả. Khi phiên CLI `gh` được cấp thêm quyền `project` (`gh auth refresh -s project`), có thể tạo trực tiếp bảng **GitHub Projects v2** với view **`ROADMAP_LAYOUT`** (`createProjectV2View` -> `layout: ROADMAP_LAYOUT`), thêm hai trường ngày `Start` / `Target` và gắn toàn bộ `#15`–`#33` lên timeline tương tác của GitHub.
