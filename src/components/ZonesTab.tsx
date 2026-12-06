@@ -1,4 +1,4 @@
-import { Activity, Flame, Heart, Trash2, Zap } from 'lucide-react';
+import { Activity, Flame, Heart, Info, Trash2, Zap } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
@@ -9,6 +9,7 @@ import {
   calcNutrition,
   calcPowerRange,
   calcWPerKg,
+  getIndoorFolderForZone,
   HR_ZONES,
   POWER_ZONES,
 } from '../utils/physiology';
@@ -17,6 +18,7 @@ export function ZonesTab() {
   const { lang, t } = useLanguage();
   const {
     data,
+    activeCycle,
     latestFtp,
     currentWeightKg,
     addFtpEntry,
@@ -31,11 +33,15 @@ export function ZonesTab() {
   const [maxHrDraft, setMaxHrDraft] = useState(String(data.profile.maxHr));
 
   const wPerKg = calcWPerKg(latestFtp, currentWeightKg);
-  const nutrition = calcNutrition(
-    currentWeightKg,
-    data.profile.heightCm,
-    data.profile.age,
-  );
+  const nutrition = calcNutrition({
+    weightKg: currentWeightKg,
+    heightCm: data.profile.heightCm,
+    birthYear: data.profile.birthYear,
+    gender: data.profile.gender,
+    cycleType: activeCycle.type,
+    ridesPerWeek: data.profile.weeklyDays.length,
+    targetWeightKg: activeCycle.targetWeightKg,
+  });
 
   const handleFtpSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -61,37 +67,52 @@ export function ZonesTab() {
     b.date.localeCompare(a.date),
   );
 
+  const isMaint = activeCycle.type === 'maintenance_4w';
+  const isPerf = activeCycle.type === 'performance_12w';
+
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
         {t.zones.heading}
       </h1>
 
+      {data.profile.sensorTier === 'rpe' && (
+        <div className="flex items-start gap-2.5 rounded-2xl bg-[var(--indoor-bg)] p-3.5 text-xs leading-relaxed text-[var(--indoor-text)]">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{t.zones.rpeNotice}</span>
+        </div>
+      )}
+
+      {data.profile.sensorTier === 'hr' && (
+        <div className="flex items-start gap-2.5 rounded-2xl bg-[var(--outdoor-bg)] p-3.5 text-xs leading-relaxed text-[var(--outdoor-text)]">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{t.zones.hrOnlyNotice}</span>
+        </div>
+      )}
+
       {/* FTP Card */}
       <section className="space-y-4 rounded-2xl bg-[var(--bg-surface)] p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-              <Zap className="h-4 w-4 text-[var(--accent-volt)]" />
-              <h2>{t.zones.ftpCardTitle}</h2>
+        <div>
+          <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
+            <Zap className="h-4 w-4 text-[var(--accent-volt)]" />
+            <h2>{t.zones.ftpCardTitle}</h2>
+          </div>
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <div>
+              <span className="block text-xs text-[var(--text-muted)]">
+                {t.zones.currentFtpLabel}
+              </span>
+              <span className="tabular-nums text-2xl font-bold text-[var(--accent-volt)]">
+                {latestFtp ? `${latestFtp} W` : t.zones.notMeasuredYet}
+              </span>
             </div>
-            <div className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1">
-              <div>
-                <span className="block text-xs text-[var(--text-muted)]">
-                  {t.zones.currentFtpLabel}
-                </span>
-                <span className="tabular-nums text-2xl font-bold text-[var(--accent-volt)]">
-                  {latestFtp ? `${latestFtp} W` : t.zones.notMeasuredYet}
-                </span>
-              </div>
-              <div>
-                <span className="block text-xs text-[var(--text-muted)]">
-                  {t.zones.wPerKgLabel}
-                </span>
-                <span className="tabular-nums text-2xl font-bold text-[var(--text-primary)]">
-                  {wPerKg !== null ? `${wPerKg.toFixed(2)} W/kg` : '—'}
-                </span>
-              </div>
+            <div>
+              <span className="block text-xs text-[var(--text-muted)]">
+                {t.zones.wPerKgLabel}
+              </span>
+              <span className="tabular-nums text-2xl font-bold text-[var(--text-primary)]">
+                {wPerKg !== null ? `${wPerKg.toFixed(2)} W/kg` : '—'}
+              </span>
             </div>
           </div>
         </div>
@@ -187,8 +208,7 @@ export function ZonesTab() {
                         </span>
                       )}
                       <span className="block text-xs text-[var(--text-muted)]">
-                        {t.zones.milestones[item.labelKey]} ·{' '}
-                        {formatDateFull(item.date, lang)}
+                        {t.zones.milestones[item.labelKey]} · {formatDateFull(item.date, lang)}
                       </span>
                     </div>
 
@@ -216,7 +236,7 @@ export function ZonesTab() {
             <h2>{t.zones.powerZonesTitle}</h2>
           </div>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            {t.zones.powerZonesSub}
+            {t.zones.powerZonesSub.replace('{app}', data.profile.indoorApp)}
           </p>
           {!latestFtp && (
             <p className="mt-2 rounded-xl bg-[var(--indoor-bg)] px-3 py-2 text-xs text-[var(--indoor-text)]">
@@ -235,6 +255,7 @@ export function ZonesTab() {
                   ? `> ${zone.minPct}%`
                   : `${zone.minPct}–${zone.maxPct}%`;
             const watts = latestFtp ? calcPowerRange(latestFtp, zone.id).label : '— W';
+            const folder = getIndoorFolderForZone(data.profile.indoorApp, zone.id);
 
             return (
               <li key={zone.id} className="flex gap-3 py-3 first:pt-1 last:pb-1">
@@ -259,7 +280,7 @@ export function ZonesTab() {
                     {meta.benefit}
                   </p>
                   <p className="text-xs font-medium text-[var(--indoor-text)]">
-                    {zone.myWhooshFolder}
+                    {folder}
                   </p>
                 </div>
               </li>
@@ -336,7 +357,7 @@ export function ZonesTab() {
         </ul>
       </section>
 
-      {/* Nutrition & Daily Calories */}
+      {/* Nutrition */}
       <section className="space-y-3 rounded-2xl bg-[var(--bg-surface)] p-4 sm:p-5">
         <div>
           <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
@@ -344,7 +365,11 @@ export function ZonesTab() {
             <h2>{t.zones.nutritionTitle}</h2>
           </div>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            {t.zones.nutritionSub}
+            {isMaint
+              ? t.zones.nutritionSubMaint
+              : isPerf
+                ? t.zones.nutritionSubPerf
+                : t.zones.nutritionSubCut}
           </p>
         </div>
 
@@ -353,9 +378,7 @@ export function ZonesTab() {
             <p className="text-xs text-[var(--text-muted)]">{t.zones.bmrLabel}</p>
             <p className="tabular-nums mt-1 text-lg font-bold text-[var(--text-primary)]">
               {nutrition.bmr.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}{' '}
-              <span className="text-xs font-normal text-[var(--text-secondary)]">
-                kcal
-              </span>
+              <span className="text-xs font-normal text-[var(--text-secondary)]">kcal</span>
             </p>
           </div>
 
@@ -363,9 +386,7 @@ export function ZonesTab() {
             <p className="text-xs text-[var(--text-muted)]">{t.zones.tdeeLabel}</p>
             <p className="tabular-nums mt-1 text-lg font-bold text-[var(--text-primary)]">
               {nutrition.tdee.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}{' '}
-              <span className="text-xs font-normal text-[var(--text-secondary)]">
-                kcal
-              </span>
+              <span className="text-xs font-normal text-[var(--text-secondary)]">kcal</span>
             </p>
           </div>
 
@@ -374,9 +395,7 @@ export function ZonesTab() {
               {t.zones.targetCalLabel}
             </p>
             <p className="tabular-nums mt-1 text-xl font-bold text-[var(--text-primary)]">
-              {nutrition.targetCalories.toLocaleString(
-                lang === 'vi' ? 'vi-VN' : 'en-US',
-              )}{' '}
+              {nutrition.targetCalories.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}{' '}
               <span className="text-xs font-normal text-[var(--outdoor-text)]">
                 {t.zones.kcalPerDay}
               </span>
@@ -394,7 +413,13 @@ export function ZonesTab() {
         </div>
 
         <div className="space-y-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-          <p>{t.zones.deficitNote}</p>
+          <p>
+            {isMaint
+              ? t.zones.deficitNoteMaint
+              : isPerf
+                ? t.zones.deficitNotePerf
+                : t.zones.deficitNoteCut}
+          </p>
           <p>{t.zones.proteinNote}</p>
         </div>
       </section>
