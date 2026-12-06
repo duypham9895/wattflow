@@ -1,0 +1,48 @@
+name: Sync Supabase Auth Emails
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/templates/**'
+      - 'supabase/config.toml'
+      - 'scripts/build-emails.mjs'
+      - 'scripts/sync-supabase-emails.mjs'
+      - 'emails/**'
+      - '.github/workflows/sync-supabase-emails.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate templates and preview PATCH fields without modifying Supabase'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-supabase-emails
+  cancel-in-progress: false
+
+jobs:
+  sync-auth-emails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify email templates match design tokens
+        run: node scripts/build-emails.mjs --check
+      - name: Sync 6 Auth email templates to Supabase
+        env:
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'bafhczoitnzlvbqcfuju' }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node scripts/sync-supabase-emails.mjs --dry-run
+          else
+            node scripts/sync-supabase-emails.mjs
+          fi

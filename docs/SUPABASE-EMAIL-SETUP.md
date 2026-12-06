@@ -36,9 +36,17 @@ Open **Authentication → Email Templates** and apply all 6 templates from `supa
 
 *(Tip: Open [`docs/design-system-preview.html`](./design-system-preview.html#emails) in any browser for 1-click **Copy Go Template HTML** and **Copy Subject Expression**.)*
 
-### Option B: Push Auth Config via Supabase CLI
+### Option B: Automatic Sync in CI/CD (Recommended)
 
-[`supabase/config.toml`](../supabase/config.toml) is pre-configured with all 6 template paths and subjects. From the project root after linking your hosted project, push the config with `supabase config push`.
+[`.github/workflows/sync-supabase-emails.yml`](../.github/workflows/sync-supabase-emails.yml) runs [`scripts/sync-supabase-emails.mjs`](../scripts/sync-supabase-emails.mjs) automatically whenever changes under `supabase/templates/**`, `supabase/config.toml`, `scripts/build-emails.mjs`, `scripts/sync-supabase-emails.mjs`, or `emails/**` land on `main` (and supports manual `workflow_dispatch` with an optional `dry_run` flag).
+
+Unlike `supabase config push`, which reads the partial [`supabase/config.toml`](../supabase/config.toml) (`site_url` + email blocks only, without redirect URLs or OAuth provider flags) and risks overwriting live Auth settings, `sync-supabase-emails.mjs` sends a strict 12-field `PATCH /v1/projects/{ref}/config/auth` request updating only `mailer_subjects_*` and `mailer_templates_*_content` across all 6 templates:
+
+- **Token parity pre-check:** CI runs `node scripts/build-emails.mjs --check` first so drifted templates cannot sync.
+- **Idempotent diff & read-back verification:** Fetches live Auth config with `GET`, skips `PATCH` when all 12 fields already match, and performs a second `GET` after `PATCH` to confirm every template landed verbatim.
+- **Scoped safety & local helpers:** Run `npm run sync:emails:dry` to inspect payload sizes offline, `npm run test:sync-emails` to run the mock-server test suite, or set `SUPABASE_ACCESS_TOKEN` (and optional `SUPABASE_PROJECT_REF`) in GitHub Actions repository settings for automated `main` syncs and local `npm run sync:emails` runs.
+
+*(Note: Avoid running `supabase config push` against the hosted project until `supabase/config.toml` mirrors all live redirect URLs and OAuth settings.)*
 
 ---
 

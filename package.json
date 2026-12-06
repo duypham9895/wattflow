@@ -10,6 +10,9 @@
     "typecheck": "tsc -b --noEmit",
     "build:emails": "node scripts/build-emails.mjs",
     "check:emails": "node scripts/build-emails.mjs --check",
+    "sync:emails": "node scripts/sync-supabase-emails.mjs",
+    "sync:emails:dry": "node scripts/sync-supabase-emails.mjs --dry-run",
+    "test:sync-emails": "node scripts/test-sync-supabase-emails.mjs",
     "audit": "node scripts/audit-ui-copy.mjs && node scripts/build-emails.mjs --check"
   },
   "dependencies": {
