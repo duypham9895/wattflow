@@ -20,16 +20,23 @@ Khung chuẩn dùng để tìm hiểu khoa học huấn luyện đạp xe và ch
 - [TEMPLATE.md](./TEMPLATE.md): Mẫu hồ sơ nghiên cứu bắt buộc 12 mục cho mỗi chuyên đề.
 - [BACKLOG.md](./BACKLOG.md): Chẩn đoán lỗ hổng hiện tại, 8 trụ cột giáo án (`P1..P8`) và hàng đợi nâng cấp theo ngày (`D01..D16`).
 - `entries/YYYY-MM-DD-<id>-<slug>.md`: Từng hồ sơ nghiên cứu hoàn chỉnh theo ngày (tạo mới khi bắt đầu `D01`).
+- `evidence/`: Sổ cái bằng chứng tích luỹ (`sources.jsonl`, `research-lessons.jsonl`) phục vụ tự hoàn thiện 2 tầng.
 
 ## 3. Vòng lặp hằng ngày (Daily Research -> Enhance Loop)
 
-Mỗi lượt chạy hằng ngày (thủ công hoặc qua cronjob sau khi các nhánh đang mở hợp nhất vào `main`) thực hiện đúng 6 bước:
+Mỗi lượt chạy hằng ngày (`D01..D16`) kích hoạt skill `vibe-research-enforcer` (hoặc chạy qua cronjob sau khi các nhánh đang mở hợp nhất vào `main`) theo đúng 6 bước:
 
 1. **Tạo worktree sạch từ `origin/main`:** Đặt nhánh `feat/coach-<id>-<slug>` trong `/tmp/`, tuyệt đối không sửa trực tiếp trên working tree chính.
-2. **Chọn đúng 1 mục `todo` đầu tiên** trong [BACKLOG.md](./BACKLOG.md).
-3. **Nghiên cứu và phản biện:** Thu thập số liệu từ nguồn `Tier A` và `Tier B` (có URL/DOI và trích dẫn nguyên văn ngắn), điền đủ 12 mục theo [TEMPLATE.md](./TEMPLATE.md) và lưu tại `docs/coaching-research/entries/YYYY-MM-DD-<id>-<slug>.md`.
-4. **Triển khai đúng 1 nâng cấp gọn:** Sửa mã nguồn cho lát cắt có giá trị cao nhất trong Mục 11 của hồ sơ, giữ tương thích ngược dữ liệu `wattflow_data_v2` và `supabase/schema.sql`.
-5. **Kiểm định kỹ thuật, giao diện và changelog:**
+2. **Chọn đúng 1 mục `todo` đầu tiên** trong [BACKLOG.md](./BACKLOG.md) và đọc trước `docs/coaching-research/evidence/` để kế thừa nguồn sạch cùng danh sách domain cần tránh.
+3. **Nghiên cứu, phản biện và khoá cổng `T0`:** Thu thập số liệu từ nguồn `Tier A` và `Tier B` (có URL/DOI và trích dẫn nguyên văn ngắn), điền đủ 12 mục theo [TEMPLATE.md](./TEMPLATE.md), lưu tại `docs/coaching-research/entries/YYYY-MM-DD-<id>-<slug>.md`, rồi chạy kiểm định bắt buộc (thay `../scripts` bằng `/Users/edwardpham/Documents/Programming/Vibe/scripts` khi chạy trong worktree `/tmp/`):
+   ```bash
+   node ../scripts/validate-research.mjs validate --template docs/coaching-research/TEMPLATE.md --report <entry> --vault docs/coaching-research/evidence --strict-vi
+   ```
+4. **Cập nhật tự hoàn thiện 2 tầng sau khi `PASS`:**
+   - Chạy `sync-vault` và `log-lesson` vào thư mục `docs/coaching-research/evidence/`.
+   - Chạy `ratchet-check`; chỉ mở PR riêng chỉnh `SKILL.md` / `validate-research.mjs` khi đạt ngưỡng `STATUS: RATCHET_READY` và chờ duyệt tay.
+5. **Triển khai đúng 1 nâng cấp gọn & kiểm định:**
+   - Sửa mã nguồn cho lát cắt có giá trị cao nhất trong Mục 11 của hồ sơ, giữ tương thích ngược dữ liệu `wattflow_data_v2` và `supabase/schema.sql`.
    - Chạy `npm run typecheck`, `npm run build`, `npm run audit`.
    - Kiểm tra trực quan mobile `390×844` và desktop nếu có thay đổi UI/copy.
    - Bổ sung bản ghi Before & After song ngữ theo [docs/CHANGELOG-RULE.md](../CHANGELOG-RULE.md) cho mọi PR sửa code, UI hoặc câu chữ.

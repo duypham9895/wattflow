@@ -1,9 +1,9 @@
 import { X } from 'lucide-react';
-import { useState, type FormEvent, type RefObject } from 'react';
+import { useEffect, useState, type FormEvent, type RefObject } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type { CycleType } from '../types/wattflow';
-import { getTodayVN } from '../utils/dates';
+import { addDays, getTodayVN } from '../utils/dates';
 
 interface NewCycleModalProps {
   dialogRef: RefObject<HTMLDialogElement | null>;
@@ -19,23 +19,53 @@ const CYCLE_LIST: CycleType[] = [
 
 export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
   const { lang, t } = useLanguage();
-  const { currentWeightKg, createNewCycle } = useWattFlow();
+  const { data, activeCycle, currentWeightKg, createNewCycle } = useWattFlow();
+
+  const todayIso = getTodayVN();
+  const runningCycle = data.cycles.find((c) => c.status === 'active') ?? activeCycle;
+  const runningEndDate = addDays(
+    runningCycle.startDate,
+    Math.max(1, runningCycle.totalWeeks) * 7 - 1,
+  );
+  const isClosingEarly =
+    runningCycle.status === 'active' &&
+    !runningCycle.isRepeating &&
+    todayIso <= runningEndDate;
+  const suggestedStartDate =
+    runningCycle.status === 'active' &&
+    !runningCycle.isRepeating &&
+    todayIso >= addDays(runningEndDate, -7) &&
+    todayIso <= runningEndDate
+      ? addDays(runningEndDate, 1)
+      : todayIso;
+  const runningTitle = lang === 'vi' ? runningCycle.nameVi : runningCycle.nameEn;
 
   const [type, setType] = useState<CycleType>('cut_8w');
   const [customName, setCustomName] = useState('');
   const [targetWeight, setTargetWeight] = useState(
     String(Math.max(45, Number((currentWeightKg - 4).toFixed(1)))),
   );
-  const [startDate, setStartDate] = useState(getTodayVN);
+  const [startDate, setStartDate] = useState(suggestedStartDate);
+
+  useEffect(() => {
+    setStartDate(suggestedStartDate);
+  }, [suggestedStartDate]);
+
+  useEffect(() => {
+    setTargetWeight(String(Math.max(45, Number((currentWeightKg - 4).toFixed(1)))));
+  }, [currentWeightKg]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const tw = Number(targetWeight);
-    if (!Number.isFinite(tw) || tw < 35 || tw > 200) return;
+    const effectiveTarget =
+      type === 'maintenance_4w' ? currentWeightKg : Number(targetWeight);
+    if (!Number.isFinite(effectiveTarget) || effectiveTarget < 35 || effectiveTarget > 200) {
+      return;
+    }
     createNewCycle({
       type,
       startDate: startDate || getTodayVN(),
-      targetWeightKg: type === 'maintenance_4w' ? currentWeightKg : tw,
+      targetWeightKg: effectiveTarget,
       nameVi: lang === 'vi' && customName.trim() ? customName.trim() : undefined,
       nameEn: lang === 'en' && customName.trim() ? customName.trim() : undefined,
     });
@@ -139,6 +169,19 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
             />
           </div>
         </div>
+
+        {isClosingEarly ? (
+          <p
+            role="note"
+            className="border-l-2 border-[var(--amber)] pl-3 py-1 text-[13px] leading-relaxed text-[var(--amber-text)]"
+          >
+            {t.plan.newCycleClosingNotice.replace('{name}', runningTitle)}
+          </p>
+        ) : (
+          <p className="border-l-2 border-[var(--outdoor)] pl-3 py-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+            {t.plan.newCycleHistoryNote}
+          </p>
+        )}
 
         <div className="grid grid-cols-2 gap-2.5 border-t border-[var(--rule)] pt-4">
             <button

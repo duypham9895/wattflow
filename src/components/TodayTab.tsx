@@ -42,6 +42,7 @@ interface TodayTabProps {
   dateStatus: 'in_range' | 'before_start' | 'after_end';
   onSelectDay: (dayKey: DayKey) => void;
   onGoToZones: () => void;
+  onGoToPlan: () => void;
 }
 
 function getTypeStyle(type: PlannedDay['type']) {
@@ -73,6 +74,7 @@ export function TodayTab({
   dateStatus,
   onSelectDay,
   onGoToZones,
+  onGoToPlan,
 }: TodayTabProps) {
   const { lang, t } = useLanguage();
   const {
@@ -267,9 +269,9 @@ export function TodayTab({
       )}
 
       {/* Week, Season & Streak Header */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
+      <section className="space-y-2">
+        <div className="space-y-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h1 className="font-display tabular-nums text-2xl font-bold tracking-tight text-[var(--text-primary)]">
               {activeCycle.isRepeating && currentWeek.loopIndex > 1
                 ? `${t.today.loopLabel} #${currentWeek.loopIndex} · `
@@ -279,33 +281,43 @@ export function TodayTab({
                 {t.today.ofTotalWeeks.replace('{total}', String(activeCycle.totalWeeks))}
               </span>
             </h1>
-            <p className="text-[14px] leading-snug text-[var(--text-secondary)]">
-              {seasonTitle}
-            </p>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="tabular-nums inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--accent-volt)]">
+                <Flame className="h-4 w-4" />
+                <span>
+                  {t.today.streakWeeks.replace('{n}', String(weeklyStreak))}
+                </span>
+              </span>
+              {currentWeek.isDeload && (
+                <span className="border-l-2 border-[var(--amber)] pl-2 text-[13px] font-semibold text-[var(--amber-text)]">
+                  {t.today.deloadBadge}
+                </span>
+              )}
+              {selectedDay.isFtpTest && (
+                <span className="border-l-2 border-[var(--accent-volt)] pl-2 text-[13px] font-bold text-[var(--accent-volt)]">
+                  {t.today.ftpTestBadge}
+                </span>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-0.5">
-            <span className="tabular-nums inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--accent-volt)]">
-              <Flame className="h-4 w-4" />
-              <span>
-                {t.today.streakWeeks.replace('{n}', String(weeklyStreak))}
-              </span>
-            </span>
-            {currentWeek.isDeload && (
-              <span className="border-l-2 border-[var(--amber)] pl-2 text-[13px] font-semibold text-[var(--amber-text)]">
-                {t.today.deloadBadge}
-              </span>
-            )}
-            {selectedDay.isFtpTest && (
-              <span className="border-l-2 border-[var(--accent-volt)] pl-2 text-[13px] font-bold text-[var(--accent-volt)]">
-                {t.today.ftpTestBadge}
-              </span>
-            )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={onGoToPlan}
+              aria-label={`${seasonTitle}: ${t.today.viewPlanSeasonAria}`}
+              className="wf-btn inline-flex min-h-[44px] min-w-0 max-w-full items-center gap-1 rounded-lg pr-2 text-left text-[14px] leading-snug text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              <span className="truncate">{seasonTitle}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+            </button>
+
             {!isViewingDefaultToday && (
               <button
                 type="button"
                 onClick={() => onSelectDay(todayDayKey)}
-                className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--rule-ui)] px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface"
+                className="wf-btn inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-[var(--rule-ui)] px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>{t.today.backToToday}</span>

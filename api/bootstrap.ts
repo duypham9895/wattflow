@@ -2,6 +2,27 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getSupabaseAdmin, requireAuthUser, UnauthorizedError } from './_lib/supabaseAdmin.js';
 
 const DUY_SEED_EMAIL = 'duypham9895@gmail.com';
+const DUY_SEED_NAME_VI = 'Nền tảng & Giảm cân 16 Tuần (Mùa 1)';
+const DUY_SEED_NAME_EN = '16-Week Base & Sustainable Cut (Season 1)';
+const DUY_SEED_START_DATE = '2026-12-07';
+
+function isEmptySwaps(raw: unknown): boolean {
+  if (raw == null) return true;
+  if (typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const obj = raw as Record<string, unknown>;
+  const swappedPairs = obj.swappedPairs;
+  const rainOverrides = obj.rainOverrides;
+  const pairsEmpty =
+    swappedPairs === undefined ||
+    (Array.isArray(swappedPairs) && swappedPairs.length === 0);
+  const rainEmpty =
+    rainOverrides === undefined ||
+    (typeof rainOverrides === 'object' &&
+      rainOverrides !== null &&
+      !Array.isArray(rainOverrides) &&
+      Object.keys(rainOverrides).length === 0);
+  return pairsEmpty && rainEmpty;
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
@@ -49,7 +70,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const { error: weightUpsertErr } = await admin.from('weight_logs').upsert(
         {
           user_id: user.id,
-          log_date: '2026-12-07',
+          log_date: DUY_SEED_START_DATE,
           weight_kg: 83.0,
         },
         { onConflict: 'user_id,log_date' },
@@ -60,10 +81,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         {
           id: user.id,
           user_id: user.id,
-          name_vi: 'Nền tảng & Giảm cân 16 Tuần (Mùa 1)',
-          name_en: '16-Week Base & Sustainable Cut (Season 1)',
+          name_vi: DUY_SEED_NAME_VI,
+          name_en: DUY_SEED_NAME_EN,
           type: 'base_cut_16w',
-          start_date: '2026-12-07',
+          start_date: DUY_SEED_START_DATE,
           total_weeks: 16,
           is_repeating: false,
           start_weight: 83.0,
@@ -75,6 +96,73 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       );
       if (cycleUpsertErr) throw cycleUpsertErr;
     } else {
+      if (userEmail === DUY_SEED_EMAIL && existingCycles && existingCycles.length > 1) {
+        const duplicateSeeds = existingCycles.filter(
+          (c) =>
+            String(c.type) === 'base_cut_16w' &&
+            String(c.start_date) === DUY_SEED_START_DATE &&
+            String(c.name_vi) === DUY_SEED_NAME_VI &&
+            String(c.status) === 'active' &&
+            Number(c.start_weight) === 83 &&
+            Number(c.target_weight) === 75,
+        );
+
+        if (duplicateSeeds.length > 1) {
+          const dupIds = duplicateSeeds.map((c) => String(c.id));
+          const { data: dupLogs, error: dupLogsErr } = await admin
+            .from('workout_logs')
+            .select('cycle_id')
+            .eq('user_id', user.id)
+            .in('cycle_id', dupIds);
+
+          if (!dupLogsErr) {
+            const logCounts = new Map<string, number>();
+            for (const row of dupLogs ?? []) {
+              const cid = String(row.cycle_id);
+              logCounts.set(cid, (logCounts.get(cid) ?? 0) + 1);
+            }
+
+            const sortedKeepers = [...duplicateSeeds].sort((a, b) => {
+              const countDiff =
+                (logCounts.get(String(b.id)) ?? 0) -
+                (logCounts.get(String(a.id)) ?? 0);
+              if (countDiff !== 0) return countDiff;
+
+              const aHasSwaps = !isEmptySwaps(a.custom_swaps_json);
+              const bHasSwaps = !isEmptySwaps(b.custom_swaps_json);
+              if (aHasSwaps !== bHasSwaps) return aHasSwaps ? -1 : 1;
+
+              const aIsCanonical = String(a.id) === String(user.id);
+              const bIsCanonical = String(b.id) === String(user.id);
+              if (aIsCanonical !== bIsCanonical) return aIsCanonical ? -1 : 1;
+
+              return String(a.created_at ?? '').localeCompare(
+                String(b.created_at ?? ''),
+              );
+            });
+
+            const keeperId = String(sortedKeepers[0].id);
+            const removableIds = duplicateSeeds
+              .filter(
+                (c) =>
+                  String(c.id) !== keeperId &&
+                  (logCounts.get(String(c.id)) ?? 0) === 0 &&
+                  isEmptySwaps(c.custom_swaps_json),
+              )
+              .map((c) => String(c.id));
+
+            if (removableIds.length > 0) {
+              const { error: cleanupErr } = await admin
+                .from('cycles')
+                .delete()
+                .eq('user_id', user.id)
+                .in('id', removableIds);
+              if (cleanupErr) throw cleanupErr;
+            }
+          }
+        }
+      }
+
       const { error: profileEnsureErr } = await admin.from('profiles').upsert(
         {
           user_id: user.id,

@@ -173,6 +173,7 @@ export interface TranslationSchema {
     recapWeight: string;
     recapFtp: string;
     startNewCycleBtn: string;
+    viewPlanSeasonAria: string;
   };
   checklists: Record<string, string>;
   workouts: Record<
@@ -210,6 +211,15 @@ export interface TranslationSchema {
     newCycleStartDateLabel: string;
     createCycleBtn: string;
     cancelBtn: string;
+    seasonMetaFixed: string;
+    seasonMetaRepeating: string;
+    afterCycleHeading: string;
+    afterCycleBody: string;
+    afterCycleCta: string;
+    repeatingLoopHeading: string;
+    repeatingLoopBody: string;
+    newCycleClosingNotice: string;
+    newCycleHistoryNote: string;
     filters: {
       groupAria: string;
       all: string;
@@ -614,6 +624,7 @@ export const vi: TranslationSchema = {
     recapWeight: 'Thay đổi cân nặng',
     recapFtp: 'FTP & W/kg',
     startNewCycleBtn: 'Bắt đầu Chu kỳ mới',
+    viewPlanSeasonAria: 'Mở lộ trình và các chu kỳ',
   },
   checklists: {
     indoor_fan: 'Bật quạt thổi thẳng vào người',
@@ -757,6 +768,19 @@ export const vi: TranslationSchema = {
     newCycleStartDateLabel: 'Ngày bắt đầu (Thứ 2)',
     createCycleBtn: 'Tạo & Kích hoạt',
     cancelBtn: 'Huỷ',
+    seasonMetaFixed: '{start} – {end} · {from} → {to} kg',
+    seasonMetaRepeating: 'Từ {start} · Lặp 4 tuần · Giữ {weight} kg',
+    afterCycleHeading: 'Sau tuần {weeks} (từ {date})',
+    afterCycleBody:
+      'Chu kỳ hiện tại khép lại nhưng toàn bộ lịch sử tập, cân nặng và FTP vẫn giữ nguyên. Khi xong mùa này, bạn có thể nối tiếp bằng Duy trì 4 tuần lặp, Siết mỡ thêm hoặc Nâng FTP 12 tuần.',
+    afterCycleCta: 'Chọn chu kỳ tiếp theo',
+    repeatingLoopHeading: 'Tự lặp lại mỗi 4 tuần',
+    repeatingLoopBody:
+      'Chu kỳ Duy trì tự xoay vòng liên tục không giới hạn và vẫn giữ toàn bộ lịch sử cân nặng, FTP. Bạn có thể mở chu kỳ mới bất cứ lúc nào nếu đổi mục tiêu.',
+    newCycleClosingNotice:
+      'Tạo chu kỳ mới lúc này sẽ chuyển "{name}" sang Hoàn tất. Toàn bộ buổi đã tập, cân nặng và FTP vẫn được giữ nguyên.',
+    newCycleHistoryNote:
+      'Mùa cũ được lưu trong mục Lộ trình; toàn bộ lịch sử tập, cân nặng và FTP nối tiếp sang mùa mới.',
     filters: {
       groupAria: 'Lọc buổi tập theo loại',
       all: 'Tất cả',

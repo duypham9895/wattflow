@@ -267,6 +267,7 @@ export const en: TranslationSchema = {
     recapWeight: 'Weight Change',
     recapFtp: 'FTP & W/kg',
     startNewCycleBtn: 'Start New Cycle',
+    viewPlanSeasonAria: 'Open plan and seasons',
   },
   checklists: {
     indoor_fan: 'Turn on direct cooling fan',
@@ -410,6 +411,19 @@ export const en: TranslationSchema = {
     newCycleStartDateLabel: 'Start Date (Monday)',
     createCycleBtn: 'Create & Activate',
     cancelBtn: 'Cancel',
+    seasonMetaFixed: '{start} – {end} · {from} → {to} kg',
+    seasonMetaRepeating: 'From {start} · 4w loop · Hold {weight} kg',
+    afterCycleHeading: 'After Week {weeks} (from {date})',
+    afterCycleBody:
+      'This season closes, while your workout history, weigh-ins, and FTP stay intact. Continue with the repeating 4-week Maintenance loop, another Cut, or a 12-week Power block.',
+    afterCycleCta: 'Choose Next Season',
+    repeatingLoopHeading: 'Repeats automatically every 4 weeks',
+    repeatingLoopBody:
+      'Maintenance loops continuously with all weight and FTP history preserved. Launch another season anytime your goal changes.',
+    newCycleClosingNotice:
+      'Creating a new season now marks "{name}" as Completed. All logged workouts, weigh-ins, and FTP history remain intact.',
+    newCycleHistoryNote:
+      'Your previous season stays completed in Plan; all workout, weight, and FTP history carries forward.',
     filters: {
       groupAria: 'Filter workouts',
       all: 'All',
