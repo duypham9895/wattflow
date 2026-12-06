@@ -43,8 +43,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,svg}'],
-        globIgnores: ['email/**'],
-        navigateFallbackDenylist: [/^\/api\//],
+        globIgnores: ['email/**', 'privacy.html', 'terms.html'],
+        navigateFallbackDenylist: [/^\/api\//, /^\/privacy/, /^\/terms/],
       },
     }),
   ],

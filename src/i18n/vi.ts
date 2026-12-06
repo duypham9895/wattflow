@@ -74,6 +74,8 @@ export interface TranslationSchema {
     supabaseMissingNote: string;
     signOutBtn: string;
     signInPromptBtn: string;
+    privacyLink: string;
+    termsLink: string;
     errorCancelled: string;
     errorGeneric: string;
   };
@@ -680,6 +682,8 @@ export const vi: TranslationSchema = {
       'Đăng nhập và đồng bộ hiện chưa khả dụng. Bạn vẫn có thể dùng và lưu dữ liệu trên máy này.',
     signOutBtn: 'Đăng xuất',
     signInPromptBtn: 'Đăng nhập để đồng bộ & nối Strava',
+    privacyLink: 'Chính sách bảo mật',
+    termsLink: 'Điều khoản sử dụng',
     errorCancelled:
       'Bạn đã huỷ đăng nhập Google. Chọn lại nếu muốn tiếp tục.',
     errorGeneric: 'Chưa thể đăng nhập lúc này. Thử lại sau vài giây.',
