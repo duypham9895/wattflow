@@ -195,7 +195,7 @@ export function CloudSyncSettings() {
           </div>
         ) : (
           <form onSubmit={handleConnectIntervals} className="space-y-3">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 [&>div]:min-w-0">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:items-end [&>div]:min-w-0">
               <div className="space-y-1 sm:col-span-2">
                 <label
                   htmlFor="intervals-token-input"
@@ -210,7 +210,7 @@ export function CloudSyncSettings() {
                   placeholder={t.progress.intervalsTokenPlaceholder}
                   value={intervalsToken}
                   onChange={(e) => setIntervalsToken(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[var(--rule-ui)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                  className="min-h-[44px] w-full rounded-xl border border-[var(--rule-ui)] bg-[var(--bg-surface)] px-3 text-[var(--text-primary)]"
                 />
               </div>
               <div className="space-y-1">
@@ -225,7 +225,7 @@ export function CloudSyncSettings() {
                   type="text"
                   value={intervalsAthleteId}
                   onChange={(e) => setIntervalsAthleteId(e.target.value)}
-                  className="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--rule-ui)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                  className="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--rule-ui)] bg-[var(--bg-surface)] px-3 text-[var(--text-primary)]"
                 />
               </div>
             </div>

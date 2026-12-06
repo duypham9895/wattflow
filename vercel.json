@@ -11,13 +11,20 @@
     { "source": "/zones", "destination": "/app.html" },
     { "source": "/progress", "destination": "/app.html" },
     { "source": "/progress/(.*)", "destination": "/app.html" },
-    { "source": "/((?!api/|privacy(?:\\.html)?$|terms(?:\\.html)?$|home(?:\\.html)?$|index\\.html$|app\\.html$).*)", "destination": "/app.html" }
+    { "source": "/((?!api/|email/|privacy(?:\\.html)?$|terms(?:\\.html)?$|home(?:\\.html)?$|index\\.html$|app\\.html$|favicon[^/]*$|apple-touch-icon\\.png$|pwa-[^/]+\\.png$|manifest\\.webmanifest$|sw\\.js$|registerSW\\.js$).*)", "destination": "/app.html" }
   ],
   "headers": [
     {
       "source": "/assets/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/email/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Cache-Control", "value": "public, max-age=86400, must-revalidate" }
       ]
     },
     {

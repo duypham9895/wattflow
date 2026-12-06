@@ -117,12 +117,12 @@ export function renderShareCardCanvas(payload: ShareCardPayload): HTMLCanvasElem
 
   ctx.fillStyle = TOKENS.color.ink.primary;
   ctx.font = '700 54px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
-  ctx.fillText(payload.seasonName.slice(0, 34), 88, 384);
+  ctx.fillText(payload.seasonName.slice(0, 34), 88, 384, 904);
 
   // Hero completion metric
   ctx.fillStyle = TOKENS.color.brand.volt;
   ctx.font = '800 220px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
-  ctx.fillText(`${payload.completionPercent}%`, 84, 650);
+  ctx.fillText(`${payload.completionPercent}%`, 84, 650, 908);
 
   ctx.fillStyle = TOKENS.color.ink.secondary;
   ctx.font = '600 36px -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
@@ -130,7 +130,7 @@ export function renderShareCardCanvas(payload: ShareCardPayload): HTMLCanvasElem
     payload.lang === 'vi'
       ? `${payload.completedRides}/${payload.totalRides} buổi đạp đã hoàn thành`
       : `${payload.completedRides}/${payload.totalRides} rides completed`;
-  ctx.fillText(completionSub, 90, 720);
+  ctx.fillText(completionSub, 90, 720, 900);
 
   // 2x2 Stat Tiles
   const isVi = payload.lang === 'vi';
@@ -185,11 +185,11 @@ export function renderShareCardCanvas(payload: ShareCardPayload): HTMLCanvasElem
 
     ctx.fillStyle = TOKENS.color.ink.muted;
     ctx.font = '600 28px -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
-    ctx.fillText(card.label, x + 36, y + 72);
+    ctx.fillText(card.label, x + 36, y + 72, tileW - 72);
 
     ctx.fillStyle = card.accent;
     ctx.font = '700 58px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
-    ctx.fillText(card.value, x + 36, y + 188);
+    ctx.fillText(card.value, x + 36, y + 188, tileW - 72);
   });
 
   // Footer
@@ -202,11 +202,12 @@ export function renderShareCardCanvas(payload: ShareCardPayload): HTMLCanvasElem
     isVi ? TOKENS.brand.tagline.vi : TOKENS.brand.tagline.en,
     88,
     1735,
+    904,
   );
 
   ctx.fillStyle = TOKENS.color.brand.volt;
   ctx.font = '700 30px -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
-  ctx.fillText(TOKENS.brand.domain, 88, 1790);
+  ctx.fillText(TOKENS.brand.domain, 88, 1790, 904);
 
   return canvas;
 }

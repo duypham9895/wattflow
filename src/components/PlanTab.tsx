@@ -264,7 +264,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleSelectFilter(key)}
-                    className={`wf-btn min-h-[44px] rounded-lg px-3 text-[13px] font-semibold ${
+                    className={`wf-btn min-h-[44px] min-w-[44px] rounded-lg px-3 text-[13px] font-semibold ${
                       active
                         ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                         : 'text-[var(--text-secondary)]'
@@ -468,29 +468,44 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                         const dayLog = getLog(day.date);
                         const workoutCopy = t.workouts[day.archetype];
                         const isDone = dayLog.completed;
+                        const dayDurationMin =
+                          day.plannedBlocks && day.plannedBlocks.length > 0
+                            ? Math.round(
+                                day.plannedBlocks.reduce((sum, b) => sum + b.durationSec, 0) / 60,
+                              )
+                            : day.durationMin;
 
                         return (
                           <li
                             key={day.dayKey}
                             className="flex items-center gap-2 py-1.5"
                           >
-                            <button
-                              type="button"
-                              onClick={() => toggleWorkoutComplete(day.date)}
-                              aria-label={`${t.plan.toggleRideAria}: ${t.weekdaysFull[day.dayOfWeek]} ${formatDateShort(day.date, lang)}`}
-                              aria-pressed={isDone}
-                              className="wf-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-                            >
+                            {day.type === 'rest' ? (
                               <span
-                                className={`flex h-6 w-6 items-center justify-center rounded-md border ${
-                                  isDone
-                                    ? 'border-[var(--accent-volt)] bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
-                                    : 'border-[var(--rule-ui)] bg-transparent'
-                                }`}
+                                aria-hidden="true"
+                                className="flex h-11 w-11 shrink-0 items-center justify-center"
                               >
-                                {isDone && <Check className="h-4 w-4" strokeWidth={3} />}
+                                <span className="h-0.5 w-3 rounded-full bg-[var(--dot-rest)]" />
                               </span>
-                            </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => toggleWorkoutComplete(day.date)}
+                                aria-label={`${t.plan.toggleRideAria}: ${t.weekdaysFull[day.dayOfWeek]} ${formatDateShort(day.date, lang)}`}
+                                aria-pressed={isDone}
+                                className="wf-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                              >
+                                <span
+                                  className={`flex h-6 w-6 items-center justify-center rounded-md border ${
+                                    isDone
+                                      ? 'border-[var(--accent-volt)] bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                                      : 'border-[var(--rule-ui)] bg-transparent'
+                                  }`}
+                                >
+                                  {isDone && <Check className="h-4 w-4" strokeWidth={3} />}
+                                </span>
+                              </button>
+                            )}
 
                             <button
                               type="button"
@@ -508,7 +523,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                                     {formatDateShort(day.date, lang)}
                                   </span>
                                   <span className="tabular-nums text-[13px] text-[var(--text-muted)]">
-                                    {day.distanceKm ?? `${day.durationMin}m`}
+                                    {day.distanceKm ?? `${dayDurationMin}m`}
                                   </span>
                                   {day.isSwapped && (
                                     <span className="text-[13px] font-semibold text-[var(--amber-text)]">

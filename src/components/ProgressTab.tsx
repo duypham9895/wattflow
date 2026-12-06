@@ -19,6 +19,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -53,6 +54,7 @@ import {
   getTodayVN,
 } from '../utils/dates';
 import { parseRideFile } from '../utils/fitImporter';
+import { buildNiceAxisScale } from '../utils/chartScale';
 import { calcAgeFromBirthYear, calcWPerKg } from '../utils/physiology';
 import { detectPlatformEnv } from '../utils/platform';
 import { CloudSyncSettings } from './CloudSyncSettings';
@@ -126,6 +128,7 @@ export function ProgressTab({
   const [stravaMsg, setStravaMsg] = useState<string | null>(null);
   const [birthYearDraft, setBirthYearDraft] = useState(String(data.profile.birthYear));
   const [heightDraft, setHeightDraft] = useState(String(data.profile.heightCm));
+  const [showAllRides, setShowAllRides] = useState(false);
 
   const fitInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -301,13 +304,31 @@ export function ProgressTab({
     };
   }, [data.weightHistory, scope, activeCycle, totalSpanDays, cycleEndDate]);
 
-  const yDomain = useMemo<[number, number]>(() => {
+  const yScale = useMemo(() => {
     const values = chartData.flatMap(({ actual, target }) =>
       [actual, target].filter((value): value is number => value !== null && Number.isFinite(value)),
     );
-    if (values.length === 0) return [0, 1];
-    return [Math.floor(Math.min(...values) - 1), Math.ceil(Math.max(...values) + 1)];
+    return buildNiceAxisScale(values, { padding: 0.8, targetIntervals: 4, minStep: 1 });
   }, [chartData]);
+
+  const pmcYScale = useMemo(() => {
+    const values = diagnostics.pmcSeries.flatMap((p) => [p.ctl, p.atl, p.tsb]);
+    return buildNiceAxisScale(values, {
+      padding: 4,
+      targetIntervals: 4,
+      includeZero: true,
+      minStep: 5,
+    });
+  }, [diagnostics.pmcSeries]);
+
+  const pmcDateTicks = useMemo(() => {
+    const n = diagnostics.pmcSeries.length;
+    if (n === 0) return [];
+    const indices = Array.from(
+      new Set([0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1]),
+    );
+    return indices.map((idx) => diagnostics.pmcSeries[idx].date);
+  }, [diagnostics.pmcSeries]);
 
   const today = getTodayVN();
   const pace = useMemo(() => {
@@ -579,7 +600,7 @@ export function ProgressTab({
                 {diagnostics.wellness.latestHrv !== null ? `${diagnostics.wellness.latestHrv} ms` : '--'}
               </span>
               {diagnostics.wellness.hrvDeltaPct !== null && (
-                <span className="tabular-nums block text-[12px] text-[var(--text-muted)]">
+                <span className="tabular-nums block text-[13px] text-[var(--text-muted)]">
                   {diagnostics.wellness.hrvDeltaPct > 0 ? '+' : ''}
                   {diagnostics.wellness.hrvDeltaPct}% ({t.progress.wellnessBaselineUnit})
                 </span>
@@ -595,7 +616,7 @@ export function ProgressTab({
                   : '--'}
               </span>
               {diagnostics.wellness.rhrDeltaBpm !== null && (
-                <span className="tabular-nums block text-[12px] text-[var(--text-muted)]">
+                <span className="tabular-nums block text-[13px] text-[var(--text-muted)]">
                   {diagnostics.wellness.rhrDeltaBpm > 0 ? '+' : ''}
                   {diagnostics.wellness.rhrDeltaBpm} bpm ({t.progress.wellnessBaselineUnit})
                 </span>
@@ -736,67 +757,118 @@ export function ProgressTab({
         </div>
 
         {diagnostics.confidenceLevel !== 'none' && (
-          <div className="h-[200px] min-h-[190px] w-full min-w-0">
-            {isActive && view === 'analytics' ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={diagnostics.pmcSeries} margin={{ top: 8, right: 12, left: -16, bottom: 2 }}>
-                  <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3" vertical={false} />
-                  <XAxis
-                    dataKey="date"
-                    tickFormatter={(val: string) => formatDateShort(val, lang)}
-                    interval={13}
-                    stroke="var(--text-muted)"
-                    tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    width={44}
-                    stroke="var(--text-muted)"
-                    tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--rule-ui)',
-                      borderRadius: '12px',
-                      color: 'var(--text-primary)',
-                      fontSize: '13px',
-                    }}
-                    labelFormatter={(val) => formatDateFull(String(val), lang)}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="ctl"
-                    name={t.progress.pmcCtlLabel}
-                    stroke={TOKENS.color.mode.indoor.base}
-                    strokeWidth={2.2}
-                    dot={false}
-                    isAnimationActive={false}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="atl"
-                    name={t.progress.pmcAtlLabel}
-                    stroke={TOKENS.color.status.amber.base}
-                    strokeWidth={1.8}
-                    dot={false}
-                    isAnimationActive={false}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="tsb"
-                    name={t.progress.pmcTsbLabel}
-                    stroke={TOKENS.color.brand.volt}
-                    strokeWidth={1.8}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
+              <span className="inline-flex items-center gap-1.5 text-[var(--indoor-text)]">
+                <span
+                  aria-hidden="true"
+                  className="h-0.5 w-4 rounded-full"
+                  style={{ backgroundColor: TOKENS.color.mode.indoor.base }}
+                />
+                <span>{t.progress.pmcCtlLabel}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[var(--amber-text)]">
+                <span
+                  aria-hidden="true"
+                  className="h-0.5 w-4 rounded-full"
+                  style={{ backgroundColor: TOKENS.color.status.amber.base }}
+                />
+                <span>{t.progress.pmcAtlLabel}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[var(--accent-volt)]">
+                <svg
+                  width="20"
+                  height="4"
+                  viewBox="0 0 20 4"
+                  aria-hidden="true"
+                  className="shrink-0"
+                  style={{ color: TOKENS.color.brand.volt }}
+                >
+                  <line
+                    x1="0"
+                    y1="2"
+                    x2="20"
+                    y2="2"
+                    stroke="currentColor"
+                    strokeWidth="2"
                     strokeDasharray="4 4"
-                    dot={false}
-                    isAnimationActive={false}
+                    strokeLinecap="round"
                   />
-                </LineChart>
-              </ResponsiveContainer>
-            ) : null}
+                </svg>
+                <span>{t.progress.pmcTsbLabel}</span>
+              </span>
+            </div>
+
+            <div className="h-[220px] min-h-[210px] w-full min-w-0">
+              {isActive && view === 'analytics' ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={diagnostics.pmcSeries} margin={{ top: 12, right: 20, left: 4, bottom: 8 }}>
+                    <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3" vertical={false} />
+                    <ReferenceLine y={0} stroke="var(--rule-ui)" strokeWidth={1.25} />
+                    <XAxis
+                      dataKey="date"
+                      ticks={pmcDateTicks}
+                      tickFormatter={(val: string) => formatDateShort(val, lang)}
+                      interval="preserveStartEnd"
+                      minTickGap={14}
+                      padding={{ left: 16, right: 16 }}
+                      tickMargin={10}
+                      stroke="var(--text-muted)"
+                      tick={{ fill: 'var(--text-secondary)', fontSize: 13 }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      width={44}
+                      domain={pmcYScale.domain}
+                      ticks={pmcYScale.ticks}
+                      tickMargin={8}
+                      stroke="var(--text-muted)"
+                      tick={{ fill: 'var(--text-secondary)', fontSize: 13 }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--rule-ui)',
+                        borderRadius: '12px',
+                        color: 'var(--text-primary)',
+                        fontSize: '13px',
+                      }}
+                      labelFormatter={(val) => formatDateFull(String(val), lang)}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="ctl"
+                      name={t.progress.pmcCtlLabel}
+                      stroke={TOKENS.color.mode.indoor.base}
+                      strokeWidth={2.2}
+                      dot={false}
+                      isAnimationActive={false}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="atl"
+                      name={t.progress.pmcAtlLabel}
+                      stroke={TOKENS.color.status.amber.base}
+                      strokeWidth={1.8}
+                      dot={false}
+                      isAnimationActive={false}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="tsb"
+                      name={t.progress.pmcTsbLabel}
+                      stroke={TOKENS.color.brand.volt}
+                      strokeWidth={1.8}
+                      strokeDasharray="4 4"
+                      dot={false}
+                      isAnimationActive={false}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              ) : null}
+            </div>
           </div>
         )}
       </section>
@@ -822,15 +894,24 @@ export function ProgressTab({
               />
             </div>
             <div className="grid grid-cols-3 gap-2 text-[13px]">
-              <span className="tabular-nums text-[var(--indoor-text)]">
-                {t.progress.tidZ1Label}: <strong>{diagnostics.tid.z1Pct}%</strong>
-              </span>
-              <span className="tabular-nums text-[var(--amber-text)]">
-                {t.progress.tidZ2Label}: <strong>{diagnostics.tid.z2Pct}%</strong>
-              </span>
-              <span className="tabular-nums text-[var(--danger)]">
-                {t.progress.tidZ3Label}: <strong>{diagnostics.tid.z3Pct}%</strong>
-              </span>
+              <div className="min-w-0">
+                <span className="block text-[var(--text-secondary)]">{t.progress.tidZ1Label}</span>
+                <strong className="tabular-nums text-sm font-bold text-[var(--indoor-text)]">
+                  {diagnostics.tid.z1Pct}%
+                </strong>
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[var(--text-secondary)]">{t.progress.tidZ2Label}</span>
+                <strong className="tabular-nums text-sm font-bold text-[var(--amber-text)]">
+                  {diagnostics.tid.z2Pct}%
+                </strong>
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[var(--text-secondary)]">{t.progress.tidZ3Label}</span>
+                <strong className="tabular-nums text-sm font-bold text-[var(--danger)]">
+                  {diagnostics.tid.z3Pct}%
+                </strong>
+              </div>
             </div>
             <p
               className={`border-l-2 pl-3 py-0.5 text-[13px] ${
@@ -923,7 +1004,7 @@ export function ProgressTab({
             ).map(([key, watts, wkg], idx) => (
               <div
                 key={key}
-                className={`min-w-0 py-3 ${idx % 2 === 0 ? 'pr-3 border-r border-[var(--rule)]' : 'pl-3'} ${idx >= 2 ? 'border-t border-[var(--rule)] sm:border-t-0' : ''} sm:px-3`}
+                className={`min-w-0 py-3 ${idx % 2 === 0 ? 'pr-3 border-r border-[var(--rule)]' : 'pl-3'} ${idx >= 2 ? 'border-t border-[var(--rule)] sm:border-t-0' : ''} ${idx < 3 ? 'sm:border-r sm:border-[var(--rule)]' : 'sm:border-r-0'} sm:px-3 sm:first:pl-0 sm:last:pr-0`}
               >
                 <p className="text-[13px] text-[var(--text-muted)]">{t.progress.profileLabels[key]}</p>
                 <p className="tabular-nums mt-0.5 text-lg font-bold text-[var(--accent-volt)]">
@@ -957,37 +1038,54 @@ export function ProgressTab({
               {t.progress.ridesLedgerEmpty}
             </p>
           ) : (
-            <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)] pt-1">
-              {sortedActivities.slice(0, 15).map((act) => (
-                <li
-                  key={act.id}
-                  className="flex min-h-[48px] items-center justify-between gap-2 py-2 text-[13px]"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-[var(--text-primary)]">{act.name}</p>
-                    <p className="tabular-nums text-[var(--text-secondary)]">
-                      {formatDateFull(act.workoutDate, lang)} ·{' '}
-                      {t.progress.rideSourceLabels[act.source]} ·{' '}
-                      {Math.max(1, Math.round(act.movingSec / 60))}m
-                      {act.normalizedPower ? ` · ${act.normalizedPower}W NP` : ''}
-                      {act.avgHr ? ` · ${act.avgHr} bpm` : ''}
-                      {act.tss ? ` · ${act.tss} TSS` : ''}
-                      {act.aerobicDecouplingPct !== null && act.aerobicDecouplingPct !== undefined
-                        ? ` · Pw:HR ${act.aerobicDecouplingPct}%`
-                        : ''}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => deleteRideActivity(act.id)}
-                    aria-label={`${t.zones.deleteEntry} ${act.name}`}
-                    className="wf-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] wf-hover-elevated"
+            <div className="space-y-2 border-t border-[var(--rule)] pt-1">
+              <ul className="divide-y divide-[var(--rule)] px-1">
+                {(showAllRides ? sortedActivities : sortedActivities.slice(0, 15)).map((act) => (
+                  <li
+                    key={act.id}
+                    className="flex min-h-[48px] items-center justify-between gap-2 py-2 text-[13px]"
                   >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 break-words font-semibold text-[var(--text-primary)]">{act.name}</p>
+                      <p className="tabular-nums text-[var(--text-secondary)]">
+                        {formatDateFull(act.workoutDate, lang)} ·{' '}
+                        {t.progress.rideSourceLabels[act.source]} ·{' '}
+                        {Math.max(1, Math.round(act.movingSec / 60))}m
+                        {act.normalizedPower ? ` · ${act.normalizedPower} W NP` : ''}
+                        {act.avgHr ? ` · ${act.avgHr} bpm` : ''}
+                        {act.tss ? ` · ${act.tss} TSS` : ''}
+                        {act.aerobicDecouplingPct !== null && act.aerobicDecouplingPct !== undefined
+                          ? ` · Pw:HR ${act.aerobicDecouplingPct}%`
+                          : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => deleteRideActivity(act.id)}
+                      aria-label={`${t.zones.deleteEntry} ${act.name}`}
+                      className="wf-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] wf-hover-elevated"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {sortedActivities.length > 15 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllRides((v) => !v)}
+                  className="wf-btn inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[var(--rule)] px-3 text-[13px] font-semibold text-[var(--text-secondary)] wf-hover-elevated"
+                >
+                  {showAllRides
+                    ? lang === 'vi'
+                      ? 'Thu gọn danh sách'
+                      : 'Show fewer'
+                    : lang === 'vi'
+                      ? `Xem thêm ${sortedActivities.length - 15} buổi`
+                      : `Show ${sortedActivities.length - 15} more`}
+                </button>
+              )}
+            </div>
           )}
         </details>
       </section>
@@ -1004,7 +1102,7 @@ export function ProgressTab({
         onChange={handleFitFilesChange}
         tabIndex={-1}
         aria-hidden="true"
-        className="sr-only"
+        className="hidden"
       />
       <div role="group" aria-label={t.progress.heading} className="grid grid-cols-2 border-b border-[var(--rule)]">
         {(['analytics', 'settings'] as const).map((item) => (
@@ -1116,7 +1214,7 @@ export function ProgressTab({
           </p>
           {ftpDelta !== null && (
             <p className="tabular-nums mt-1 text-[13px] text-[var(--text-secondary)]">
-              {t.progress.ftpGainLabel}: {ftpDelta > 0 ? '+' : ''}{ftpDelta}W
+              {t.progress.ftpGainLabel}: {ftpDelta > 0 ? '+' : ''}{ftpDelta} W
             </p>
           )}
         </div>
@@ -1139,7 +1237,9 @@ export function ProgressTab({
             <span>{t.progress.chartActual}</span>
           </span>
           <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
-            <span aria-hidden="true" className="h-0.5 w-4 border-t-2 border-dashed border-[var(--text-muted)]" />
+            <svg width="20" height="4" viewBox="0 0 20 4" aria-hidden="true" className="shrink-0 text-[var(--text-muted)]">
+              <line x1="0" y1="2" x2="20" y2="2" stroke="currentColor" strokeWidth="2" strokeDasharray="5 3" strokeLinecap="round" />
+            </svg>
             <span>{t.progress.chartTarget}</span>
           </span>
         </div>
@@ -1149,7 +1249,7 @@ export function ProgressTab({
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={chartData}
-                margin={{ top: 10, right: 14, left: -8, bottom: 4 }}
+                margin={{ top: 12, right: 20, left: 4, bottom: 8 }}
               >
                 <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3" vertical={false} />
                 <XAxis
@@ -1158,18 +1258,24 @@ export function ProgressTab({
                   domain={[0, maxOffset]}
                   ticks={ticks}
                   tickFormatter={(val: number) => formatDateShort(addDays(originDate, val), lang)}
+                  interval="preserveStartEnd"
+                  minTickGap={14}
+                  padding={{ left: 16, right: 16 }}
+                  tickMargin={10}
                   stroke="var(--text-muted)"
                   tick={{ fill: 'var(--text-secondary)', fontSize: 13 }}
                   tickLine={false}
                 />
                 <YAxis
-                  width={52}
-                  domain={yDomain}
+                  width={60}
+                  domain={yScale.domain}
+                  ticks={yScale.ticks}
+                  tickFormatter={(val: number) => `${val} kg`}
+                  tickMargin={8}
                   stroke="var(--text-muted)"
                   tick={{ fill: 'var(--text-secondary)', fontSize: 13 }}
                   tickLine={false}
                   axisLine={false}
-                  unit="kg"
                 />
                 <Tooltip
                   contentStyle={{
@@ -1212,7 +1318,7 @@ export function ProgressTab({
       </section>
 
       {/* The rate uses only dated measurements in the last 14 days. */}
-      <section className="grid gap-2 border-b border-[var(--rule)] pb-5 sm:grid-cols-2">
+      <section className="grid gap-2 border-b border-[var(--rule)] pb-5 sm:grid-cols-2 sm:items-center">
         <div>
           <h2 className="text-[13px] font-semibold text-[var(--text-secondary)]">{t.progress.paceLabel}</h2>
           <p className="tabular-nums mt-1 text-lg font-bold text-[var(--text-primary)]">
@@ -1263,7 +1369,7 @@ export function ProgressTab({
           <h2>{t.progress.logWeightTitle}</h2>
         </div>
 
-        <form onSubmit={handleWeightSubmit} className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 [&>div]:min-w-0">
+        <form onSubmit={handleWeightSubmit} className="grid grid-cols-1 items-end gap-3 min-[400px]:grid-cols-2 [&>div]:min-w-0">
           <div className="space-y-1">
             <label htmlFor="weight-date-input" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.weightDateLabel}
@@ -1347,7 +1453,7 @@ export function ProgressTab({
       <button
         type="button"
         onClick={() => shareDialogRef.current?.showModal()}
-        className="wf-btn flex min-h-[48px] w-full items-center justify-center gap-2 border-y border-[var(--rule)] px-4 text-sm font-bold text-[var(--accent-volt)] wf-hover-elevated"
+        className="wf-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--rule-ui)] bg-[var(--bg-surface)] px-4 text-sm font-bold text-[var(--accent-volt)] wf-hover-elevated"
       >
         <Share2 className="h-4 w-4" />
         <span>{t.progress.shareCardBtn}</span>
@@ -1370,7 +1476,7 @@ export function ProgressTab({
               <button
                 type="button"
                 onClick={() => signOutCloud()}
-                className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--bg-elevated)] px-3 text-[13px] font-semibold text-[var(--text-primary)]"
+                className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--bg-elevated)] px-3 text-[13px] font-semibold text-[var(--text-primary)]"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>{t.auth.signOutBtn}</span>
@@ -1384,7 +1490,7 @@ export function ProgressTab({
               <button
                 type="button"
                 onClick={openAuthGate}
-                className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--bg-elevated)] px-3 text-[13px] font-semibold text-[var(--accent-volt)]"
+                className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--bg-elevated)] px-3 text-[13px] font-semibold text-[var(--accent-volt)]"
               >
                 <LogIn className="h-3.5 w-3.5" />
                 <span>{t.auth.signInPromptBtn}</span>
@@ -1545,7 +1651,7 @@ export function ProgressTab({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 [&>div]:min-w-0">
+        <div className="grid grid-cols-2 items-end gap-3 [&>div]:min-w-0">
           <div className="space-y-1">
             <label htmlFor="st-weekday-cap" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.weekdayCapLabel}
@@ -1554,7 +1660,7 @@ export function ProgressTab({
               id="st-weekday-cap"
               value={data.profile.weekdayCapMin}
               onChange={(e) => updateProfile({ weekdayCapMin: Number(e.target.value) })}
-              className="tabular-nums min-h-[44px] w-full px-3"
+              className="tabular-nums min-h-[44px] w-full pl-3 pr-9"
             >
               {weekdayCapOptions.map((m) => (
                 <option key={m} value={m}>
@@ -1572,7 +1678,7 @@ export function ProgressTab({
               id="st-weekend-cap"
               value={data.profile.weekendCapMin}
               onChange={(e) => updateProfile({ weekendCapMin: Number(e.target.value) })}
-              className="tabular-nums min-h-[44px] w-full px-3"
+              className="tabular-nums min-h-[44px] w-full pl-3 pr-9"
             >
               {weekendCapOptions.map((m) => (
                 <option key={m} value={m}>
@@ -1590,7 +1696,7 @@ export function ProgressTab({
               id="st-ride-mode"
               value={data.profile.rideMode}
               onChange={(e) => updateProfile({ rideMode: e.target.value as RideMode })}
-              className="min-h-[44px] w-full px-3"
+              className="min-h-[44px] w-full pl-3 pr-9"
             >
               <option value="hybrid">{t.rideModes.hybrid.title}</option>
               <option value="indoor">{t.rideModes.indoor.title}</option>
@@ -1606,7 +1712,7 @@ export function ProgressTab({
               id="st-sensor-tier"
               value={data.profile.sensorTier}
               onChange={(e) => updateProfile({ sensorTier: e.target.value as SensorTier })}
-              className="min-h-[44px] w-full px-3"
+              className="min-h-[44px] w-full pl-3 pr-9"
             >
               <option value="power">{t.sensorTiers.power.title}</option>
               <option value="hr">{t.sensorTiers.hr.title}</option>
@@ -1623,7 +1729,7 @@ export function ProgressTab({
                 id="st-indoor-app"
                 value={data.profile.indoorApp}
                 onChange={(e) => updateProfile({ indoorApp: e.target.value as IndoorApp })}
-                className="min-h-[44px] w-full px-3"
+                className="min-h-[44px] w-full pl-3 pr-9"
               >
                 {(['MyWhoosh', 'Zwift', 'Rouvy', 'TrainerRoad', 'BikeComputer'] as const).map((app) => (
                   <option key={app} value={app}>
@@ -1644,7 +1750,7 @@ export function ProgressTab({
               onChange={(e) =>
                 updateProfile({ baselineVolume: e.target.value as BaselineVolume })
               }
-              className="min-h-[44px] w-full px-3"
+              className="min-h-[44px] w-full pl-3 pr-9"
             >
               {(['low', 'moderate', 'high'] as const).map((vol) => (
                 <option key={vol} value={vol}>
@@ -1664,7 +1770,7 @@ export function ProgressTab({
               onChange={(e) =>
                 updateProfile({ deloadCadence: e.target.value as DeloadCadence })
               }
-              className="min-h-[44px] w-full px-3"
+              className="min-h-[44px] w-full pl-3 pr-9"
             >
               {(['3:1', '2:1'] as const).map((cad) => (
                 <option key={cad} value={cad}>
@@ -1713,7 +1819,7 @@ export function ProgressTab({
             <ChevronDown className="wf-chevron h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
           </summary>
 
-          <div className="grid grid-cols-2 gap-3 pt-2 pb-4 [&>div]:min-w-0">
+          <div className="grid grid-cols-2 items-end gap-3 px-1 pt-2 pb-4 [&>div]:min-w-0">
             <div className="space-y-1">
               <label htmlFor="st-gender" className="block text-[13px] font-medium text-[var(--text-secondary)]">
                 {t.progress.genderLabel}
@@ -1722,7 +1828,7 @@ export function ProgressTab({
                 id="st-gender"
                 value={data.profile.gender}
                 onChange={(e) => updateProfile({ gender: e.target.value as Gender })}
-                className="min-h-[44px] w-full px-3"
+                className="min-h-[44px] w-full pl-3 pr-9"
               >
                 <option value="male">{t.genders.male}</option>
                 <option value="female">{t.genders.female}</option>
@@ -1753,7 +1859,7 @@ export function ProgressTab({
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="col-span-2 sm:col-span-1 space-y-1">
               <label htmlFor="st-height" className="block text-[13px] font-medium text-[var(--text-secondary)]">
                 {t.progress.heightLabel}
               </label>
@@ -1777,7 +1883,7 @@ export function ProgressTab({
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="col-span-2 sm:col-span-1 space-y-1">
               <label htmlFor="st-neat-level" className="block text-[13px] font-medium text-[var(--text-secondary)]">
                 {t.progress.neatLevelLabel}
               </label>
@@ -1785,7 +1891,7 @@ export function ProgressTab({
                 id="st-neat-level"
                 value={data.profile.neatLevel}
                 onChange={(e) => updateProfile({ neatLevel: e.target.value as NeatLevel })}
-                className="min-h-[44px] w-full px-3"
+                className="min-h-[44px] w-full pl-3 pr-9"
               >
                 {(['sedentary', 'moderate', 'active'] as const).map((lvl) => (
                   <option key={lvl} value={lvl}>
@@ -1830,7 +1936,7 @@ export function ProgressTab({
             onChange={handleFileChange}
             tabIndex={-1}
             aria-hidden="true"
-            className="sr-only"
+            className="hidden"
           />
 
           {importStatus === 'ok' && (
