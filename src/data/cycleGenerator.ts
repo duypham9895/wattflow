@@ -3,6 +3,7 @@ import type {
   CycleType,
   DayKey,
   DayOfWeekIndex,
+  DeloadCadence,
   FtpEntry,
   HrZoneId,
   IndoorApp,
@@ -83,7 +84,12 @@ export function getPhaseForWeek(cycleType: CycleType, weekNumber: number): Phase
   return 2; // maintenance_4w steady aerobic
 }
 
-export function isDeloadWeek(cycleType: CycleType, weekNumber: number): boolean {
+export function isDeloadWeek(
+  cycleType: CycleType,
+  weekNumber: number,
+  deloadCadence: DeloadCadence = '3:1',
+): boolean {
+  if (deloadCadence === '2:1') return weekNumber % 3 === 0;
   if (cycleType === 'maintenance_4w') return weekNumber % 4 === 0;
   return weekNumber % 4 === 0;
 }
@@ -96,13 +102,33 @@ export function isFtpTestWeek(cycleType: CycleType, weekNumber: number): boolean
   return false;
 }
 
+type RideRole =
+  | 'key_intensity'
+  | 'endurance'
+  | 'recovery'
+  | 'long_outdoor'
+  | 'tempo_outdoor'
+  | 'secondary_indoor';
+
 function formatIndoorInstruction(
   app: IndoorApp,
-  slot: 'ramp_test' | 'sweet_spot' | 'threshold' | 'vo2max' | 'endurance' | 'recovery' | 'tempo_equiv' | 'quick_30m',
+  slot:
+    | 'ramp_test'
+    | 'lthr_test'
+    | 'talk_test'
+    | 'sweet_spot'
+    | 'threshold'
+    | 'vo2max'
+    | 'endurance'
+    | 'recovery'
+    | 'tempo_equiv'
+    | 'quick_30m',
 ): string {
   if (app === 'MyWhoosh') {
     const paths: Record<typeof slot, string> = {
       ramp_test: 'Workouts → Testing → Ramp Test',
+      lthr_test: 'Free Ride · 15m warm-up + 30m steady all-out (lap @ 10m)',
+      talk_test: 'Free Ride · Step up effort every 4m until speech breaks',
       sweet_spot: 'Workouts → Sweet Spot',
       threshold: 'Workouts → Threshold',
       vo2max: 'Workouts → VO2 Max',
@@ -116,6 +142,8 @@ function formatIndoorInstruction(
   if (app === 'Zwift') {
     const paths: Record<typeof slot, string> = {
       ramp_test: 'Workouts → FTP Tests → Ramp Test',
+      lthr_test: 'Free Ride · 15m warm-up + 30m steady all-out (lap @ 10m)',
+      talk_test: 'Free Ride · Step up effort every 4m until speech breaks',
       sweet_spot: 'Workouts → Sweet Spot',
       threshold: 'Workouts → Threshold',
       vo2max: 'Workouts → VO2 Max',
@@ -128,6 +156,8 @@ function formatIndoorInstruction(
   }
   const structured: Record<typeof slot, string> = {
     ramp_test: `${app}: 10m 50% FTP warm-up + Ramp +20W/min to exhaustion`,
+    lthr_test: `${app}: 15m easy warm-up + 30m steady all-out TT (last 20m avg HR = LTHR)`,
+    talk_test: `${app}: 10m easy + 4m progressive blocks noting breathing & speech`,
     sweet_spot: `${app}: 10m 55% + 3×10m 88–93% FTP (3m Z1 rest) + 8m 50%`,
     threshold: `${app}: 10m 55% + 3×8m 95–102% FTP (4m Z1 rest) + 8m 50%`,
     vo2max: `${app}: 10m 55% + 5×3m 108–115% FTP (3m Z1 rest) + 8m 50%`,
@@ -139,27 +169,64 @@ function formatIndoorInstruction(
   return structured[slot];
 }
 
-function getOutdoorSatDistance(cycleType: CycleType, weekNumber: number, isDeload: boolean): string {
-  if (isDeload) return '~25 km';
-  if (cycleType === 'performance_12w') {
-    if (weekNumber <= 3) return '45–55 km';
-    if (weekNumber <= 7) return '60–75 km';
-    return '80–100 km';
+function formatTimeWindow(startHHMM: string, durationMin: number): string {
+  const [sh, sm] = startHHMM.split(':').map(Number);
+  const startTotal = sh * 60 + sm;
+  const endTotal = startTotal + Math.max(15, durationMin);
+  const eh = String(Math.floor(endTotal / 60) % 24).padStart(2, '0');
+  const em = String(endTotal % 60).padStart(2, '0');
+  return `${startHHMM}–${eh}:${em}`;
+}
+
+function scaleDuration(
+  baseMin: number,
+  dayOfWeek: DayOfWeekIndex,
+  profile: UserProfile,
+  weekNumber: number,
+  isDeload: boolean,
+  role: RideRole,
+  fixedProtocol = false,
+): number {
+  const isWeekend = dayOfWeek === 6 || dayOfWeek === 7;
+  const rawCap = isWeekend ? profile.weekendCapMin : profile.weekdayCapMin;
+  const cap = isWeekend
+    ? Math.max(45, Math.min(240, Math.round(rawCap || 120)))
+    : Math.max(30, Math.min(120, Math.round(rawCap || 60)));
+
+  if (fixedProtocol) {
+    return Math.min(cap, baseMin);
   }
-  if (cycleType === 'cut_8w' || cycleType === 'cut_12w') {
-    return weekNumber <= 4 ? '35–40 km' : '42–52 km';
+
+  const volMult =
+    profile.baselineVolume === 'low'
+      ? 0.8
+      : profile.baselineVolume === 'high'
+        ? 1.15
+        : 1.0;
+
+  const cycleLen = profile.deloadCadence === '2:1' ? 3 : 4;
+  const posInBlock = (weekNumber - 1) % cycleLen;
+  const rampBonus = isDeload ? 0 : posInBlock === 0 ? 0 : posInBlock === 1 ? 5 : 10;
+
+  const scaled = Math.round((baseMin * volMult + rampBonus) / 5) * 5;
+  const floor = role === 'long_outdoor' ? (isDeload ? 35 : 45) : 25;
+  return Math.min(cap, Math.max(floor, scaled));
+}
+
+function estimateOutdoorDistanceLabel(
+  durationMin: number,
+  role: RideRole,
+  isDeload: boolean,
+): string {
+  if (isDeload || role === 'recovery') {
+    const km = Math.max(12, Math.round((durationMin / 60) * 23));
+    return `~${km} km`;
   }
-  if (cycleType === 'maintenance_4w') return '38–45 km';
-  if (weekNumber <= 3) return '~30 km';
-  if (weekNumber === 5) return '35 km';
-  if (weekNumber === 6) return '38 km';
-  if (weekNumber === 7) return '42 km';
-  if (weekNumber === 9) return '40 km';
-  if (weekNumber === 10) return '42 km';
-  if (weekNumber === 11) return '45 km';
-  if (weekNumber === 13) return '45 km';
-  if (weekNumber === 14) return '50 km';
-  return '50–55 km';
+  const [lowKmh, highKmh] =
+    role === 'long_outdoor' ? [24, 27] : [25, 28];
+  const minKm = Math.max(12, Math.round((durationMin / 60) * lowKmh));
+  const maxKm = Math.max(minKm + 3, Math.round((durationMin / 60) * highKmh));
+  return `${minKm}–${maxKm} km`;
 }
 
 interface DayTypeAssignment {
@@ -223,19 +290,19 @@ function assignDayTypes(profile: UserProfile): DayTypeAssignment {
     return { dayTypes, wheelBanners };
   }
 
+  const activeSorted = Array.from(daysSet).sort((a, b) => a - b);
+
   if (profile.clusterHybrid) {
     // Cluster Sun(7), Mon(1), Tue(2), Wed(3) as Indoor; Thu(4), Fri(5), Sat(6) as Outdoor
     const indoorPreferred: DayOfWeekIndex[] = [7, 1, 2, 3];
     const outdoorPreferred: DayOfWeekIndex[] = [4, 5, 6];
-    for (const d of daysSet) {
+    for (const d of activeSorted) {
       if (outdoorPreferred.includes(d)) {
         dayTypes[d] = 'outdoor';
       } else if (indoorPreferred.includes(d)) {
         dayTypes[d] = 'indoor';
       }
     }
-    // Ensure at least 1 indoor and 1 outdoor if user picked all from one side
-    const activeSorted = Array.from(daysSet).sort((a, b) => a - b);
     const hasIndoor = activeSorted.some((d) => dayTypes[d] === 'indoor');
     const hasOutdoor = activeSorted.some((d) => dayTypes[d] === 'outdoor');
     if (!hasOutdoor && activeSorted.length >= 2) {
@@ -253,7 +320,6 @@ function assignDayTypes(profile: UserProfile): DayTypeAssignment {
       wheelBanners[prev] = 'dismount';
     }
     if (firstIndoor) {
-      // If Sunday is indoor and Saturday is outdoor, Sunday gets 'mount'
       if (dayTypes[7] === 'indoor' && dayTypes[6] === 'outdoor') {
         wheelBanners[7] = 'mount';
       } else {
@@ -263,9 +329,17 @@ function assignDayTypes(profile: UserProfile): DayTypeAssignment {
     return { dayTypes, wheelBanners };
   }
 
-  // Unclustered hybrid: weekend rides outdoor, weekdays indoor
-  for (const d of daysSet) {
-    dayTypes[d] = d === 4 || d === 6 ? 'outdoor' : 'indoor';
+  // Unclustered hybrid: weekend rides (Sat/Sun) outdoor, weekdays indoor
+  for (const d of activeSorted) {
+    dayTypes[d] = d === 6 || d === 7 ? 'outdoor' : 'indoor';
+  }
+  const hasIndoor = activeSorted.some((d) => dayTypes[d] === 'indoor');
+  const hasOutdoor = activeSorted.some((d) => dayTypes[d] === 'outdoor');
+  if (!hasOutdoor && activeSorted.length >= 2) {
+    dayTypes[activeSorted[activeSorted.length - 1]] = 'outdoor';
+  }
+  if (!hasIndoor && activeSorted.length >= 2) {
+    dayTypes[activeSorted[0]] = 'indoor';
   }
   return { dayTypes, wheelBanners };
 }
@@ -308,18 +382,194 @@ function buildRestTemplate(d: DayOfWeekIndex): WorkoutSlotTemplate {
   };
 }
 
+function buildThresholdTestTemplate(
+  dayType: 'indoor' | 'outdoor',
+  dayOfWeek: DayOfWeekIndex,
+  profile: UserProfile,
+  weekNumber: number,
+  isDeload: boolean,
+): WorkoutSlotTemplate {
+  const startClock = dayType === 'outdoor' ? '05:00' : '19:00';
+  const checklistKeys =
+    dayType === 'outdoor'
+      ? ['outdoor_snack', 'outdoor_water', 'outdoor_charge']
+      : ['indoor_fan', 'indoor_towel', 'indoor_c606'];
+
+  if (profile.sensorTier === 'hr') {
+    const durationMin = scaleDuration(45, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+    return {
+      type: dayType,
+      archetype: 'lthr_field_test',
+      timeWindow: formatTimeWindow(startClock, durationMin),
+      durationMin,
+      distanceKm:
+        dayType === 'outdoor'
+          ? estimateOutdoorDistanceLabel(durationMin, 'key_intensity', isDeload)
+          : undefined,
+      indoorInstruction:
+        dayType === 'indoor'
+          ? formatIndoorInstruction(profile.indoorApp, 'lthr_test')
+          : undefined,
+      powerZones: [],
+      hrZones: ['Z4'],
+      cadenceTarget: '85–95 rpm',
+      isFtpTest: true,
+      checklistKeys,
+    };
+  }
+
+  if (profile.sensorTier === 'rpe') {
+    const durationMin = scaleDuration(35, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+    return {
+      type: dayType,
+      archetype: 'talk_test_benchmark',
+      timeWindow: formatTimeWindow(startClock, durationMin),
+      durationMin,
+      distanceKm:
+        dayType === 'outdoor'
+          ? estimateOutdoorDistanceLabel(durationMin, 'key_intensity', isDeload)
+          : undefined,
+      indoorInstruction:
+        dayType === 'indoor'
+          ? formatIndoorInstruction(profile.indoorApp, 'talk_test')
+          : undefined,
+      powerZones: [],
+      hrZones: ['Z2', 'Z3', 'Z4'],
+      cadenceTarget: '85–90 rpm',
+      isFtpTest: true,
+      checklistKeys,
+    };
+  }
+
+  if (dayType === 'outdoor') {
+    const durationMin = scaleDuration(45, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+    return {
+      type: 'outdoor',
+      archetype: 'outdoor_ftp_test',
+      timeWindow: formatTimeWindow(startClock, durationMin),
+      durationMin,
+      distanceKm: estimateOutdoorDistanceLabel(durationMin, 'key_intensity', isDeload),
+      powerZones: ['Z2', 'Z4'],
+      hrZones: ['Z2', 'Z4'],
+      cadenceTarget: '85–95 rpm',
+      isFtpTest: true,
+      checklistKeys,
+    };
+  }
+
+  const durationMin = scaleDuration(35, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+  return {
+    type: 'indoor',
+    archetype: 'ramp_test',
+    timeWindow: formatTimeWindow(startClock, durationMin),
+    durationMin,
+    indoorInstruction: formatIndoorInstruction(profile.indoorApp, 'ramp_test'),
+    powerZones: ['Z2', 'Z4', 'Z5'],
+    hrZones: ['Z2', 'Z4', 'Z5'],
+    cadenceTarget: '85–95 rpm',
+    isFtpTest: true,
+    checklistKeys,
+  };
+}
+
 function buildRidingTemplate(
   dayType: 'indoor' | 'outdoor',
-  role: 'key_intensity' | 'endurance' | 'recovery' | 'long_outdoor' | 'tempo_outdoor',
+  dayOfWeek: DayOfWeekIndex,
+  role: RideRole,
   cycleType: CycleType,
   weekNumber: number,
   isDeload: boolean,
   hasFtpTest: boolean,
-  app: IndoorApp,
+  profile: UserProfile,
 ): WorkoutSlotTemplate {
+  const app = profile.indoorApp;
+
+  if (role === 'key_intensity' && hasFtpTest) {
+    return buildThresholdTestTemplate(dayType, dayOfWeek, profile, weekNumber, isDeload);
+  }
+
+  const useVo2 =
+    (cycleType === 'base_cut_16w' && (weekNumber === 11 || weekNumber === 14)) ||
+    (cycleType === 'performance_12w' && weekNumber % 3 === 0);
+  const useThreshold =
+    (cycleType === 'base_cut_16w' && weekNumber >= 10) ||
+    (cycleType === 'performance_12w' && weekNumber >= 5) ||
+    (cycleType === 'cut_12w' && weekNumber >= 9);
+
   if (dayType === 'outdoor') {
+    const checklistKeys = ['outdoor_snack', 'outdoor_water', 'outdoor_charge'];
+
+    if (role === 'key_intensity') {
+      if (isDeload) {
+        const durationMin = scaleDuration(45, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
+        return {
+          type: 'outdoor',
+          archetype: 'outdoor_thu_deload',
+          timeWindow: formatTimeWindow('05:00', durationMin),
+          durationMin,
+          distanceKm: estimateOutdoorDistanceLabel(durationMin, 'key_intensity', true),
+          powerZones: ['Z1', 'Z2'],
+          hrZones: ['Z1', 'Z2'],
+          cadenceTarget: '85–90 rpm',
+          checklistKeys,
+        };
+      }
+
+      if (useVo2) {
+        const durationMin = scaleDuration(50, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
+        return {
+          type: 'outdoor',
+          archetype: 'outdoor_vo2max',
+          timeWindow: formatTimeWindow('05:00', durationMin),
+          durationMin,
+          distanceKm: estimateOutdoorDistanceLabel(durationMin, 'key_intensity', false),
+          powerZones: ['Z5'],
+          hrZones: ['Z4', 'Z5'],
+          cadenceTarget: '90–95 rpm',
+          checklistKeys,
+        };
+      }
+
+      if (useThreshold) {
+        const durationMin = scaleDuration(55, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
+        return {
+          type: 'outdoor',
+          archetype: 'outdoor_threshold',
+          timeWindow: formatTimeWindow('05:00', durationMin),
+          durationMin,
+          distanceKm: estimateOutdoorDistanceLabel(durationMin, 'key_intensity', false),
+          powerZones: ['Z4'],
+          hrZones: ['Z4'],
+          cadenceTarget: '85–90 rpm',
+          checklistKeys,
+        };
+      }
+
+      const durationMin = scaleDuration(55, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
+      return {
+        type: 'outdoor',
+        archetype: 'outdoor_sweet_spot',
+        timeWindow: formatTimeWindow('05:00', durationMin),
+        durationMin,
+        distanceKm: estimateOutdoorDistanceLabel(durationMin, 'key_intensity', false),
+        powerZones: ['SS'],
+        hrZones: ['Z3', 'Z4'],
+        cadenceTarget: '85–90 rpm',
+        checklistKeys,
+      };
+    }
+
     if (role === 'long_outdoor') {
       const isGranFondo = cycleType === 'performance_12w' && !isDeload;
+      const baseLongMin = isDeload ? 55 : isGranFondo ? 135 : weekNumber >= 9 ? 105 : 90;
+      const durationMin = scaleDuration(
+        baseLongMin,
+        dayOfWeek,
+        profile,
+        weekNumber,
+        isDeload,
+        'long_outdoor',
+      );
       return {
         type: 'outdoor',
         archetype: isDeload
@@ -327,134 +577,206 @@ function buildRidingTemplate(
           : isGranFondo
             ? 'gran_fondo_sat'
             : 'outdoor_sat_long',
-        timeWindow: '05:00–06:45',
-        durationMin: isDeload ? 60 : isGranFondo ? 135 : weekNumber >= 9 ? 105 : 90,
-        distanceKm: getOutdoorSatDistance(cycleType, weekNumber, isDeload),
+        timeWindow: formatTimeWindow('05:00', durationMin),
+        durationMin,
+        distanceKm: estimateOutdoorDistanceLabel(durationMin, 'long_outdoor', isDeload),
         powerZones: ['Z2'],
         hrZones: ['Z2'],
         cadenceTarget: '85–90 rpm',
-        checklistKeys: ['outdoor_snack', 'outdoor_water', 'outdoor_charge'],
+        checklistKeys,
       };
     }
+
+    if (role === 'recovery') {
+      const durationMin = scaleDuration(40, dayOfWeek, profile, weekNumber, isDeload, 'recovery');
+      return {
+        type: 'outdoor',
+        archetype: isDeload ? 'outdoor_thu_deload' : 'outdoor_recovery',
+        timeWindow: formatTimeWindow('05:00', durationMin),
+        durationMin,
+        distanceKm: estimateOutdoorDistanceLabel(durationMin, 'recovery', true),
+        powerZones: ['Z1', 'Z2'],
+        hrZones: ['Z1', 'Z2'],
+        cadenceTarget: '85–90 rpm',
+        checklistKeys,
+      };
+    }
+
+    if (role === 'endurance') {
+      const durationMin = scaleDuration(55, dayOfWeek, profile, weekNumber, isDeload, 'endurance');
+      return {
+        type: 'outdoor',
+        archetype: isDeload ? 'outdoor_thu_deload' : 'outdoor_endurance',
+        timeWindow: formatTimeWindow('05:00', durationMin),
+        durationMin,
+        distanceKm: estimateOutdoorDistanceLabel(durationMin, 'endurance', isDeload),
+        powerZones: ['Z2'],
+        hrZones: ['Z2'],
+        cadenceTarget: '85–95 rpm',
+        checklistKeys,
+      };
+    }
+
+    // tempo_outdoor
+    const durationMin = scaleDuration(
+      isDeload ? 45 : 70,
+      dayOfWeek,
+      profile,
+      weekNumber,
+      isDeload,
+      'tempo_outdoor',
+    );
     return {
       type: 'outdoor',
       archetype: isDeload ? 'outdoor_thu_deload' : 'outdoor_thu_tempo',
-      timeWindow: '05:00–06:15',
-      durationMin: isDeload ? 50 : 75,
-      distanceKm: isDeload ? '20 km' : '25–30 km',
+      timeWindow: formatTimeWindow('05:00', durationMin),
+      durationMin,
+      distanceKm: estimateOutdoorDistanceLabel(durationMin, 'tempo_outdoor', isDeload),
       powerZones: isDeload ? ['Z2'] : ['Z2', 'Z3'],
       hrZones: isDeload ? ['Z2'] : ['Z2', 'Z3'],
       cadenceTarget: '85–90 rpm',
-      checklistKeys: ['outdoor_snack', 'outdoor_water', 'outdoor_charge'],
+      checklistKeys,
     };
   }
 
   // Indoor session
+  const indoorChecklist = ['indoor_fan', 'indoor_towel', 'indoor_c606'];
+
   if (role === 'key_intensity') {
-    if (hasFtpTest) {
-      return {
-        type: 'indoor',
-        archetype: 'ramp_test',
-        timeWindow: '19:00–19:50',
-        durationMin: 35,
-        indoorInstruction: formatIndoorInstruction(app, 'ramp_test'),
-        powerZones: ['Z2', 'Z4', 'Z5'],
-        hrZones: ['Z2', 'Z4', 'Z5'],
-        cadenceTarget: '85–95 rpm',
-        isFtpTest: true,
-        checklistKeys: ['indoor_fan', 'indoor_towel', 'indoor_c606'],
-      };
-    }
     if (isDeload) {
+      const durationMin = scaleDuration(35, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
       return {
         type: 'indoor',
         archetype: 'deload_indoor_mon',
-        timeWindow: '19:00–19:35',
-        durationMin: 35,
+        timeWindow: formatTimeWindow('19:00', durationMin),
+        durationMin,
         indoorInstruction: formatIndoorInstruction(app, 'recovery'),
         powerZones: ['Z1', 'Z2'],
         hrZones: ['Z1', 'Z2'],
         cadenceTarget: '85–90 rpm',
-        checklistKeys: ['indoor_fan', 'indoor_towel', 'indoor_c606'],
+        checklistKeys: indoorChecklist,
       };
     }
 
-    const useVo2 =
-      (cycleType === 'base_cut_16w' && (weekNumber === 11 || weekNumber === 14)) ||
-      (cycleType === 'performance_12w' && weekNumber % 3 === 0);
-    const useThreshold =
-      (cycleType === 'base_cut_16w' && weekNumber >= 10) ||
-      (cycleType === 'performance_12w' && weekNumber >= 5) ||
-      (cycleType === 'cut_12w' && weekNumber >= 9);
-
     if (useVo2) {
+      const durationMin = scaleDuration(45, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
       return {
         type: 'indoor',
         archetype: 'vo2max',
-        timeWindow: '19:00–19:50',
-        durationMin: 45,
+        timeWindow: formatTimeWindow('19:00', durationMin),
+        durationMin,
         indoorInstruction: formatIndoorInstruction(app, 'vo2max'),
         powerZones: ['Z5'],
         hrZones: ['Z4', 'Z5'],
         cadenceTarget: '90–95 rpm',
-        checklistKeys: ['indoor_fan', 'indoor_towel', 'indoor_c606'],
+        checklistKeys: indoorChecklist,
       };
     }
 
     if (useThreshold) {
+      const durationMin = scaleDuration(50, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
       return {
         type: 'indoor',
         archetype: 'threshold',
-        timeWindow: '19:00–19:50',
-        durationMin: 50,
+        timeWindow: formatTimeWindow('19:00', durationMin),
+        durationMin,
         indoorInstruction: formatIndoorInstruction(app, 'threshold'),
         powerZones: ['Z4'],
         hrZones: ['Z4'],
         cadenceTarget: '85–90 rpm',
-        checklistKeys: ['indoor_fan', 'indoor_towel', 'indoor_c606'],
+        checklistKeys: indoorChecklist,
       };
     }
 
     const ssIndexMap: Record<number, number> = { 2: 1, 3: 2, 5: 3, 6: 4, 7: 5 };
+    const durationMin = scaleDuration(50, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
     return {
       type: 'indoor',
       archetype: 'sweet_spot',
-      timeWindow: '19:00–19:50',
-      durationMin: 50,
+      timeWindow: formatTimeWindow('19:00', durationMin),
+      durationMin,
       indoorInstruction: formatIndoorInstruction(app, 'sweet_spot'),
       myWhooshSessionIndex: ssIndexMap[weekNumber] ?? ((weekNumber % 5) + 1),
       powerZones: ['SS'],
       hrZones: ['Z3', 'Z4'],
       cadenceTarget: '85–90 rpm',
-      checklistKeys: ['indoor_fan', 'indoor_towel', 'indoor_c606'],
+      checklistKeys: indoorChecklist,
+    };
+  }
+
+  if (role === 'secondary_indoor') {
+    const ssIndexMap: Record<number, number> = { 2: 1, 3: 2, 5: 3, 6: 4, 7: 5 };
+    const durationMin = scaleDuration(45, dayOfWeek, profile, weekNumber, isDeload, 'secondary_indoor');
+    return {
+      type: 'indoor',
+      archetype: 'sweet_spot',
+      timeWindow: formatTimeWindow('19:00', durationMin),
+      durationMin,
+      indoorInstruction: formatIndoorInstruction(app, 'sweet_spot'),
+      myWhooshSessionIndex: ssIndexMap[weekNumber] ?? ((weekNumber % 5) + 1),
+      powerZones: ['SS'],
+      hrZones: ['Z3', 'Z4'],
+      cadenceTarget: '85–90 rpm',
+      checklistKeys: indoorChecklist,
     };
   }
 
   if (role === 'recovery') {
+    const durationMin = scaleDuration(
+      isDeload ? 35 : 40,
+      dayOfWeek,
+      profile,
+      weekNumber,
+      isDeload,
+      'recovery',
+    );
     return {
       type: 'indoor',
       archetype: 'recovery_sun',
-      timeWindow: '19:00–19:45',
-      durationMin: isDeload ? 35 : 40,
+      timeWindow: formatTimeWindow('19:00', durationMin),
+      durationMin,
       indoorInstruction: formatIndoorInstruction(app, 'recovery'),
       powerZones: ['Z1', 'Z2'],
       hrZones: ['Z1', 'Z2'],
       cadenceTarget: '85–90 rpm',
-      checklistKeys: ['indoor_fan', 'indoor_towel', 'indoor_c606'],
+      checklistKeys: indoorChecklist,
     };
   }
 
+  const baseEnduranceMin =
+    role === 'long_outdoor'
+      ? isDeload
+        ? 55
+        : cycleType === 'performance_12w'
+          ? 120
+          : 90
+      : isDeload
+        ? 35
+        : 50;
+  const durationMin = scaleDuration(
+    baseEnduranceMin,
+    dayOfWeek,
+    profile,
+    weekNumber,
+    isDeload,
+    role,
+  );
   return {
     type: 'indoor',
     archetype: 'endurance_tue',
-    timeWindow: '19:00–19:50',
-    durationMin: isDeload ? 35 : 50,
+    timeWindow: formatTimeWindow('19:00', durationMin),
+    durationMin,
     indoorInstruction: formatIndoorInstruction(app, 'endurance'),
     powerZones: ['Z2'],
     hrZones: ['Z2'],
     cadenceTarget: '85–95 rpm',
-    checklistKeys: ['indoor_fan', 'indoor_towel', 'indoor_c606'],
+    checklistKeys: indoorChecklist,
   };
+}
+
+function circularDayDistance(a: DayOfWeekIndex, b: DayOfWeekIndex): number {
+  const diff = Math.abs(a - b);
+  return Math.min(diff, 7 - diff);
 }
 
 export function generateCycle(
@@ -477,7 +799,7 @@ export function generateCycle(
 
   for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber += 1) {
     const phase = getPhaseForWeek(cycle.type, weekNumber);
-    const isDeload = isDeloadWeek(cycle.type, weekNumber);
+    const isDeload = isDeloadWeek(cycle.type, weekNumber, profile.deloadCadence);
     const hasFtpTest = isFtpTestWeek(cycle.type, weekNumber);
     const weekStartIso = addDays(effectiveStartDate, (weekNumber - 1) * 7);
     const weekEndIso = addDays(weekStartIso, 6);
@@ -493,8 +815,73 @@ export function generateCycle(
       (d) => dayTypes[d] !== 'rest',
     );
     const firstIndoor = ridingDays.find((d) => dayTypes[d] === 'indoor');
-    const lastOutdoor = [...ridingDays].reverse().find((d) => dayTypes[d] === 'outdoor');
-    const sunIsIndoor = dayTypes[7] === 'indoor';
+    const keyIntensityDay: DayOfWeekIndex | undefined =
+      profile.rideMode === 'hybrid'
+        ? (firstIndoor ?? ridingDays[0])
+        : ridingDays[0];
+
+    const lastOutdoorNonKey = [...ridingDays]
+      .reverse()
+      .find((d) => dayTypes[d] === 'outdoor' && d !== keyIntensityDay);
+    const longDay: DayOfWeekIndex | undefined =
+      lastOutdoorNonKey ??
+      (ridingDays.includes(6) && keyIntensityDay !== 6
+        ? 6
+        : ridingDays.includes(7) && keyIntensityDay !== 7
+          ? 7
+          : [...ridingDays].reverse().find((d) => d !== keyIntensityDay));
+
+    let recoveryDay: DayOfWeekIndex | undefined;
+    if (ridingDays.length >= 5 && longDay !== undefined) {
+      const afterLong = ((longDay % 7) + 1) as DayOfWeekIndex;
+      const afterKey =
+        keyIntensityDay !== undefined
+          ? (((keyIntensityDay % 7) + 1) as DayOfWeekIndex)
+          : undefined;
+      if (
+        ridingDays.includes(afterLong) &&
+        afterLong !== keyIntensityDay &&
+        afterLong !== longDay
+      ) {
+        recoveryDay = afterLong;
+      } else if (
+        afterKey !== undefined &&
+        ridingDays.includes(afterKey) &&
+        afterKey !== keyIntensityDay &&
+        afterKey !== longDay
+      ) {
+        recoveryDay = afterKey;
+      } else {
+        const weekdayRecovery = [...ridingDays]
+          .reverse()
+          .find((d) => d < 6 && d !== keyIntensityDay && d !== longDay);
+        recoveryDay =
+          weekdayRecovery ??
+          [...ridingDays]
+            .reverse()
+            .find((d) => d !== keyIntensityDay && d !== longDay);
+      }
+    }
+
+    let secondaryQualityDay: DayOfWeekIndex | undefined;
+    if (
+      profile.rideMode !== 'hybrid' &&
+      ridingDays.length >= 4 &&
+      profile.deloadCadence === '3:1' &&
+      profile.baselineVolume !== 'low' &&
+      !isDeload &&
+      !hasFtpTest &&
+      cycle.type !== 'maintenance_4w' &&
+      keyIntensityDay !== undefined
+    ) {
+      secondaryQualityDay = ridingDays.find(
+        (d) =>
+          d !== keyIntensityDay &&
+          d !== longDay &&
+          d !== recoveryDay &&
+          circularDayDistance(d, keyIntensityDay) >= 2,
+      );
+    }
 
     const slotsByDay: Record<DayOfWeekIndex, WorkoutSlotTemplate> = {
       1: buildRestTemplate(1),
@@ -508,26 +895,30 @@ export function generateCycle(
 
     for (const d of ridingDays) {
       const dtype = dayTypes[d] as 'indoor' | 'outdoor';
-      let role: Parameters<typeof buildRidingTemplate>[1] = 'endurance';
-      if (dtype === 'indoor') {
-        if (d === firstIndoor || (!firstIndoor && d === ridingDays[0])) {
-          role = 'key_intensity';
-        } else if (sunIsIndoor && d === 7) {
-          role = 'recovery';
-        } else {
-          role = 'endurance';
-        }
+      let role: RideRole = 'endurance';
+      if (d === keyIntensityDay) {
+        role = 'key_intensity';
+      } else if (d === longDay) {
+        role = 'long_outdoor';
+      } else if (d === recoveryDay) {
+        role = 'recovery';
+      } else if (dtype === 'outdoor' && profile.rideMode === 'hybrid') {
+        role = 'tempo_outdoor';
+      } else if (d === secondaryQualityDay) {
+        role = dtype === 'outdoor' ? 'tempo_outdoor' : 'secondary_indoor';
       } else {
-        role = d === lastOutdoor ? 'long_outdoor' : 'tempo_outdoor';
+        role = 'endurance';
       }
+
       slotsByDay[d] = buildRidingTemplate(
         dtype,
+        d,
         role,
         cycle.type,
         weekNumber,
         isDeload,
         hasFtpTest,
-        profile.indoorApp,
+        profile,
       );
     }
 
@@ -562,11 +953,16 @@ export function generateCycle(
             slot.archetype === 'outdoor_sat_long' ||
             slot.archetype === 'gran_fondo_sat' ||
             slot.archetype === 'outdoor_sat_deload';
+          const dayCap =
+            dayOfWeek === 6 || dayOfWeek === 7
+              ? profile.weekendCapMin
+              : profile.weekdayCapMin;
+          const dur = Math.min(dayCap, isLong ? 60 : 50);
           slot = {
             type: 'indoor',
             archetype: isLong ? 'indoor_long_equiv' : 'indoor_tempo_equiv',
-            timeWindow: '19:00–19:55',
-            durationMin: isLong ? 60 : 50,
+            timeWindow: formatTimeWindow('19:00', dur),
+            durationMin: dur,
             indoorInstruction: formatIndoorInstruction(
               profile.indoorApp,
               isLong ? 'endurance' : 'tempo_equiv',
@@ -584,12 +980,14 @@ export function generateCycle(
           slot.archetype !== 'deload_indoor_mon' &&
           slot.archetype !== 'outdoor_thu_deload' &&
           slot.archetype !== 'outdoor_sat_deload' &&
+          slot.archetype !== 'outdoor_recovery' &&
           profile.rideMode !== 'outdoor'
         ) {
+          const startClock = slot.timeWindow.slice(0, 5) || '19:00';
           slot = {
             type: 'indoor',
             archetype: 'quick_30m_hiit',
-            timeWindow: slot.timeWindow,
+            timeWindow: formatTimeWindow(startClock, 30),
             durationMin: 30,
             indoorInstruction: formatIndoorInstruction(profile.indoorApp, 'quick_30m'),
             powerZones: ['SS'],

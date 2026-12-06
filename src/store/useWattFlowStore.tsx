@@ -35,9 +35,12 @@ import { getTodayVN } from '../utils/dates';
 import {
   createCycleRecord,
   createDefaultGuestData,
+  DEFAULT_TRAINING_PREFS,
   GUEST_FLAG_KEY,
   loadInitialLocalState,
+  parseTrainingPrefs,
   sanitizeV2Data,
+  serializeTrainingPrefs,
   V2_STORAGE_KEY,
 } from './storageMigration';
 
@@ -186,14 +189,43 @@ interface WattFlowContextValue {
 
 const WattFlowContext = createContext<WattFlowContextValue | null>(null);
 
+function readLocalTrainingPrefsFallback(targetEmail?: string): ReturnType<typeof parseTrainingPrefs> {
+  try {
+    const raw = localStorage.getItem(V2_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_TRAINING_PREFS };
+    const parsed = sanitizeV2Data(JSON.parse(raw));
+    if (!parsed) return { ...DEFAULT_TRAINING_PREFS };
+    const localEmail = parsed.profile.email?.trim().toLowerCase();
+    const cloudEmail = targetEmail?.trim().toLowerCase();
+    if (!localEmail || !cloudEmail || localEmail !== cloudEmail) {
+      return { ...DEFAULT_TRAINING_PREFS };
+    }
+    return serializeTrainingPrefs(parsed.profile);
+  } catch {
+    return { ...DEFAULT_TRAINING_PREFS };
+  }
+}
+
 function mapBootstrapToV2(res: BootstrapResponse, fallbackEmail?: string): WattFlowDataV2 {
   const p = res.profile;
+  const resolvedEmail = (p.email as string) || fallbackEmail;
+  const hasRemotePrefs =
+    Boolean(p.training_prefs_json) &&
+    typeof p.training_prefs_json === 'object' &&
+    !Array.isArray(p.training_prefs_json) &&
+    Object.keys(p.training_prefs_json as Record<string, unknown>).length > 0;
+  const localPrefsFallback = readLocalTrainingPrefsFallback(resolvedEmail);
+  const prefs = hasRemotePrefs
+    ? parseTrainingPrefs(p.training_prefs_json, localPrefsFallback)
+    : localPrefsFallback;
+
   const profile: UserProfile = {
-    email: (p.email as string) || fallbackEmail,
+    email: resolvedEmail,
     gender: p.gender === 'female' ? 'female' : 'male',
     heightCm: Number(p.height_cm) || 175,
     birthYear: Number(p.birth_year) || 1999,
     maxHr: Number(p.max_hr) || 191,
+    ...prefs,
     sensorTier:
       p.sensor_tier === 'rpe' || p.sensor_tier === 'hr' ? p.sensor_tier : 'power',
     rideMode:
@@ -1038,7 +1070,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
 
       await syncSupabaseRow(async (userId) => {
         const client = getSupabaseClient()!;
-        await client.from('profiles').upsert({
+        const baseProfileRow = {
           user_id: userId,
           email: nextProfile.email ?? session?.user?.email,
           gender: nextProfile.gender,
@@ -1054,7 +1086,15 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
           cluster_hybrid: nextProfile.clusterHybrid,
           preferred_lang: nextProfile.preferredLang,
           onboarded: true,
+        };
+        const { error: upsertPrefErr } = await client.from('profiles').upsert({
+          ...baseProfileRow,
+          training_prefs_json: serializeTrainingPrefs(nextProfile),
         });
+        if (upsertPrefErr) {
+          // Graceful fallback when live Supabase schema has not yet added training_prefs_json
+          await client.from('profiles').upsert(baseProfileRow);
+        }
         await client.from('cycles').insert({
           id: newCycle.id,
           user_id: userId,
@@ -1178,23 +1218,34 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       setData((prev) => ({ ...prev, profile: nextProfile }));
       syncSupabaseRow(async (userId) => {
         const client = getSupabaseClient()!;
-        await client
+        const baseProfileRow = {
+          gender: nextProfile.gender,
+          height_cm: nextProfile.heightCm,
+          birth_year: nextProfile.birthYear,
+          max_hr: nextProfile.maxHr,
+          sensor_tier: nextProfile.sensorTier,
+          ride_mode: nextProfile.rideMode,
+          indoor_app: nextProfile.indoorApp,
+          bike_info: nextProfile.bikeInfo,
+          trainer_info: nextProfile.trainerInfo,
+          weekly_days_json: nextProfile.weeklyDays,
+          cluster_hybrid: nextProfile.clusterHybrid,
+          preferred_lang: nextProfile.preferredLang,
+        };
+        const { error: updatePrefErr } = await client
           .from('profiles')
           .update({
-            gender: nextProfile.gender,
-            height_cm: nextProfile.heightCm,
-            birth_year: nextProfile.birthYear,
-            max_hr: nextProfile.maxHr,
-            sensor_tier: nextProfile.sensorTier,
-            ride_mode: nextProfile.rideMode,
-            indoor_app: nextProfile.indoorApp,
-            bike_info: nextProfile.bikeInfo,
-            trainer_info: nextProfile.trainerInfo,
-            weekly_days_json: nextProfile.weeklyDays,
-            cluster_hybrid: nextProfile.clusterHybrid,
-            preferred_lang: nextProfile.preferredLang,
+            ...baseProfileRow,
+            training_prefs_json: serializeTrainingPrefs(nextProfile),
           })
           .eq('user_id', userId);
+        if (updatePrefErr) {
+          // Graceful fallback when live Supabase schema has not yet added training_prefs_json
+          await client
+            .from('profiles')
+            .update(baseProfileRow)
+            .eq('user_id', userId);
+        }
       });
     },
     [data.profile, syncSupabaseRow],
@@ -1328,7 +1379,13 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       await client.from('cycles').delete().eq('user_id', userId);
       await client.from('weight_logs').delete().eq('user_id', userId);
       await client.from('ftp_logs').delete().eq('user_id', userId);
-      await client.from('profiles').update({ onboarded: false }).eq('user_id', userId);
+      const { error: resetPrefErr } = await client
+        .from('profiles')
+        .update({ onboarded: false, training_prefs_json: {} })
+        .eq('user_id', userId);
+      if (resetPrefErr) {
+        await client.from('profiles').update({ onboarded: false }).eq('user_id', userId);
+      }
     });
   }, [syncSupabaseRow]);
 

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type {
+  BaselineVolume,
   CycleType,
   DayOfWeekIndex,
   Gender,
@@ -11,6 +12,7 @@ import type {
   SensorTier,
 } from '../types/wattflow';
 import { getTodayVN } from '../utils/dates';
+import { calcAgeFromBirthYear, estimateMaxHrTanaka } from '../utils/physiology';
 import { Header } from './Header';
 
 const CYCLE_ORDER: CycleType[] = [
@@ -22,6 +24,8 @@ const CYCLE_ORDER: CycleType[] = [
 ];
 
 const ALL_DAYS: DayOfWeekIndex[] = [1, 2, 3, 4, 5, 6, 7];
+const WEEKDAY_CAPS = [30, 45, 60, 75, 90] as const;
+const WEEKEND_CAPS = [60, 90, 120, 150, 180] as const;
 
 export function OnboardingWizard() {
   const { lang, t } = useLanguage();
@@ -39,15 +43,19 @@ export function OnboardingWizard() {
 
   // Step 2: Schedule & Gear
   const [weeklyDays, setWeeklyDays] = useState<DayOfWeekIndex[]>([1, 2, 4, 6, 7]);
+  const [weekdayCapMin, setWeekdayCapMin] = useState<number>(60);
+  const [weekendCapMin, setWeekendCapMin] = useState<number>(120);
+  const [baselineVolume, setBaselineVolume] = useState<BaselineVolume>('moderate');
   const [rideMode, setRideMode] = useState<RideMode>('hybrid');
   const [clusterHybrid, setClusterHybrid] = useState(true);
   const [indoorApp, setIndoorApp] = useState<IndoorApp>('MyWhoosh');
   const [sensorTier, setSensorTier] = useState<SensorTier>('hr');
-  const [bikeInfo, setBikeInfo] = useState('');
 
   // Step 3: Season & Start Date
   const [cycleType, setCycleType] = useState<CycleType>('base_cut_16w');
   const [startDate, setStartDate] = useState(getTodayVN);
+
+  const minLabel = lang === 'vi' ? 'phút' : 'min';
 
   const toggleDay = (d: DayOfWeekIndex) => {
     setWeeklyDays((prev) => {
@@ -66,8 +74,8 @@ export function OnboardingWizard() {
     const by = Math.max(1940, Math.min(2012, Math.round(Number(birthYear) || 1998)));
     const cw = Math.max(35, Math.min(200, Number(currentWeight) || 70));
     const tw = Math.max(35, Math.min(200, Number(targetWeight) || 66));
-    const age = Math.max(14, 2026 - by);
-    const estMaxHr = Math.max(150, Math.min(210, 220 - age));
+    const age = calcAgeFromBirthYear(by);
+    const estMaxHr = estimateMaxHrTanaka(by);
 
     await completeOnboarding({
       profilePatch: {
@@ -76,11 +84,14 @@ export function OnboardingWizard() {
         birthYear: by,
         maxHr: estMaxHr,
         weeklyDays,
+        weekdayCapMin,
+        weekendCapMin,
+        baselineVolume,
+        deloadCadence: age >= 40 ? '2:1' : '3:1',
         rideMode,
         clusterHybrid,
         indoorApp,
         sensorTier,
-        bikeInfo: bikeInfo.trim(),
         preferredLang: lang,
       },
       currentWeightKg: cw,
@@ -257,6 +268,71 @@ export function OnboardingWizard() {
               <p className="text-[13px] text-[var(--text-muted)]">{t.onboarding.weeklyDaysHint}</p>
             </div>
 
+            <div className="grid grid-cols-2 gap-3 [&>div]:min-w-0">
+              <div className="space-y-1">
+                <label htmlFor="ob-weekday-cap" className="block text-[13px] font-medium text-[var(--text-secondary)]">
+                  {t.onboarding.weekdayCapLabel}
+                </label>
+                <select
+                  id="ob-weekday-cap"
+                  value={weekdayCapMin}
+                  onChange={(e) => setWeekdayCapMin(Number(e.target.value))}
+                  className="tabular-nums min-h-[44px] w-full px-3"
+                >
+                  {WEEKDAY_CAPS.map((m) => (
+                    <option key={m} value={m}>
+                      {m} {minLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="ob-weekend-cap" className="block text-[13px] font-medium text-[var(--text-secondary)]">
+                  {t.onboarding.weekendCapLabel}
+                </label>
+                <select
+                  id="ob-weekend-cap"
+                  value={weekendCapMin}
+                  onChange={(e) => setWeekendCapMin(Number(e.target.value))}
+                  className="tabular-nums min-h-[44px] w-full px-3"
+                >
+                  {WEEKEND_CAPS.map((m) => (
+                    <option key={m} value={m}>
+                      {m} {minLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <span className="block text-[13px] font-semibold text-[var(--text-secondary)]">
+                {t.onboarding.baselineVolumeLabel}
+              </span>
+              <div className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
+                {(['low', 'moderate', 'high'] as const).map((vol) => (
+                  <button
+                    key={vol}
+                    type="button"
+                    aria-pressed={baselineVolume === vol}
+                    onClick={() => setBaselineVolume(vol)}
+                    className={`wf-btn flex min-h-[48px] w-full flex-col items-start border-l-2 px-3 py-3 text-left ${
+                      baselineVolume === vol
+                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-surface)]'
+                        : 'border-l-transparent wf-hover-elevated'
+                    }`}
+                  >
+                    <span className="text-sm font-bold text-[var(--text-primary)]">
+                      {t.baselineVolumes[vol].title}
+                    </span>
+                    <span className="text-[13px] text-[var(--text-secondary)]">
+                      {t.baselineVolumes[vol].desc}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="space-y-2">
               <span className="block text-[13px] font-semibold text-[var(--text-secondary)]">
                 {t.onboarding.rideModeLabel}
@@ -350,20 +426,6 @@ export function OnboardingWizard() {
                   </button>
                 ))}
               </div>
-            </div>
-
-            <div className="min-w-0 space-y-1">
-              <label htmlFor="ob-bike" className="block text-[13px] font-medium text-[var(--text-secondary)]">
-                {t.onboarding.bikeInfoLabel}
-              </label>
-              <input
-                id="ob-bike"
-                type="text"
-                value={bikeInfo}
-                onChange={(e) => setBikeInfo(e.target.value)}
-                placeholder={t.onboarding.bikeInfoPlaceholder}
-                className="min-h-[44px] min-w-0 max-w-full w-full px-3"
-              />
             </div>
 
             <div className="grid grid-cols-2 gap-3 pt-1">

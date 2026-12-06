@@ -3,6 +3,12 @@
 Quy chuẩn bắt buộc cho mọi lần nâng cấp, sửa UI/UX hoặc refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 Mandatory standard for every feature update, UI/UX polish, or refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 
+## 2026-12-06 · PR #13 (`feat/profile-plan-engine-v1`): Tinh gọn Hồ sơ, Phân vùng Đa mốc & Nâng cấp Engine Lịch tập / Profile Cleanup, Multi-Anchor Zones & Plan Engine Upgrade
+
+- **Tiếng Việt:** Dọn sạch các trường trùng/thừa ở Cài đặt & Onboarding (`Ngôn ngữ`, `Max HR`, `App Indoor` khi chỉ đạp ngoài trời, ô `Tên xe`); gom cấu hình `LTHR / HR nghỉ / Max HR` và `Indoor FTP` sang `Vùng tập` theo thứ tự ưu tiên `%LTHR (Coggan) > %HRR (Karvonen) > Tanaka`; sửa 3 lỗi nặng ở `cycleGenerator` (mất bài chất lượng ngoài trời, xếp `Ramp Test` cho hồ sơ `HR`/`RPE`, nhánh tắt gom cụm trùng hệt bật gom cụm); nối thêm trần thời lượng ngày thường/cuối tuần, tải nền 4 tuần, nhịp xả tải `3:1 / 2:1`, `NEAT`, và chốt an toàn REDs (`<= 0.7% BW/tuần`).
+- **English:** Cleaned duplicate/unused inputs across Settings and Onboarding (`Language`, `Max HR`, hidden `Indoor App` in outdoor-only mode, removed dead `bikeInfo`); consolidated `LTHR / Resting HR / Max HR` and optional `Indoor FTP` into `ZonesTab` (`%LTHR Coggan > %HRR Karvonen > Tanaka`); fixed three `cycleGenerator` bugs (dropped outdoor intensity workouts, power `Ramp Test` assigned to `HR`/`RPE` athletes, non-clustered hybrid days matching clustered output); wired weekday/weekend time caps, baseline volume, `3:1 / 2:1` deload cadence, `NEAT` nutrition scaling, and a `<= 0.7% BW/wk` REDs deficit cap.
+- **Đối chiếu Before & After / Full Visual Comparison (4 màn hình / 4 screens):** [docs/changelog/2026-12-06-profile-plan-engine-v1.md](./docs/changelog/2026-12-06-profile-plan-engine-v1.md)
+
 ## 2026-12-06 (`fix/ios-pwa-auth-flow`): Sửa Lưu Phiên iOS Home Screen, Đăng Nhập OTP 6 Số & Đồng Bộ Strava / iOS Home Screen Auth, 6-Digit Email OTP & Strava Foreground Re-Sync
 
 - **Tiếng Việt:** Thêm `isUntouchedDefaultState()` tự dọn cache rỗng tồn đọng trên iOS Home Screen (giữ nguyên dữ liệu Guest/onboard), chuyển đăng nhập email sang mã OTP 6 số ngay trong app (`verifyOtp` + `autoComplete="one-time-code"`) để không bị văng ra Safari, thêm hướng dẫn iPhone Safari ([platform.ts](./src/utils/platform.ts)), bổ sung tái đồng bộ ngầm khi quay lại app qua `visibilitychange`, và sửa kẹt nút Strava `stravaBusy` khi đóng `SFSafariViewController`.

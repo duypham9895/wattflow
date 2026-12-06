@@ -31,6 +31,7 @@ import {
 import {
   formatTargetHrRange,
   formatTargetPowerRange,
+  getEffectiveFtp,
 } from '../utils/physiology';
 import { NewCycleModal } from './NewCycleModal';
 import { SessionTimer } from './SessionTimer';
@@ -118,13 +119,19 @@ export function TodayTab({
   }, [selectedDay.date, log.note]);
 
   const sensorTier = data.profile.sensorTier;
+  const effectiveFtpInfo = getEffectiveFtp({
+    latestFtp,
+    indoorFtp: data.profile.indoorFtp,
+    dayType: selectedDay.type,
+    rideMode: data.profile.rideMode,
+  });
   const targetPower =
     sensorTier === 'power'
-      ? formatTargetPowerRange(latestFtp, selectedDay.powerZones)
+      ? formatTargetPowerRange(effectiveFtpInfo.ftp, selectedDay.powerZones)
       : null;
   const targetHr =
     sensorTier === 'hr' || sensorTier === 'power'
-      ? formatTargetHrRange(data.profile.maxHr, selectedDay.hrZones)
+      ? formatTargetHrRange(data.profile, selectedDay.hrZones)
       : null;
 
   const daysUntilStart =
@@ -296,7 +303,11 @@ export function TodayTab({
               )}
               {selectedDay.isFtpTest && (
                 <span className="border-l-2 border-[var(--accent-volt)] pl-2 text-[13px] font-bold text-[var(--accent-volt)]">
-                  {t.today.ftpTestBadge}
+                  {sensorTier === 'hr'
+                    ? t.today.lthrTestBadge
+                    : sensorTier === 'rpe'
+                      ? t.today.rpeTestBadge
+                      : t.today.ftpTestBadge}
                 </span>
               )}
             </div>
@@ -312,7 +323,6 @@ export function TodayTab({
               <span className="truncate">{seasonTitle}</span>
               <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
             </button>
-
             {!isViewingDefaultToday && (
               <button
                 type="button"
@@ -739,7 +749,11 @@ export function TodayTab({
                   <div className="border-l-2 border-[var(--accent-volt)] pl-3">
                     <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-muted)]">
                       <Activity className="h-3.5 w-3.5 text-[var(--accent-volt)]" />
-                      <span>{t.today.powerLabel}</span>
+                      <span>
+                        {effectiveFtpInfo.isIndoorOverride
+                          ? t.today.powerIndoorLabel
+                          : t.today.powerLabel}
+                      </span>
                     </div>
                     {targetPower ? (
                       <p className="tabular-nums mt-0.5 text-[17px] font-bold text-[var(--accent-volt)]">

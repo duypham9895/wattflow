@@ -2,8 +2,12 @@ import type {
   CycleType,
   Gender,
   HrZoneId,
+  HrZoneMethod,
   IndoorApp,
+  NeatLevel,
   PowerZoneId,
+  RideMode,
+  WorkoutType,
 } from '../types/wattflow';
 
 export interface PowerZoneDef {
@@ -17,6 +21,28 @@ export interface HrZoneDef {
   id: HrZoneId;
   minPct: number;
   maxPct: number;
+  color: string;
+}
+
+export interface LthrZoneDef {
+  id: HrZoneId;
+  minPct: number;
+  maxPct: number | null;
+  color: string;
+}
+
+export interface HrZoneAnchorInput {
+  maxHr: number;
+  lthr?: number | null;
+  restingHr?: number | null;
+}
+
+export interface ResolvedHrZone {
+  id: HrZoneId;
+  minBpm: number | null;
+  maxBpm: number | null;
+  pctLabel: string;
+  label: string;
   color: string;
 }
 
@@ -35,6 +61,15 @@ export const HR_ZONES: HrZoneDef[] = [
   { id: 'Z3', minPct: 70, maxPct: 80, color: '#34D399' },
   { id: 'Z4', minPct: 80, maxPct: 90, color: '#FB923C' },
   { id: 'Z5', minPct: 90, maxPct: 100, color: '#F87171' },
+];
+
+// Coggan cycling %LTHR zones
+export const LTHR_HR_ZONES: LthrZoneDef[] = [
+  { id: 'Z1', minPct: 0, maxPct: 68, color: '#94A3B8' },
+  { id: 'Z2', minPct: 69, maxPct: 83, color: '#38BDF8' },
+  { id: 'Z3', minPct: 84, maxPct: 94, color: '#34D399' },
+  { id: 'Z4', minPct: 95, maxPct: 105, color: '#FB923C' },
+  { id: 'Z5', minPct: 106, maxPct: null, color: '#F87171' },
 ];
 
 export function getIndoorFolderForZone(
@@ -66,12 +101,29 @@ export function getIndoorFolderForZone(
   const pctMap: Record<PowerZoneId, string> = {
     Z1: `${app}: < 55% FTP`,
     Z2: `${app}: 56–75% FTP`,
-    Z3: `${app}: 76–87% FTP`,
     SS: `${app}: 88–93% FTP`,
+    Z3: `${app}: 76–87% FTP`,
     Z4: `${app}: 95–105% FTP`,
     Z5: `${app}: > 106% FTP`,
   };
   return pctMap[zoneId];
+}
+
+export function getEffectiveFtp(params: {
+  latestFtp: number | null;
+  indoorFtp: number | null;
+  dayType: WorkoutType;
+  rideMode: RideMode;
+}): { ftp: number | null; isIndoorOverride: boolean } {
+  if (
+    params.dayType === 'indoor' &&
+    params.rideMode === 'hybrid' &&
+    params.indoorFtp !== null &&
+    params.indoorFtp >= 50
+  ) {
+    return { ftp: params.indoorFtp, isIndoorOverride: true };
+  }
+  return { ftp: params.latestFtp, isIndoorOverride: false };
 }
 
 export function calcPowerRange(ftp: number, zoneId: PowerZoneId): {
@@ -116,24 +168,136 @@ export function formatTargetPowerRange(
   return `${minW}–${maxW} W`;
 }
 
-export function calcHrRange(maxHr: number, zoneId: HrZoneId): {
-  min: number;
-  max: number;
-  label: string;
+export function resolveHrZones(input: HrZoneAnchorInput): {
+  method: HrZoneMethod;
+  zones: ResolvedHrZone[];
 } {
-  const def = HR_ZONES.find((z) => z.id === zoneId)!;
-  const min = Math.round((maxHr * def.minPct) / 100);
-  const max = Math.round((maxHr * def.maxPct) / 100);
-  return { min, max, label: `${min}–${max} bpm` };
+  const safeMaxHr = Math.max(110, Math.min(235, Math.round(input.maxHr || 190)));
+  const lthr = input.lthr ?? null;
+  const restingHr = input.restingHr ?? null;
+
+  if (lthr !== null && Number.isFinite(lthr) && lthr >= 110 && lthr <= 210) {
+    const zones: ResolvedHrZone[] = LTHR_HR_ZONES.map((z) => {
+      if (z.minPct === 0 && z.maxPct !== null) {
+        const maxBpm = Math.round((lthr * z.maxPct) / 100);
+        return {
+          id: z.id,
+          minBpm: null,
+          maxBpm,
+          pctLabel: `< ${z.maxPct}%`,
+          label: `< ${maxBpm} bpm`,
+          color: z.color,
+        };
+      }
+      if (z.maxPct === null) {
+        const minBpm = Math.round((lthr * z.minPct) / 100);
+        return {
+          id: z.id,
+          minBpm,
+          maxBpm: null,
+          pctLabel: `> ${z.minPct}%`,
+          label: `> ${minBpm} bpm`,
+          color: z.color,
+        };
+      }
+      const minBpm = Math.round((lthr * z.minPct) / 100);
+      const maxBpm = Math.round((lthr * z.maxPct) / 100);
+      return {
+        id: z.id,
+        minBpm,
+        maxBpm,
+        pctLabel: `${z.minPct}–${z.maxPct}%`,
+        label: `${minBpm}–${maxBpm} bpm`,
+        color: z.color,
+      };
+    });
+    return { method: 'lthr', zones };
+  }
+
+  if (
+    restingHr !== null &&
+    Number.isFinite(restingHr) &&
+    restingHr >= 32 &&
+    restingHr <= safeMaxHr - 40
+  ) {
+    const hrr = safeMaxHr - restingHr;
+    const zones: ResolvedHrZone[] = HR_ZONES.map((z) => {
+      const minBpm = Math.round(restingHr + (hrr * z.minPct) / 100);
+      const maxBpm = Math.round(restingHr + (hrr * z.maxPct) / 100);
+      return {
+        id: z.id,
+        minBpm,
+        maxBpm,
+        pctLabel: `${z.minPct}–${z.maxPct}%`,
+        label: `${minBpm}–${maxBpm} bpm`,
+        color: z.color,
+      };
+    });
+    return { method: 'hrr', zones };
+  }
+
+  const zones: ResolvedHrZone[] = HR_ZONES.map((z) => {
+    const minBpm = Math.round((safeMaxHr * z.minPct) / 100);
+    const maxBpm = Math.round((safeMaxHr * z.maxPct) / 100);
+    return {
+      id: z.id,
+      minBpm,
+      maxBpm,
+      pctLabel: `${z.minPct}–${z.maxPct}%`,
+      label: `${minBpm}–${maxBpm} bpm`,
+      color: z.color,
+    };
+  });
+  return { method: 'hrmax', zones };
 }
 
-export function formatTargetHrRange(maxHr: number, zoneIds: HrZoneId[]): string {
+export function calcHrRange(
+  input: number | HrZoneAnchorInput,
+  zoneId: HrZoneId,
+): {
+  min: number | null;
+  max: number | null;
+  label: string;
+} {
+  const anchor: HrZoneAnchorInput =
+    typeof input === 'number' ? { maxHr: input } : input;
+  const { zones } = resolveHrZones(anchor);
+  const found = zones.find((z) => z.id === zoneId)!;
+  return { min: found.minBpm, max: found.maxBpm, label: found.label };
+}
+
+export function formatTargetHrRange(
+  input: number | HrZoneAnchorInput,
+  zoneIds: HrZoneId[],
+): string {
   if (zoneIds.length === 0) return '';
-  const defs = zoneIds.map((id) => HR_ZONES.find((z) => z.id === id)!);
-  const minPct = Math.min(...defs.map((d) => d.minPct));
-  const maxPct = Math.max(...defs.map((d) => d.maxPct));
-  const minBpm = Math.round((maxHr * minPct) / 100);
-  const maxBpm = Math.round((maxHr * maxPct) / 100);
+  const anchor: HrZoneAnchorInput =
+    typeof input === 'number' ? { maxHr: input } : input;
+  const { zones } = resolveHrZones(anchor);
+  const selected = zones.filter((z) => zoneIds.includes(z.id));
+  if (selected.length === 0) return '';
+
+  const hasUnboundedBottom = selected.some((z) => z.minBpm === null);
+  const hasUnboundedTop = selected.some((z) => z.maxBpm === null);
+
+  if (hasUnboundedBottom && !hasUnboundedTop) {
+    const maxBpm = Math.max(...selected.map((z) => z.maxBpm ?? 0));
+    return `< ${maxBpm} bpm`;
+  }
+  if (hasUnboundedTop) {
+    const boundedMins = selected
+      .map((z) => z.minBpm)
+      .filter((v): v is number => v !== null);
+    const minBpm = Math.min(...boundedMins);
+    return `> ${minBpm} bpm`;
+  }
+
+  const minBpm = Math.min(
+    ...selected.map((z) => z.minBpm).filter((v): v is number => v !== null),
+  );
+  const maxBpm = Math.max(
+    ...selected.map((z) => z.maxBpm).filter((v): v is number => v !== null),
+  );
   return `${minBpm}–${maxBpm} bpm`;
 }
 
@@ -148,20 +312,39 @@ export interface NutritionInput {
   birthYear: number;
   gender: Gender;
   cycleType: CycleType;
-  ridesPerWeek: number;
   targetWeightKg: number;
+  totalWeeks: number;
+  startWeightKg: number;
+  neatLevel: NeatLevel;
+  weeklyRideMinutes: number;
+  ftpWatts: number | null;
 }
 
 export interface NutritionTargets {
   bmr: number;
+  nonExerciseTdee: number;
+  avgDailyRideKcal: number;
   tdee: number;
   targetCalories: number;
   deltaCalories: number;
   proteinLabel: string;
+  plannedWeeklyLossPct: number;
+  aggressiveCutWarning: boolean;
 }
 
-export function calcAgeFromBirthYear(birthYear: number, refYear = 2026): number {
+export function calcAgeFromBirthYear(
+  birthYear: number,
+  refYear = new Date().getFullYear(),
+): number {
   return Math.max(14, Math.min(95, refYear - birthYear));
+}
+
+export function estimateMaxHrTanaka(
+  birthYear: number,
+  refYear = new Date().getFullYear(),
+): number {
+  const age = calcAgeFromBirthYear(birthYear, refYear);
+  return Math.max(145, Math.min(210, Math.round(208 - 0.7 * age)));
 }
 
 export function calcNutrition(input: NutritionInput): NutritionTargets {
@@ -171,40 +354,72 @@ export function calcNutrition(input: NutritionInput): NutritionTargets {
     10 * input.weightKg + 6.25 * input.heightCm - 5 * age + sexOffset,
   );
 
-  const activityMultiplier =
-    input.ridesPerWeek <= 3
+  const neatMultiplier =
+    input.neatLevel === 'active'
       ? 1.45
-      : input.ridesPerWeek === 4
-        ? 1.5
-        : input.ridesPerWeek === 5
-          ? 1.55
-          : 1.62;
+      : input.neatLevel === 'moderate'
+        ? 1.32
+        : 1.2;
 
-  const tdee = Math.round(bmr * activityMultiplier);
+  const nonExerciseTdee = Math.round(bmr * neatMultiplier);
 
-  let deltaCalories = -550;
-  if (input.cycleType === 'maintenance_4w') {
-    deltaCalories = 0;
-  } else if (input.cycleType === 'performance_12w') {
+  // Cycling gross efficiency ~23.9% aligns 1 kJ mechanical work ≈ 1 kcal burn;
+  // mixed weekly rides average ~68% FTP when FTP is known.
+  const kcalPerMin =
+    input.ftpWatts && input.ftpWatts >= 60
+      ? (input.ftpWatts * 0.68 * 3.6) / 60
+      : input.weightKg * 0.105;
+  const avgDailyRideKcal = Math.round(
+    (Math.max(0, input.weeklyRideMinutes) * kcalPerMin) / 7,
+  );
+
+  const tdee = nonExerciseTdee + avgDailyRideKcal;
+
+  let deltaCalories = 0;
+  let plannedWeeklyLossPct = 0;
+  let aggressiveCutWarning = false;
+
+  if (input.cycleType === 'performance_12w') {
     deltaCalories = 150;
+  } else if (input.cycleType !== 'maintenance_4w') {
+    const requestedKgPerWeek = Math.max(
+      0,
+      (input.startWeightKg - input.targetWeightKg) / Math.max(1, input.totalWeeks),
+    );
+    plannedWeeklyLossPct = Number(
+      ((requestedKgPerWeek / Math.max(35, input.weightKg)) * 100).toFixed(2),
+    );
+    const safeMaxKgPerWeek = Math.max(0.25, Math.min(0.75, input.weightKg * 0.007));
+    aggressiveCutWarning = plannedWeeklyLossPct > 0.85;
+    const effectiveKgPerWeek =
+      requestedKgPerWeek > 0
+        ? Math.min(requestedKgPerWeek, safeMaxKgPerWeek)
+        : Math.min(0.5, safeMaxKgPerWeek);
+    deltaCalories = -Math.max(
+      200,
+      Math.min(600, Math.round((effectiveKgPerWeek * 7700) / 7)),
+    );
   }
 
   const floor = input.gender === 'male' ? 1500 : 1250;
   const targetCalories = Math.max(floor, tdee + deltaCalories);
 
+  const isCut =
+    input.cycleType !== 'maintenance_4w' && input.cycleType !== 'performance_12w';
   const refWeight = Math.min(input.weightKg, Math.max(50, input.targetWeightKg));
-  const minProt = Math.round(refWeight * 1.67);
-  const maxProt = Math.round(refWeight * 1.8);
-  const proteinLabel =
-    minProt === 125 && maxProt === 135
-      ? '125–135 g'
-      : `${minProt}–${maxProt} g`;
+  const minProt = Math.round(refWeight * (isCut || age >= 40 ? 1.8 : 1.6));
+  const maxProt = Math.round(refWeight * (isCut || age >= 40 ? 2.1 : 1.9));
+  const proteinLabel = `${minProt}–${maxProt} g`;
 
   return {
     bmr,
+    nonExerciseTdee,
+    avgDailyRideKcal,
     tdee,
     targetCalories,
     deltaCalories,
     proteinLabel,
+    plannedWeeklyLossPct,
+    aggressiveCutWarning,
   };
 }
