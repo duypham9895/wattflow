@@ -47,29 +47,16 @@ export interface ResolvedHrZone {
   color: string;
 }
 
-// Canonical Coggan 7-Level Power Zones (% FTP)
 export const POWER_ZONES: PowerZoneDef[] = [
   { id: 'Z1', minPct: 0, maxPct: 55, color: TOKENS.color.zones.Z1 },
   { id: 'Z2', minPct: 56, maxPct: 75, color: TOKENS.color.zones.Z2 },
-  { id: 'Z3', minPct: 76, maxPct: 90, color: TOKENS.color.zones.Z3 },
-  { id: 'Z4', minPct: 91, maxPct: 105, color: TOKENS.color.zones.Z4 },
+  { id: 'Z3', minPct: 76, maxPct: 87, color: TOKENS.color.zones.Z3 },
+  { id: 'SS', minPct: 88, maxPct: 94, color: TOKENS.color.zones.SS },
+  { id: 'Z4', minPct: 95, maxPct: 105, color: TOKENS.color.zones.Z4 },
   { id: 'Z5', minPct: 106, maxPct: 120, color: TOKENS.color.zones.Z5 },
   { id: 'Z6', minPct: 121, maxPct: 150, color: TOKENS.color.zones.Z6 },
-  { id: 'Z7', minPct: 150, maxPct: null, color: TOKENS.color.zones.Z7 },
+  { id: 'Z7', minPct: 151, maxPct: null, color: TOKENS.color.zones.Z7 },
 ];
-
-// Sweet Spot sub-zone spanning upper Z3 and lower Z4 (Allen/Coggan & Overton)
-export const SWEET_SPOT_ZONE: PowerZoneDef = {
-  id: 'SS',
-  minPct: 88,
-  maxPct: 94,
-  color: TOKENS.color.zones.SS,
-};
-
-export function getPowerZoneDef(zoneId: PowerZoneId): PowerZoneDef {
-  if (zoneId === 'SS') return SWEET_SPOT_ZONE;
-  return POWER_ZONES.find((z) => z.id === zoneId)!;
-}
 
 export const HR_ZONES: HrZoneDef[] = [
   { id: 'Z1', minPct: 50, maxPct: 60, color: TOKENS.color.zones.Z1 },
@@ -101,7 +88,7 @@ export function getIndoorFolderForZone(
       Z4: 'Workouts → Threshold',
       Z5: 'Workouts → VO2 Max',
       Z6: 'Workouts → Anaerobic',
-      Z7: 'Workouts → Sprint',
+      Z7: 'Workouts → Sprints / Neuromuscular',
     };
     return map[zoneId];
   }
@@ -121,9 +108,9 @@ export function getIndoorFolderForZone(
   const pctMap: Record<PowerZoneId, string> = {
     Z1: `${app}: < 55% FTP`,
     Z2: `${app}: 56–75% FTP`,
-    Z3: `${app}: 76–90% FTP`,
+    Z3: `${app}: 76–87% FTP`,
     SS: `${app}: 88–94% FTP`,
-    Z4: `${app}: 91–105% FTP`,
+    Z4: `${app}: 95–105% FTP`,
     Z5: `${app}: 106–120% FTP`,
     Z6: `${app}: 121–150% FTP`,
     Z7: `${app}: > 150% FTP`,
@@ -153,7 +140,7 @@ export function calcPowerRange(ftp: number, zoneId: PowerZoneId): {
   max: number | null;
   label: string;
 } {
-  const def = getPowerZoneDef(zoneId);
+  const def = POWER_ZONES.find((z) => z.id === zoneId)!;
   if (def.minPct === 0 && def.maxPct !== null) {
     const max = Math.round((ftp * def.maxPct) / 100);
     return { min: null, max, label: `< ${max} W` };
@@ -172,7 +159,7 @@ export function formatTargetPowerRange(
   zoneIds: PowerZoneId[],
 ): string | null {
   if (!ftp || ftp <= 0 || zoneIds.length === 0) return null;
-  const defs = zoneIds.map((id) => getPowerZoneDef(id));
+  const defs = zoneIds.map((id) => POWER_ZONES.find((z) => z.id === id)!);
   const minPct = Math.min(...defs.map((d) => d.minPct));
   const hasUnboundedTop = defs.some((d) => d.maxPct === null);
   if (minPct === 0 && !hasUnboundedTop) {
@@ -403,6 +390,8 @@ export function calcNutrition(input: NutritionInput): NutritionTargets {
 
   if (input.cycleType === 'performance_12w') {
     deltaCalories = 150;
+  } else if (input.cycleType === 'endurance_build_12w') {
+    deltaCalories = 0;
   } else if (input.cycleType !== 'maintenance_4w') {
     const requestedKgPerWeek = Math.max(
       0,
@@ -427,7 +416,9 @@ export function calcNutrition(input: NutritionInput): NutritionTargets {
   const targetCalories = Math.max(floor, tdee + deltaCalories);
 
   const isCut =
-    input.cycleType !== 'maintenance_4w' && input.cycleType !== 'performance_12w';
+    input.cycleType !== 'maintenance_4w' &&
+    input.cycleType !== 'performance_12w' &&
+    input.cycleType !== 'endurance_build_12w';
   const refWeight = Math.min(input.weightKg, Math.max(50, input.targetWeightKg));
   const minProt = Math.round(refWeight * (isCut || age >= 40 ? 1.8 : 1.6));
   const maxProt = Math.round(refWeight * (isCut || age >= 40 ? 2.1 : 1.9));

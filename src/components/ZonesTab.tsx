@@ -11,7 +11,6 @@ import {
   getIndoorFolderForZone,
   POWER_ZONES,
   resolveHrZones,
-  SWEET_SPOT_ZONE,
 } from '../utils/physiology';
 
 const LTHR_SPECTRUM_WIDTHS = [
@@ -166,6 +165,7 @@ export function ZonesTab() {
 
   const isMaint = activeCycle.type === 'maintenance_4w';
   const isPerf = activeCycle.type === 'performance_12w';
+  const isEndurance = activeCycle.type === 'endurance_build_12w';
   const hasDistinctIndoorFtp =
     data.profile.sensorTier === 'power' &&
     data.profile.rideMode === 'hybrid' &&
@@ -179,50 +179,9 @@ export function ZonesTab() {
   const resolvedHr = resolveHrZones(data.profile);
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
 
-  // Contiguous Coggan 7-zone edges mapped up to 175% display cap (Z7 continues beyond 150%).
-  const powerSpectrumEdges = [0, 55, 75, 90, 105, 120, 150, 175];
-  const renderPowerZoneRow = (zone: typeof POWER_ZONES[number]) => {
-    const meta = t.zones.powerZoneMeta[zone.id];
-    const pctLabel =
-      zone.minPct === 0 && zone.maxPct !== null
-        ? `< ${zone.maxPct}%`
-        : zone.maxPct === null
-          ? `> ${zone.minPct}%`
-          : `${zone.minPct}–${zone.maxPct}%`;
-    const watts = displayedPowerFtp
-      ? calcPowerRange(displayedPowerFtp, zone.id).label
-      : '-- W';
-    const folder = getIndoorFolderForZone(data.profile.indoorApp, zone.id);
-
-    return (
-      <>
-        <span
-          aria-hidden="true"
-          className="mt-1 w-1 shrink-0 rounded-full"
-          style={{ backgroundColor: zone.color }}
-        />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 text-sm font-bold text-[var(--text-primary)]">
-              {meta.name}{' '}
-              <span className="tabular-nums text-[13px] font-medium text-[var(--text-muted)]">
-                ({pctLabel})
-              </span>
-            </span>
-            <span className="tabular-nums shrink-0 whitespace-nowrap text-sm font-bold text-[var(--accent-volt)]">
-              {watts}
-            </span>
-          </div>
-          <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
-            {meta.benefit}
-          </p>
-          <p className="text-[13px] font-medium text-[var(--indoor-text)]">
-            {folder}
-          </p>
-        </div>
-      </>
-    );
-  };
+  // Contiguous visual ranges use shared boundaries; the reference rows retain
+  // their prescribed ranges. Z7 continues beyond this finite 175% display cap.
+  const powerSpectrumEdges = [0, 55, 75, 87, 94, 105, 120, 150, 175];
   const powerSection = (
     <section key="power" aria-labelledby="power-zones-heading" className="space-y-4 border-t border-[var(--rule)] pt-5">
       <div className="space-y-3">
@@ -273,7 +232,7 @@ export function ZonesTab() {
       <figure aria-labelledby="power-spectrum-caption" className="space-y-2">
         <figcaption id="power-spectrum-caption" className="flex flex-wrap justify-between gap-2 text-[13px] text-[var(--text-secondary)]">
           <span>{t.zones.spectrumTitle}</span>
-          <span className="tabular-nums">0–150% FTP · Z7 →</span>
+          <span className="tabular-nums">0–175% FTP · Z7 →</span>
         </figcaption>
         <div aria-hidden="true" className="flex h-7 w-full overflow-hidden rounded-lg">
           {POWER_ZONES.map((zone, index) => (
@@ -290,16 +249,49 @@ export function ZonesTab() {
       </figure>
 
       <ul className="divide-y divide-[var(--rule)]">
-        {POWER_ZONES.map((zone) => (
-          <li key={zone.id} className="flex gap-3 py-3 first:pt-1 last:pb-1">
-            {renderPowerZoneRow(zone)}
-          </li>
-        ))}
-      </ul>
+        {POWER_ZONES.map((zone) => {
+          const meta = t.zones.powerZoneMeta[zone.id];
+          const pctLabel =
+            zone.minPct === 0 && zone.maxPct !== null
+              ? `< ${zone.maxPct}%`
+              : zone.maxPct === null
+                ? `> ${zone.minPct}%`
+                : `${zone.minPct}–${zone.maxPct}%`;
+          const watts = displayedPowerFtp
+            ? calcPowerRange(displayedPowerFtp, zone.id).label
+            : '-- W';
+          const folder = getIndoorFolderForZone(data.profile.indoorApp, zone.id);
 
-      <div className="flex gap-3 border-t border-[var(--rule)] pt-3">
-        {renderPowerZoneRow(SWEET_SPOT_ZONE)}
-      </div>
+          return (
+            <li key={zone.id} className="flex gap-3 py-3 first:pt-1 last:pb-1">
+              <span
+                aria-hidden="true"
+                className="mt-1 w-1 shrink-0 rounded-full"
+                style={{ backgroundColor: zone.color }}
+              />
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 text-sm font-bold text-[var(--text-primary)]">
+                    {meta.name}{' '}
+                    <span className="tabular-nums text-[13px] font-medium text-[var(--text-muted)]">
+                      ({pctLabel})
+                    </span>
+                  </span>
+                  <span className="tabular-nums shrink-0 whitespace-nowrap text-sm font-bold text-[var(--accent-volt)]">
+                    {watts}
+                  </span>
+                </div>
+                <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                  {meta.benefit}
+                </p>
+                <p className="text-[13px] font-medium text-[var(--indoor-text)]">
+                  {folder}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 
@@ -678,7 +670,9 @@ export function ZonesTab() {
               ? t.zones.nutritionSubMaint
               : isPerf
                 ? t.zones.nutritionSubPerf
-                : t.zones.nutritionSubCut}
+                : isEndurance
+                  ? t.zones.nutritionSubEndurance
+                  : t.zones.nutritionSubCut}
           </p>
         </div>
 
@@ -741,10 +735,12 @@ export function ZonesTab() {
               ? t.zones.deficitNoteMaint
               : isPerf
                 ? t.zones.deficitNotePerf
-                : t.zones.deficitNoteCutDynamic.replace(
-                    '{kcal}',
-                    String(Math.abs(nutrition.deltaCalories)),
-                  )}
+                : isEndurance
+                  ? t.zones.deficitNoteEndurance
+                  : t.zones.deficitNoteCutDynamic.replace(
+                      '{kcal}',
+                      String(Math.abs(nutrition.deltaCalories)),
+                    )}
           </p>
           <p>{t.zones.proteinNote}</p>
         </div>

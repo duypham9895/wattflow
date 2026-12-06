@@ -1,0 +1,350 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import { FitBaseType, FitEncoder } from 'fit-file-parser/encoder';
+
+const root = process.cwd();
+const cacheDir = path.join(root, 'node_modules', '.cache');
+fs.mkdirSync(cacheDir, { recursive: true });
+const tmpDir = fs.mkdtempSync(path.join(cacheDir, 'wf-engine-test-'));
+const entryFile = path.join(tmpDir, 'entry.ts');
+const bundleFile = path.join(tmpDir, 'bundle.mjs');
+
+fs.writeFileSync(
+  entryFile,
+  `
+export * from ${JSON.stringify(path.join(root, 'src/utils/physiology.ts'))};
+export * from ${JSON.stringify(path.join(root, 'src/utils/workoutBlocks.ts'))};
+export * from ${JSON.stringify(path.join(root, 'src/utils/workoutExport.ts'))};
+export * from ${JSON.stringify(path.join(root, 'src/utils/rideAnalytics.ts'))};
+export * from ${JSON.stringify(path.join(root, 'src/utils/fitImporter.ts'))};
+export * from ${JSON.stringify(path.join(root, 'src/utils/diagnostics.ts'))};
+export * from ${JSON.stringify(path.join(root, 'src/data/cycleGenerator.ts'))};
+export * from ${JSON.stringify(path.join(root, 'src/store/storageMigration.ts'))};
+`,
+);
+
+try {
+  await build({
+    entryPoints: [entryFile],
+    outfile: bundleFile,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    packages: 'external',
+  });
+
+  const mod = await import(pathToFileURL(bundleFile).href);
+
+  // 1. Coggan 7 Power Zones + closed 94% FTP gap
+  const zones = mod.POWER_ZONES;
+  assert.equal(zones.length, 8, 'Expected Z1..Z7 + SS = 8 zones');
+  assert.deepEqual(
+    zones.map((z) => z.id),
+    ['Z1', 'Z2', 'Z3', 'SS', 'Z4', 'Z5', 'Z6', 'Z7'],
+  );
+  const ss = zones.find((z) => z.id === 'SS');
+  const z4 = zones.find((z) => z.id === 'Z4');
+  assert.equal(ss.maxPct, 94, 'Sweet Spot should reach 94% so 94% FTP is not orphaned');
+  assert.equal(z4.minPct, 95);
+
+  // 2. Progressive WorkoutBlock[] + Endurance 12w cycle generation
+  const profile = {
+    ...mod.DEFAULT_USER_PROFILE,
+    lthr: 170,
+    restingHr: 52,
+    maxHr: 190,
+    weeklyDays: [1, 2, 4, 6, 7],
+  };
+  const cycle = mod.createCycleRecord({
+    id: 'test-endurance',
+    type: 'endurance_build_12w',
+    startDate: '2026-12-07',
+    startWeightKg: 74,
+    targetWeightKg: 74,
+  });
+  const weeks = mod.generateCycle(profile, cycle, '2026-12-07');
+  assert.equal(weeks.length, 12);
+  const firstRide = weeks[0].days.find((d) => d.type !== 'rest');
+  assert.ok(firstRide.plannedBlocks && firstRide.plannedBlocks.length >= 3);
+  assert.ok(firstRide.plannedTss > 0 && firstRide.plannedIf > 0);
+
+  const ssL1 = mod.buildWorkoutBlocks({
+    archetype: 'sweet_spot',
+    durationMin: 70,
+    weekNumber: 1,
+    isDeload: false,
+    baselineVolume: 'moderate',
+  });
+  const ssL3 = mod.buildWorkoutBlocks({
+    archetype: 'sweet_spot',
+    durationMin: 70,
+    weekNumber: 7,
+    isDeload: false,
+    baselineVolume: 'moderate',
+  });
+  const workSecL1 = ssL1.blocks.filter((b) => b.kind === 'work').reduce((s, b) => s + b.durationSec, 0);
+  const workSecL3 = ssL3.blocks.filter((b) => b.kind === 'work').reduce((s, b) => s + b.durationSec, 0);
+  assert.ok(workSecL3 > workSecL1, `Expected SS L3 TiZ (${workSecL3}s) > L1 (${workSecL1}s)`);
+
+  const thrL4 = mod.buildWorkoutBlocks({
+    archetype: 'threshold',
+    durationMin: 70,
+    weekNumber: 10,
+    isDeload: false,
+    baselineVolume: 'moderate',
+  });
+  assert.ok(thrL4.summaryText.includes('Over-Under'), 'Expected L4 threshold to prescribe Over-Unders');
+
+  const vo2L4 = mod.buildWorkoutBlocks({
+    archetype: 'vo2max',
+    durationMin: 60,
+    weekNumber: 10,
+    isDeload: false,
+    baselineVolume: 'moderate',
+  });
+  assert.ok(vo2L4.summaryText.includes('30/15s'), 'Expected L4 VO2max to prescribe 30/15s micro-intervals');
+
+  // 3. .ZWO & .ERG / .MRC export
+  const zwo = mod.buildZwoContent({
+    name: 'Sweet Spot & Over-Under',
+    description: 'Progressive block <test>',
+    blocks: ssL1.blocks,
+  });
+  assert.ok(zwo.includes('<workout_file>'));
+  assert.ok(zwo.includes('Sweet Spot &amp; Over-Under'));
+  assert.ok(zwo.includes('<Warmup') && zwo.includes('<SteadyState') && zwo.includes('<Cooldown'));
+
+  const erg = mod.buildErgContent({
+    name: 'Sweet Spot',
+    description: 'Erg export',
+    blocks: ssL1.blocks,
+    ftpWatts: 250,
+  });
+  assert.equal(erg.ext, 'erg');
+  assert.ok(erg.content.includes('MINUTES WATTS') && erg.content.includes('FTP = 250'));
+
+  const mrc = mod.buildErgContent({
+    name: 'Sweet Spot',
+    description: 'Mrc fallback',
+    blocks: ssL1.blocks,
+    ftpWatts: null,
+  });
+  assert.equal(mrc.ext, 'mrc');
+  assert.ok(mrc.content.includes('MINUTES PERCENT'));
+
+  // 4. NP, Peaks, Pw:HR Decoupling, Banister TRIMP & Deduplication
+  const steadyWatts = new Array(3600).fill(200);
+  const steadyHr = new Array(3600).fill(140);
+  assert.equal(mod.computeNormalizedPower(steadyWatts), 200);
+  const steadyDec = mod.computeAerobicDecoupling(steadyWatts, steadyHr, 280);
+  assert.equal(steadyDec.aerobicDecouplingPct, 0);
+
+  const driftingHr = [
+    ...new Array(1800).fill(135),
+    ...new Array(1800).fill(158),
+  ];
+  const driftDec = mod.computeAerobicDecoupling(steadyWatts, driftingHr, 280);
+  assert.ok(driftDec.aerobicDecouplingPct > 10, `Expected >10% drift, got ${driftDec.aerobicDecouplingPct}`);
+
+  const peakStream = [
+    ...new Array(300).fill(260),
+    ...new Array(10).fill(700),
+    ...new Array(900).fill(220),
+  ];
+  const peaks = mod.computePowerPeaks(peakStream);
+  assert.equal(peaks.s5, 700);
+  assert.ok(peaks.m5 >= 260);
+  assert.ok(peaks.m20 >= 220);
+
+  const trimpAtLthr = mod.computeBanisterTrimpTssEquiv({
+    durationMin: 60,
+    avgHr: 170,
+    restingHr: 52,
+    maxHr: 190,
+    lthr: 170,
+    gender: 'male',
+  });
+  assert.ok(trimpAtLthr >= 98 && trimpAtLthr <= 102, `Expected ~100 TRIMP TSS at LTHR, got ${trimpAtLthr}`);
+
+  const stravaRide = {
+    id: 'strava-1',
+    source: 'strava',
+    externalId: 'strava:99',
+    name: 'Morning Ride',
+    startTimeIso: '2026-12-01T05:30:00Z',
+    workoutDate: '2026-12-01',
+    isIndoor: false,
+    durationSec: 3600,
+    movingSec: 3500,
+    hasPowerMeter: false,
+    tss: 55,
+    tssSource: 'hr_trimp',
+  };
+  const fitRide = {
+    ...stravaRide,
+    id: 'fit-1',
+    source: 'fit_file',
+    externalId: undefined,
+    startTimeIso: '2026-12-01T05:30:30Z',
+    hasPowerMeter: true,
+    avgWatts: 190,
+    normalizedPower: 202,
+    peaks: { s5: 620, m1: 360, m5: 280, m20: 235 },
+    tss: 72,
+    tssSource: 'power',
+  };
+  const dedup1 = mod.deduplicateActivities([stravaRide], [fitRide]);
+  assert.equal(dedup1.merged.length, 1);
+  assert.equal(dedup1.replacedCount, 1, 'Expected richer .FIT ride to replace Strava summary');
+  assert.equal(dedup1.merged[0].source, 'fit_file');
+
+  // 5. Parsers: TCX, GPX & real binary .FIT round-trip
+  const tcxSample = `<?xml version="1.0" encoding="UTF-8"?>
+<TrainingCenterDatabase><Activities><Activity Sport="Biking"><Id>2026-12-01T05:00:00Z</Id><Lap><Track>
+  <Trackpoint><Time>2026-12-01T05:00:00Z</Time><HeartRateBpm><Value>140</Value></HeartRateBpm><Watts>190</Watts></Trackpoint>
+  <Trackpoint><Time>2026-12-01T05:00:35Z</Time><HeartRateBpm><Value>145</Value></HeartRateBpm><Watts>200</Watts></Trackpoint>
+  <Trackpoint><Time>2026-12-01T05:01:10Z</Time><HeartRateBpm><Value>148</Value></HeartRateBpm><Watts>210</Watts></Trackpoint>
+</Track></Lap></Activity></Activities></TrainingCenterDatabase>`;
+  const tcxAct = mod.parseTcxString(tcxSample, 'morning-road.tcx', profile, 220);
+  assert.equal(tcxAct.source, 'tcx_file');
+  assert.equal(tcxAct.hasPowerMeter, true);
+  assert.ok(tcxAct.avgHr > 130);
+
+  const gpxSample = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx><trk><name>Saigon Z2 Loop</name><trkseg>
+  <trkpt lat="10.77" lon="106.70"><ele>5</ele><time>2026-12-02T05:00:00Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>138</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt>
+  <trkpt lat="10.78" lon="106.71"><ele>7</ele><time>2026-12-02T05:05:00Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>142</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt>
+</trkseg></trk></gpx>`;
+  const gpxAct = mod.parseGpxString(gpxSample, 'saigon.gpx', profile, 220);
+  assert.equal(gpxAct.source, 'gpx_file');
+  assert.equal(gpxAct.hasPowerMeter, false);
+  assert.equal(gpxAct.tssSource, 'hr_trimp');
+
+  // Binary .FIT encode -> decode round-trip via fit-file-parser
+  const enc = new FitEncoder();
+  const baseFitEpoch = FitEncoder.toFitTimestamp(new Date('2026-12-03T12:00:00Z'));
+  enc.writeMessage(0, [
+    { number: 0, size: 1, baseType: FitBaseType.Enum, value: 4 },
+    { number: 1, size: 2, baseType: FitBaseType.Uint16, value: 1 },
+    { number: 4, size: 4, baseType: FitBaseType.Uint32, value: baseFitEpoch },
+  ], 0);
+  for (let s = 0; s < 90; s += 1) {
+    enc.writeMessage(20, [
+      { number: 253, size: 4, baseType: FitBaseType.Uint32, value: baseFitEpoch + s },
+      { number: 3, size: 1, baseType: FitBaseType.Uint8, value: 145 },
+      { number: 4, size: 1, baseType: FitBaseType.Uint8, value: 90 },
+      { number: 7, size: 2, baseType: FitBaseType.Uint16, value: 210 },
+    ], 1);
+  }
+  enc.writeMessage(18, [
+    { number: 253, size: 4, baseType: FitBaseType.Uint32, value: baseFitEpoch + 90 },
+    { number: 2, size: 4, baseType: FitBaseType.Uint32, value: baseFitEpoch },
+    { number: 5, size: 1, baseType: FitBaseType.Enum, value: 2 },
+    { number: 6, size: 1, baseType: FitBaseType.Enum, value: 6 },
+    { number: 7, size: 4, baseType: FitBaseType.Uint32, value: 90000 },
+    { number: 8, size: 4, baseType: FitBaseType.Uint32, value: 90000 },
+    { number: 16, size: 1, baseType: FitBaseType.Uint8, value: 145 },
+    { number: 20, size: 2, baseType: FitBaseType.Uint16, value: 210 },
+  ], 2);
+  const fitUint8 = enc.close();
+  const fitBuf = fitUint8.buffer.slice(fitUint8.byteOffset, fitUint8.byteOffset + fitUint8.byteLength);
+  const fitAct = await mod.parseFitArrayBuffer(fitBuf, 'mywhoosh-sweetspot.fit', profile, 220);
+  assert.equal(fitAct.source, 'fit_file');
+  assert.equal(fitAct.isIndoor, true);
+  assert.equal(fitAct.hasPowerMeter, true);
+  assert.equal(fitAct.normalizedPower, 210);
+
+  // 6. Diagnostics Engine checks
+  const todayIso = '2026-12-06';
+  const sparseDiag = mod.runRiderDiagnostics({
+    activities: [],
+    logs: {},
+    weeks,
+    profile,
+    latestFtp: 200,
+    currentWeightKg: 74,
+    activeCycle: cycle,
+    todayIso,
+  });
+  assert.equal(sparseDiag.confidenceLevel, 'none');
+  assert.equal(sparseDiag.gaps[0].id, 'need_data');
+
+  // Build 28 days of grey-zone rides + puncheur power profile + consecutive high fatigue
+  const greyActivities = [];
+  for (let d = 0; d < 28; d += 2) {
+    const dt = new Date(Date.parse('2026-11-08T00:00:00Z') + d * 86_400_000).toISOString().slice(0, 10);
+    greyActivities.push({
+      id: `g-${d}`,
+      source: 'fit_file',
+      name: 'Grey Zone Tempo',
+      startTimeIso: `${dt}T05:30:00Z`,
+      workoutDate: dt,
+      isIndoor: false,
+      durationSec: 3600,
+      movingSec: 3600,
+      hasPowerMeter: true,
+      avgWatts: 185,
+      normalizedPower: 192,
+      tss: 75,
+      tssSource: 'power',
+      intensityFactor: 0.86,
+      physZoneSec: { z1: 600, z2: 2800, z3: 200 },
+      peaks: { s5: 780, m1: 420, m5: 300, m20: 215 },
+    });
+  }
+  const puncheurDiag = mod.runRiderDiagnostics({
+    activities: greyActivities,
+    logs: {
+      [`${cycle.id}:2026-12-06`]: { cycleId: cycle.id, workoutDate: '2026-12-06', completed: true, fatigue: 5, checklist: {} },
+      [`${cycle.id}:2026-12-05`]: { cycleId: cycle.id, workoutDate: '2026-12-05', completed: true, fatigue: 4, checklist: {} },
+    },
+    weeks,
+    profile,
+    latestFtp: 200,
+    currentWeightKg: 74,
+    activeCycle: cycle,
+    todayIso,
+  });
+  assert.equal(puncheurDiag.readiness, 'red');
+  assert.equal(puncheurDiag.tid.greyZoneTrapped, true);
+  assert.equal(puncheurDiag.powerProfile.phenotype, 'puncheur_sprinter');
+  assert.ok(puncheurDiag.gaps.some((g) => g.id === 'readiness_gate'));
+  assert.ok(puncheurDiag.gaps.some((g) => g.id === 'grey_zone_trap'));
+
+  // Diesel phenotype check
+  const dieselActs = [{
+    ...greyActivities[0],
+    peaks: { s5: 620, m1: 330, m5: 290, m20: 270 },
+    physZoneSec: { z1: 3000, z2: 400, z3: 200 },
+  }];
+  const dieselDiag = mod.runRiderDiagnostics({
+    activities: dieselActs,
+    logs: {},
+    weeks,
+    profile,
+    latestFtp: 260,
+    currentWeightKg: 74,
+    activeCycle: cycle,
+    todayIso,
+  });
+  assert.equal(dieselDiag.powerProfile.phenotype, 'diesel_tt');
+
+  // Expired Strava TTL purge check
+  const sanitized = mod.sanitizeRideActivities([
+    {
+      ...stravaRide,
+      stravaTransientExpiresAt: '2020-01-01T00:00:00.000Z',
+    },
+    fitRide,
+  ]);
+  assert.equal(sanitized.length, 1);
+  assert.equal(sanitized[0].id, 'fit-1');
+
+  console.log('test-endurance-engine PASS (Zones, Blocks, ZWO/ERG, NP/TRIMP/Pw:HR, FIT/TCX/GPX, Diagnostics, Strava TTL verified)');
+} finally {
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+}

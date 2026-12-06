@@ -16,11 +16,12 @@ import { calcAgeFromBirthYear, estimateMaxHrTanaka } from '../utils/physiology';
 import { Header } from './Header';
 
 const CYCLE_ORDER: CycleType[] = [
+  'endurance_build_12w',
+  'performance_12w',
   'base_cut_16w',
   'cut_8w',
   'cut_12w',
   'maintenance_4w',
-  'performance_12w',
 ];
 
 const ALL_DAYS: DayOfWeekIndex[] = [1, 2, 3, 4, 5, 6, 7];
@@ -52,7 +53,7 @@ export function OnboardingWizard() {
   const [sensorTier, setSensorTier] = useState<SensorTier>('hr');
 
   // Step 3: Season & Start Date
-  const [cycleType, setCycleType] = useState<CycleType>('base_cut_16w');
+  const [cycleType, setCycleType] = useState<CycleType>('endurance_build_12w');
   const [startDate, setStartDate] = useState(getTodayVN);
 
   const minLabel = lang === 'vi' ? 'phút' : 'min';
@@ -95,7 +96,12 @@ export function OnboardingWizard() {
         preferredLang: lang,
       },
       currentWeightKg: cw,
-      targetWeightKg: cycleType === 'maintenance_4w' ? cw : tw,
+      targetWeightKg:
+        cycleType === 'maintenance_4w' ||
+        cycleType === 'endurance_build_12w' ||
+        cycleType === 'performance_12w'
+          ? cw
+          : tw,
       cycleType,
       startDate: startDate || getTodayVN(),
     });

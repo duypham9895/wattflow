@@ -9,13 +9,23 @@ const CYCLING_SPORT_TYPES = new Set(['Ride', 'VirtualRide', 'GravelRide']);
 
 interface StravaActivity {
   id: number;
+  name?: string;
   type?: string;
   sport_type?: string;
+  trainer?: boolean;
+  start_date?: string;
   start_date_local?: string;
+  elapsed_time?: number;
   moving_time?: number;
   distance?: number;
+  total_elevation_gain?: number;
   average_heartrate?: number;
+  max_heartrate?: number;
   average_watts?: number;
+  weighted_average_watts?: number;
+  max_watts?: number;
+  device_watts?: boolean;
+  average_cadence?: number;
   calories?: number;
   kilojoules?: number;
 }
@@ -96,7 +106,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: 'No active training cycle found' });
     }
 
-    const afterEpoch = nowSec - 14 * 86_400;
+    // Strava API Policy (June 1, 2026) §6.2 & §5.5: transient 7-day window, zero Persistent Index
+    const afterEpoch = nowSec - 7 * 86_400;
     const actResp = await fetch(
       `https://www.strava.com/api/v3/athlete/activities?after=${afterEpoch}&per_page=50`,
       {
@@ -115,21 +126,68 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         CYCLING_SPORT_TYPES.has(a.type ?? ''),
     );
 
+    const transientExpiresAt = new Date((nowSec + 7 * 86_400) * 1000).toISOString();
     const updatedLogs: Array<Record<string, unknown>> = [];
+    const transientActivities: Array<Record<string, unknown>> = [];
+
     for (const act of cyclingActivities) {
       if (!act.start_date_local) continue;
       const workoutDate = act.start_date_local.slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(workoutDate)) continue;
 
-      const durationMin = act.moving_time ? Math.round(act.moving_time / 60) : null;
+      const movingSec = act.moving_time ? Math.round(act.moving_time) : 0;
+      const durationSec = act.elapsed_time ? Math.round(act.elapsed_time) : movingSec;
+      const durationMin = movingSec > 0 ? Math.round(movingSec / 60) : null;
       const distanceKm = act.distance ? Number((act.distance / 1000).toFixed(2)) : null;
       const avgHr = act.average_heartrate ? Math.round(act.average_heartrate) : null;
-      const avgWatts = act.average_watts ? Math.round(act.average_watts) : null;
+      const maxHr = act.max_heartrate ? Math.round(act.max_heartrate) : null;
+      const hasPowerMeter = act.device_watts === true;
+      const avgWatts =
+        hasPowerMeter && act.average_watts ? Math.round(act.average_watts) : null;
+      const normalizedPower =
+        hasPowerMeter && act.weighted_average_watts
+          ? Math.round(act.weighted_average_watts)
+          : avgWatts;
+      const maxWatts =
+        hasPowerMeter && act.max_watts ? Math.round(act.max_watts) : null;
+      const kilojoules =
+        hasPowerMeter && act.kilojoules ? Math.round(act.kilojoules) : null;
       const calories = act.calories
         ? Math.round(act.calories)
-        : act.kilojoules
-          ? Math.round(act.kilojoules)
+        : kilojoules
+          ? kilojoules
           : null;
+      const isIndoor = Boolean(
+        act.trainer ||
+          act.sport_type === 'VirtualRide' ||
+          act.type === 'VirtualRide',
+      );
+
+      transientActivities.push({
+        id: `strava-${act.id}`,
+        source: 'strava',
+        externalId: `strava:${act.id}`,
+        name: act.name || (isIndoor ? 'Virtual Ride' : 'Outdoor Ride'),
+        startTimeIso: act.start_date || act.start_date_local,
+        workoutDate,
+        isIndoor,
+        durationSec,
+        movingSec,
+        distanceKm,
+        elevationGainM:
+          typeof act.total_elevation_gain === 'number'
+            ? Math.round(act.total_elevation_gain)
+            : null,
+        avgWatts,
+        normalizedPower,
+        maxWatts,
+        hasPowerMeter,
+        kilojoules,
+        avgHr,
+        maxHr,
+        avgCadence: act.average_cadence ? Math.round(act.average_cadence) : null,
+        stravaTransientExpiresAt: transientExpiresAt,
+      });
 
       // Avoid duplicate insertion if same strava_activity_id already synced
       const { data: dupCheck } = await admin
@@ -176,6 +234,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       syncedCount: updatedLogs.length,
       lastSyncedAt,
       updatedLogs,
+      transientActivities,
     });
   } catch (err) {
     if (err instanceof UnauthorizedError) {

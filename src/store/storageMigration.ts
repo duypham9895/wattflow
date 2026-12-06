@@ -10,6 +10,7 @@ import type {
   IndoorApp,
   Language,
   NeatLevel,
+  RideActivity,
   RideMode,
   SensorTier,
   UserProfile,
@@ -249,6 +250,7 @@ export function createDefaultGuestData(): WattFlowDataV2 {
     logs: {},
     ftpHistory: [],
     weightHistory: [{ id: 'initial', date: startDate, weightKg: 70.0 }],
+    activities: [],
     stravaConnected: false,
     stravaLastSyncedAt: null,
   };
@@ -346,6 +348,7 @@ export function migrateV1ToV2(v1Raw: unknown): WattFlowDataV2 | null {
     weightHistory: Array.isArray(v1.weightHistory) && v1.weightHistory.length > 0
       ? v1.weightHistory
       : [{ id: 'initial', date: startDate, weightKg: startWeight }],
+    activities: [],
     stravaConnected: false,
     stravaLastSyncedAt: null,
   };
@@ -355,13 +358,87 @@ const VALID_GENDERS: Gender[] = ['male', 'female'];
 const VALID_SENSORS: SensorTier[] = ['rpe', 'hr', 'power'];
 const VALID_MODES: RideMode[] = ['indoor', 'outdoor', 'hybrid'];
 const VALID_APPS: IndoorApp[] = ['MyWhoosh', 'Zwift', 'Rouvy', 'TrainerRoad', 'BikeComputer'];
-const VALID_CYCLE_TYPES: CycleType[] = [
+export const VALID_CYCLE_TYPES: CycleType[] = [
   'base_cut_16w',
   'cut_8w',
   'cut_12w',
   'maintenance_4w',
   'performance_12w',
+  'endurance_build_12w',
 ];
+
+const VALID_ACTIVITY_SOURCES: RideActivity['source'][] = [
+  'fit_file',
+  'tcx_file',
+  'gpx_file',
+  'strava',
+  'manual',
+];
+
+export function sanitizeRideActivities(raw: unknown): RideActivity[] {
+  if (!Array.isArray(raw)) return [];
+  const nowIso = new Date().toISOString();
+  const out: RideActivity[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const a = item as Partial<RideActivity>;
+    if (typeof a.id !== 'string' || !isIsoDate(a.workoutDate) || typeof a.startTimeIso !== 'string') {
+      continue;
+    }
+    if (typeof a.stravaTransientExpiresAt === 'string' && a.stravaTransientExpiresAt < nowIso) {
+      // Strava API Policy §6.2: drop expired >7d transient cache items automatically
+      continue;
+    }
+    out.push({
+      id: a.id,
+      source: VALID_ACTIVITY_SOURCES.includes(a.source as RideActivity['source'])
+        ? (a.source as RideActivity['source'])
+        : 'fit_file',
+      externalId: typeof a.externalId === 'string' ? a.externalId : undefined,
+      name: typeof a.name === 'string' && a.name.trim() ? a.name : 'Ride',
+      startTimeIso: a.startTimeIso,
+      workoutDate: a.workoutDate,
+      isIndoor: Boolean(a.isIndoor),
+      durationSec: typeof a.durationSec === 'number' && a.durationSec >= 0 ? Math.round(a.durationSec) : 0,
+      movingSec: typeof a.movingSec === 'number' && a.movingSec >= 0 ? Math.round(a.movingSec) : 0,
+      distanceKm: typeof a.distanceKm === 'number' ? a.distanceKm : null,
+      elevationGainM: typeof a.elevationGainM === 'number' ? a.elevationGainM : null,
+      avgWatts: typeof a.avgWatts === 'number' ? a.avgWatts : null,
+      normalizedPower: typeof a.normalizedPower === 'number' ? a.normalizedPower : null,
+      maxWatts: typeof a.maxWatts === 'number' ? a.maxWatts : null,
+      hasPowerMeter: Boolean(a.hasPowerMeter),
+      kilojoules: typeof a.kilojoules === 'number' ? a.kilojoules : null,
+      avgHr: typeof a.avgHr === 'number' ? a.avgHr : null,
+      maxHr: typeof a.maxHr === 'number' ? a.maxHr : null,
+      avgCadence: typeof a.avgCadence === 'number' ? a.avgCadence : null,
+      tss: typeof a.tss === 'number' ? a.tss : null,
+      tssSource:
+        a.tssSource === 'power' ||
+        a.tssSource === 'hr_trimp' ||
+        a.tssSource === 'srpe' ||
+        a.tssSource === 'estimated'
+          ? a.tssSource
+          : 'estimated',
+      intensityFactor: typeof a.intensityFactor === 'number' ? a.intensityFactor : null,
+      variabilityIndex: typeof a.variabilityIndex === 'number' ? a.variabilityIndex : null,
+      efficiencyFactor: typeof a.efficiencyFactor === 'number' ? a.efficiencyFactor : null,
+      aerobicDecouplingPct: typeof a.aerobicDecouplingPct === 'number' ? a.aerobicDecouplingPct : null,
+      peaks: a.peaks && typeof a.peaks === 'object' ? a.peaks : undefined,
+      powerZoneSec: a.powerZoneSec && typeof a.powerZoneSec === 'object' ? a.powerZoneSec : undefined,
+      physZoneSec:
+        a.physZoneSec &&
+        typeof a.physZoneSec === 'object' &&
+        typeof a.physZoneSec.z1 === 'number' &&
+        typeof a.physZoneSec.z2 === 'number' &&
+        typeof a.physZoneSec.z3 === 'number'
+          ? a.physZoneSec
+          : undefined,
+      stravaTransientExpiresAt:
+        typeof a.stravaTransientExpiresAt === 'string' ? a.stravaTransientExpiresAt : null,
+    });
+  }
+  return out.sort((x, y) => y.startTimeIso.localeCompare(x.startTimeIso));
+}
 
 export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -401,7 +478,11 @@ export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
   const cycles: CycleRecord[] = obj.cycles
     .filter((c) => c && typeof c === 'object' && typeof c.id === 'string')
     .map((c) => {
-      const cType = VALID_CYCLE_TYPES.includes(c.type) ? c.type : 'base_cut_16w';
+      const override = c.customSwaps?.cycleTypeOverride;
+      const rawType = VALID_CYCLE_TYPES.includes(override as CycleType)
+        ? (override as CycleType)
+        : c.type;
+      const cType = VALID_CYCLE_TYPES.includes(rawType) ? rawType : 'base_cut_16w';
       const meta = CYCLE_DEFAULTS[cType];
       return {
         id: c.id,
@@ -423,6 +504,9 @@ export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
             c.customSwaps?.rainOverrides && typeof c.customSwaps.rainOverrides === 'object'
               ? c.customSwaps.rainOverrides
               : {},
+          ...(VALID_CYCLE_TYPES.includes(override as CycleType)
+            ? { cycleTypeOverride: override as CycleType }
+            : {}),
         },
         summary: c.summary,
       };
@@ -468,6 +552,7 @@ export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
     logs,
     ftpHistory: Array.isArray(obj.ftpHistory) ? obj.ftpHistory : [],
     weightHistory: Array.isArray(obj.weightHistory) ? obj.weightHistory : [],
+    activities: sanitizeRideActivities(obj.activities),
     stravaConnected: Boolean(obj.stravaConnected),
     stravaLastSyncedAt:
       typeof obj.stravaLastSyncedAt === 'string' ? obj.stravaLastSyncedAt : null,
@@ -483,6 +568,7 @@ export function isUntouchedDefaultState(data: WattFlowDataV2): boolean {
     !data.profile.email &&
     Object.keys(data.logs).length === 0 &&
     data.ftpHistory.length === 0 &&
+    (!data.activities || data.activities.length === 0) &&
     data.cycles.length <= 1 &&
     !data.stravaConnected
   );

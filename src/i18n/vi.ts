@@ -147,7 +147,19 @@ export interface TranslationSchema {
       elapsedLabel: string;
       plannedLabel: string;
       wakeLockActive: string;
+      upNextLabel: string;
+      blockTargetLabel: string;
+      blockRemainingLabel: string;
     };
+    plannedTssLabel: string;
+    progressionLabel: string;
+    blocksHeading: string;
+    exportZwoBtn: string;
+    exportErgBtn: string;
+    readinessRedTitle: string;
+    readinessYellowTitle: string;
+    readinessSwitchZ2Btn: string;
+    readinessSwapBtn: string;
     stravaSyncedBadge: string;
     stravaDuration: string;
     stravaDistance: string;
@@ -227,7 +239,9 @@ export interface TranslationSchema {
     createCycleBtn: string;
     cancelBtn: string;
     seasonMetaFixed: string;
+    seasonMetaEndurance: string;
     seasonMetaRepeating: string;
+    weeklyTssShort: string;
     afterCycleHeading: string;
     afterCycleBody: string;
     afterCycleCta: string;
@@ -289,6 +303,7 @@ export interface TranslationSchema {
     nutritionSubCut: string;
     nutritionSubMaint: string;
     nutritionSubPerf: string;
+    nutritionSubEndurance: string;
     bmrLabel: string;
     tdeeLabel: string;
     tdeeBreakdown: string;
@@ -299,6 +314,7 @@ export interface TranslationSchema {
     aggressiveCutNote: string;
     deficitNoteMaint: string;
     deficitNotePerf: string;
+    deficitNoteEndurance: string;
     proteinNote: string;
     powerZoneMeta: Record<PowerZoneId, { name: string; benefit: string }>;
     hrZoneMeta: Record<HrZoneId, { name: string; feel: string }>;
@@ -385,6 +401,48 @@ export interface TranslationSchema {
     resetDialogBody: string;
     resetCancel: string;
     resetConfirm: string;
+    diagTitle: string;
+    diagConfidence: Record<'none' | 'early' | 'building' | 'high', string>;
+    diagReadinessLabels: Record<'green' | 'yellow' | 'red', string>;
+    diagActionImport: string;
+    diagActionToday: string;
+    diagActionZones: string;
+    pmcTitle: string;
+    pmcSub: string;
+    pmcCtlLabel: string;
+    pmcAtlLabel: string;
+    pmcTsbLabel: string;
+    pmcRampLabel: string;
+    tidTitle: string;
+    tidSub: string;
+    tidZ1Label: string;
+    tidZ2Label: string;
+    tidZ3Label: string;
+    tidGreyWarning: string;
+    tidHealthy: string;
+    durabilityTitle: string;
+    durabilitySub: string;
+    durabilityPwHrLabel: string;
+    durabilityEfLabel: string;
+    durabilityHeatNote: string;
+    durabilityNoData: string;
+    profileTitle: string;
+    profileSub: string;
+    profilePhenotypes: Record<'puncheur_sprinter' | 'all_rounder' | 'diesel_tt' | 'unknown', string>;
+    profileLabels: Record<'s5' | 'm1' | 'm5' | 'm20', string>;
+    fitImportTitle: string;
+    fitImportSub: string;
+    fitImportBtn: string;
+    fitImportBusy: string;
+    fitImportReceipt: string;
+    fitImportError: string;
+    fitGuideMagene: string;
+    fitGuidePlatforms: string;
+    ridesLedgerTitle: string;
+    ridesLedgerEmpty: string;
+    rideSourceLabels: Record<'fit_file' | 'tcx_file' | 'gpx_file' | 'strava' | 'manual', string>;
+    upcomingSyncTitle: string;
+    upcomingSyncBody: string;
   };
 }
 
@@ -467,6 +525,11 @@ export const vi: TranslationSchema = {
       subtitle: 'Threshold/VO2max + Đường dài 50–100 km · Đo ngưỡng tuần 1/7/12',
       badge: '12 tuần',
     },
+    endurance_build_12w: {
+      title: 'Xây Sức Bền & Thể Lực 12 Tuần',
+      subtitle: 'Tăng nền hiếu khí Z2, Sweet Spot & VO2max · Không ép giảm cân',
+      badge: '12 tuần',
+    },
   },
   genders: {
     male: 'Nam',
@@ -483,7 +546,7 @@ export const vi: TranslationSchema = {
     },
     power: {
       title: 'Smart Trainer / Power Meter',
-      desc: 'Hiện đủ cả vùng công suất Watt lẫn nhịp tim và W/kg.',
+      desc: 'Hiện đủ 7 vùng công suất Watt + Sweet Spot, nhịp tim và W/kg.',
     },
   },
   rideModes: {
@@ -637,7 +700,19 @@ export const vi: TranslationSchema = {
       elapsedLabel: 'Đã đạp',
       plannedLabel: 'Mục tiêu',
       wakeLockActive: 'Giữ màn hình luôn sáng',
+      upNextLabel: 'Kế tiếp',
+      blockTargetLabel: 'Nhịp hiện tại',
+      blockRemainingLabel: 'Còn lại',
     },
+    plannedTssLabel: 'Tải dự kiến',
+    progressionLabel: 'Cấp bài',
+    blocksHeading: 'Cấu trúc từng pha công suất',
+    exportZwoBtn: 'Tải .ZWO (Zwift / MyWhoosh)',
+    exportErgBtn: 'Tải .ERG (Trainer / Đồng hồ)',
+    readinessRedTitle: 'Cảnh báo tải cao: Nên hạ sang Z2 hoặc nghỉ',
+    readinessYellowTitle: 'Cơ thể đang mỏi nhẹ: Giữ chặt vùng dễ',
+    readinessSwitchZ2Btn: 'Đổi sang bài 30p gọn',
+    readinessSwapBtn: 'Dời sang ngày nghỉ',
     stravaSyncedBadge: 'Đã nhập từ Strava',
     stravaDuration: 'Thời gian',
     stravaDistance: 'Quãng đường',
@@ -843,7 +918,7 @@ export const vi: TranslationSchema = {
     recovery_sun: {
       title: 'Phục hồi nhẹ trên Trainer',
       gearing: 'Đĩa nhỏ, líp lớn/giữa (ERG mode rất nhẹ)',
-      rpeText: 'Rất nhẹ (RPE 2-3/10): xoay chân tăng tuần hoàn và thả lỏng cơ, thở êm không dốc.',
+      rpeText: 'Rất nhẹ (RPE 2-3/10): quay dẻo thư giãn lưu thông máu, không thở dốc.',
       coachTip: 'Đạp tròn chân, nhịp thở êm như đi bộ nhanh để tái tạo năng lượng cho tuần mới.',
     },
     indoor_tempo_equiv: {
@@ -892,7 +967,9 @@ export const vi: TranslationSchema = {
     createCycleBtn: 'Tạo & Kích hoạt',
     cancelBtn: 'Huỷ',
     seasonMetaFixed: '{start} – {end} · {from} → {to} kg',
+    seasonMetaEndurance: '{start} – {end} · Tập trung Sức bền & Thể lực',
     seasonMetaRepeating: 'Từ {start} · Lặp 4 tuần · Giữ {weight} kg',
+    weeklyTssShort: 'TSS',
     afterCycleHeading: 'Sau tuần {weeks} (từ {date})',
     afterCycleBody:
       'Chu kỳ hiện tại khép lại nhưng toàn bộ lịch sử tập, cân nặng và FTP vẫn giữ nguyên. Khi xong mùa này, bạn có thể nối tiếp bằng Duy trì 4 tuần lặp, Siết mỡ thêm hoặc Nâng FTP 12 tuần.',
@@ -944,7 +1021,7 @@ export const vi: TranslationSchema = {
     indoorFtpPlaceholder: 'Mặc định theo FTP chính',
     previewOutdoor: 'Outdoor',
     previewIndoor: 'Indoor',
-    powerZonesTitle: '7 Vùng Công Suất (Coggan)',
+    powerZonesTitle: '7 Vùng Công Suất + Sweet Spot',
     powerZonesSub: 'Tính tự động theo FTP và khớp với mục bài tập trong {app}.',
     spectrumTitle: 'Phổ phân bổ vùng tập',
     enterFtpPrompt: 'Nhập FTP ở trên để hiện dải Watt chính xác từng vùng.',
@@ -964,6 +1041,7 @@ export const vi: TranslationSchema = {
     nutritionSubCut: 'Mifflin-St Jeor theo giới tính, NEAT và khối lượng đạp thực tế mỗi tuần.',
     nutritionSubMaint: 'Chu kỳ Duy trì: mục tiêu nạp bằng đúng TDEE để giữ cân và phong độ.',
     nutritionSubPerf: 'Chu kỳ Nâng FTP & Đường dài: cộng nhẹ +150 kcal giúp hồi phục glycogen tốt.',
+    nutritionSubEndurance: 'Chu kỳ Xây Sức bền 12 tuần: nạp đủ bằng TDEE để tối ưu hồi phục và sức dẻo.',
     bmrLabel: 'BMR (Chuyển hoá cơ bản)',
     tdeeLabel: 'TDEE (ước tính tuần)',
     tdeeBreakdown: 'Nền {neat} + Đạp ~{ride} kcal',
@@ -974,6 +1052,7 @@ export const vi: TranslationSchema = {
     aggressiveCutNote: 'Mục tiêu giảm {pct}%/tuần hơi gấp. Đã tự giới hạn thâm hụt an toàn để giữ cơ và hồi phục.',
     deficitNoteMaint: 'Cân bằng 0 kcal thâm hụt giúp duy trì sức mạnh ổn định quanh năm.',
     deficitNotePerf: 'Thặng dư nhẹ +150 kcal nuôi cơ bắp cho các buổi Threshold và Gran Fondo.',
+    deficitNoteEndurance: 'Ăn đủ TDEE và bù tinh bột trong buổi dài giúp nâng ngưỡng sức bền ổn định.',
     proteinNote: 'Đạt đủ lượng đạm mỗi ngày để bảo vệ khối cơ khi tập cường độ cao.',
     powerZoneMeta: {
       Z1: {
@@ -989,8 +1068,8 @@ export const vi: TranslationSchema = {
         benefit: 'Tăng sức chịu đựng cơ bắp cho các đoạn gió ngược hoặc đường trường.',
       },
       SS: {
-        name: 'Sweet Spot · Giao Z3–Z4',
-        benefit: 'Nằm giữa đỉnh Z3 và đáy Z4; tăng ngưỡng FTP hiệu quả mà ít gây quá tải.',
+        name: 'Sweet Spot (Điểm ngọt)',
+        benefit: 'Cải thiện ngưỡng FTP hiệu quả mà ít gây quá tải.',
       },
       Z4: {
         name: 'Z4 · Ngưỡng Lactate (Threshold)',
@@ -1001,12 +1080,12 @@ export const vi: TranslationSchema = {
         benefit: 'Mở rộng trần hấp thụ oxy tối đa bằng các tổ kéo dài 2-4 phút.',
       },
       Z6: {
-        name: 'Z6 · Công suất kỵ khí',
-        benefit: 'Chịu các pha bứt tốc gắt 30 giây đến 2 phút và vượt dốc ngắn.',
+        name: 'Z6 · Công suất Kỵ khí',
+        benefit: 'Tăng dự trữ năng lượng bứt tốc 30 giây đến 2 phút qua dốc ngắn.',
       },
       Z7: {
         name: 'Z7 · Thần kinh cơ (Sprint)',
-        benefit: 'Bứt tốc tối đa dưới 15 giây, huy động tối đa sợi cơ nhanh.',
+        benefit: 'Phát lực tối đa 5-15 giây khi rút đích hoặc xuất phát.',
       },
     },
     hrZoneMeta: {
@@ -1055,7 +1134,7 @@ export const vi: TranslationSchema = {
     stravaLastSync: 'Đồng bộ gần nhất',
     stravaSyncedCount: 'Đã cập nhật {n} buổi tập từ Strava.',
     stravaGuestNotice: 'Đăng nhập tài khoản để nối Strava.',
-    stravaPopupNote: 'Đồng bộ 14 ngày gần nhất (Ride, VirtualRide, GravelRide).',
+    stravaPopupNote: 'Đồng bộ 7 ngày gần nhất (Ride, VirtualRide, GravelRide) và tự loại công suất ước tính thiếu Power Meter.',
     kpiWeight: 'Cân nặng hiện tại',
     kpiWeightDelta: 'Biến động cân',
     kpiLost: 'Đã giảm',
@@ -1116,5 +1195,72 @@ export const vi: TranslationSchema = {
       'Tất cả lịch sử tập, cân nặng, FTP và ghi chú trên máy này sẽ quay về mặc định ban đầu. Bạn nên xuất JSON sao lưu trước khi xoá.',
     resetCancel: 'Giữ lại dữ liệu',
     resetConfirm: 'Xoá và reset',
+    diagTitle: 'Chẩn đoán: Bạn đang thiếu gì & Cần gì?',
+    diagConfidence: {
+      none: 'Chưa có dữ liệu chạy thực tế',
+      early: 'Dữ liệu mới (< 14 ngày)',
+      building: 'Đang tích luỹ (14-27 ngày)',
+      high: 'Đủ chuẩn phân tích (>= 28 ngày)',
+    },
+    diagReadinessLabels: {
+      green: 'Sẵn sàng tốt',
+      yellow: 'Hơi mỏi · Cần lưu ý',
+      red: 'Quá tải · Hạ nhịp ngay',
+    },
+    diagActionImport: 'Nhập file .FIT / .TCX',
+    diagActionToday: 'Xem bài Hôm nay',
+    diagActionZones: 'Kiểm tra Vùng tập',
+    pmcTitle: 'Phong độ, Mệt mỏi & Độ tươi (42 ngày)',
+    pmcSub: 'CTL (nền thể lực 42 ngày), ATL (mệt 7 ngày) và TSB (độ tươi sẵn sàng tập).',
+    pmcCtlLabel: 'Thể lực (CTL)',
+    pmcAtlLabel: 'Mệt mỏi (ATL)',
+    pmcTsbLabel: 'Độ tươi (TSB)',
+    pmcRampLabel: 'Tốc độ tăng tuần',
+    tidTitle: 'Phân bố Cường độ 3 Vùng (28 ngày)',
+    tidSub: 'Cân bằng 80% nhẹ dưới LT1 và 20% bài chất lượng giúp tăng nền bền dẻo dai.',
+    tidZ1Label: 'Dễ (Z1-Z2)',
+    tidZ2Label: 'Vùng xám (Tempo-SS-Z4)',
+    tidZ3Label: 'Gắt (Z5+)',
+    tidGreyWarning: 'Cảnh báo bẫy Vùng Xám: đang đạp hơi gắt ở các buổi đáng lẽ phải nhẹ.',
+    tidHealthy: 'Tỷ lệ phân bố nhẹ và nặng đang giữ đúng quỹ đạo.',
+    durabilityTitle: 'Độ bền Hiếu khí (EF & Pw:HR)',
+    durabilitySub: 'Đo độ giữ nhịp tim trên buổi đạp Z2 đều từ 60 phút trở lên.',
+    durabilityPwHrLabel: 'Độ trôi Pw:HR TB',
+    durabilityEfLabel: 'Hiệu suất EF gần nhất',
+    durabilityHeatNote: 'Ở trời nóng ẩm (>28°C) hoặc phòng indoor ít gió, hãy kiểm tra quạt và nước trước khi kết luận yếu nền.',
+    durabilityNoData: 'Chưa có buổi Z2 đều >= 60 phút có đủ cả Watt và HR để đo độ trôi Pw:HR.',
+    profileTitle: 'Hồ sơ Công suất 4 Điểm (90 ngày)',
+    profileSub: 'Đỉnh thực tế từ Power Meter (5 giây, 1 phút, 5 phút, 20 phút) để tìm điểm nghẽn thể lực.',
+    profilePhenotypes: {
+      puncheur_sprinter: 'Puncheur / Bứt tốc (Trần VO2 tốt, cần tăng sức bền ngưỡng)',
+      all_rounder: 'Cân bằng Toàn diện (All-Rounder)',
+      diesel_tt: 'Bền bỉ Đường trường / TT (Ngưỡng cao, cần mở trần VO2max)',
+      unknown: 'Cần thêm nỗ lực 5p & 20p có Power Meter',
+    },
+    profileLabels: {
+      s5: '5 giây (Sprint)',
+      m1: '1 phút (Kỵ khí)',
+      m5: '5 phút (VO2max)',
+      m20: '20 phút (Ngưỡng)',
+    },
+    fitImportTitle: 'Nhập file buổi đạp (.FIT / .TCX / .GPX)',
+    fitImportSub: 'Đọc trực tiếp chuỗi 1 giây từ Power Meter, nhịp tim và guồng chân ngay trên máy, tự gộp trùng đa app.',
+    fitImportBtn: 'Chọn file .FIT / .TCX / .GPX',
+    fitImportBusy: 'Đang phân tích dữ liệu...',
+    fitImportReceipt: 'Đã nhập {added} buổi mới (nâng cấp {replaced} buổi, bỏ qua {skipped} file trùng).',
+    fitImportError: 'Không đọc được một hoặc nhiều file. Hãy kiểm tra đúng định dạng .fit, .tcx hoặc .gpx.',
+    fitGuideMagene: 'Magene C606: mở app OnelapFit -> Tôi -> Hoạt động -> chọn buổi -> Chia sẻ tệp FIT rồi chọn lưu hoặc mở trực tiếp tại đây.',
+    fitGuidePlatforms: 'Garmin, Wahoo, MyWhoosh, Zwift: xuất file .FIT/.TCX và chọn nhiều file cùng lúc.',
+    ridesLedgerTitle: 'Các buổi đã nhập ({n})',
+    ridesLedgerEmpty: 'Chưa có file buổi đạp nào. Nhập file .FIT để mở khoá phân tích CTL, Pw:HR và Hồ sơ công suất.',
+    rideSourceLabels: {
+      fit_file: 'File .FIT',
+      tcx_file: 'File .TCX',
+      gpx_file: 'File .GPX',
+      strava: 'Strava (7d)',
+      manual: 'Ghi tay',
+    },
+    upcomingSyncTitle: 'Sắp mở rộng đồng bộ trực tiếp',
+    upcomingSyncBody: 'Intervals.icu hai chiều (tự đẩy bài tập vào MyWhoosh, Zwift, Garmin, Wahoo), Garmin Connect và Wahoo Cloud.',
   },
 };

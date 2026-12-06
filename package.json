@@ -13,10 +13,12 @@
     "sync:emails": "node scripts/sync-supabase-emails.mjs",
     "sync:emails:dry": "node scripts/sync-supabase-emails.mjs --dry-run",
     "test:sync-emails": "node scripts/test-sync-supabase-emails.mjs",
+    "test:engine": "node scripts/test-endurance-engine.mjs",
     "audit": "node scripts/audit-ui-copy.mjs && node scripts/build-emails.mjs --check"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
+    "fit-file-parser": "^6.2.11",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

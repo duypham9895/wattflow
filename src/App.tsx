@@ -383,6 +383,8 @@ function WattFlowActiveShell() {
                 isActive={route.tab === 'progress'}
                 view={route.progressView}
                 onChangeView={handleChangeProgressView}
+                onGoToToday={() => handleSelectTab('today')}
+                onGoToZones={() => handleSelectTab('zones')}
               />
             </Suspense>
           </div>
