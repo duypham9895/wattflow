@@ -28,12 +28,19 @@ import type {
   PlannedDay,
   PlannedWeek,
   RainOverrideMode,
+  RideActivity,
   UserProfile,
   WattFlowDataV2,
   WeightEntry,
   WorkoutLog,
 } from '../types/wattflow';
 import { getTodayVN } from '../utils/dates';
+import { runRiderDiagnostics, type DiagnosticSummary } from '../utils/diagnostics';
+import {
+  computeBanisterTrimpTssEquiv,
+  computePowerTss,
+  deduplicateActivities,
+} from '../utils/rideAnalytics';
 import {
   clearCloudCacheMeta,
   clearLocalUserData,
@@ -45,8 +52,10 @@ import {
   loadInitialLocalState,
   readCloudCacheMeta,
   parseTrainingPrefs,
+  sanitizeRideActivities,
   sanitizeV2Data,
   serializeTrainingPrefs,
+  VALID_CYCLE_TYPES,
   V2_STORAGE_KEY,
   writeCloudCacheMeta,
 } from './storageMigration';
@@ -158,6 +167,7 @@ interface WattFlowContextValue {
   totalRidesCount: number;
   completionPercent: number;
   weeklyStreak: number;
+  diagnostics: DiagnosticSummary;
   stravaToast: string | null;
   enterGuestMode: () => void;
   openAuthGate: () => void;
@@ -192,6 +202,12 @@ interface WattFlowContextValue {
   updateProfile: (patch: Partial<UserProfile>) => void;
   connectStrava: () => Promise<{ ok: boolean; error?: string }>;
   syncStravaNow: () => Promise<{ ok: boolean; syncedCount?: number; error?: string }>;
+  importRideActivities: (incoming: RideActivity[]) => {
+    addedCount: number;
+    replacedCount: number;
+    skippedDuplicates: number;
+  };
+  deleteRideActivity: (id: string) => void;
   clearStravaToast: () => void;
   exportBackupJson: (lang: Language) => void;
   importBackupJson: (rawText: string) => { ok: true; lang?: Language } | { ok: false };
@@ -217,10 +233,28 @@ function readLocalTrainingPrefsFallback(targetEmail?: string): ReturnType<typeof
   }
 }
 
+function readLocalActivitiesFallback(targetEmail?: string): RideActivity[] {
+  try {
+    const raw = localStorage.getItem(V2_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = sanitizeV2Data(JSON.parse(raw));
+    if (!parsed) return [];
+    const localEmail = parsed.profile.email?.trim().toLowerCase();
+    const cloudEmail = targetEmail?.trim().toLowerCase();
+    if (localEmail && cloudEmail && localEmail !== cloudEmail) {
+      return [];
+    }
+    return sanitizeRideActivities(parsed.activities ?? []);
+  } catch {
+    return [];
+  }
+}
+
 function mapBootstrapToV2(
   res: BootstrapResponse,
   fallbackEmail?: string,
   prevLogs?: Record<string, WorkoutLog>,
+  prevActivities?: RideActivity[],
 ): WattFlowDataV2 {
   const p = res.profile;
   const resolvedEmail = (p.email as string) || fallbackEmail;
@@ -263,23 +297,30 @@ function mapBootstrapToV2(
     onboarded: Boolean(p.onboarded),
   };
 
-  const cycles: CycleRecord[] = (res.cycles || []).map((c) => ({
-    id: String(c.id),
-    nameVi: String(c.name_vi),
-    nameEn: String(c.name_en),
-    type: c.type as CycleType,
-    startDate: String(c.start_date),
-    totalWeeks: Number(c.total_weeks) || 16,
-    isRepeating: Boolean(c.is_repeating),
-    startWeightKg: Number(c.start_weight) || 70,
-    targetWeightKg: Number(c.target_weight) || 66,
-    status: (c.status as CycleRecord['status']) || 'active',
-    customSwaps: (c.custom_swaps_json as CycleRecord['customSwaps']) ?? {
+  const cycles: CycleRecord[] = (res.cycles || []).map((c) => {
+    const rawSwaps = (c.custom_swaps_json as CycleRecord['customSwaps']) ?? {
       swappedPairs: [],
       rainOverrides: {},
-    },
-    summary: c.summary_json as CycleRecord['summary'] | undefined,
-  }));
+    };
+    const override = rawSwaps.cycleTypeOverride;
+    const resolvedType = VALID_CYCLE_TYPES.includes(override as CycleType)
+      ? (override as CycleType)
+      : (c.type as CycleType);
+    return {
+      id: String(c.id),
+      nameVi: String(c.name_vi),
+      nameEn: String(c.name_en),
+      type: resolvedType,
+      startDate: String(c.start_date),
+      totalWeeks: Number(c.total_weeks) || 16,
+      isRepeating: Boolean(c.is_repeating),
+      startWeightKg: Number(c.start_weight) || 70,
+      targetWeightKg: Number(c.target_weight) || 66,
+      status: (c.status as CycleRecord['status']) || 'active',
+      customSwaps: rawSwaps,
+      summary: c.summary_json as CycleRecord['summary'] | undefined,
+    };
+  });
 
   if (cycles.length === 0) {
     cycles.push(
@@ -334,6 +375,12 @@ function mapBootstrapToV2(
     labelKey: 'custom',
   }));
 
+  const preservedActivities = sanitizeRideActivities(
+    prevActivities && prevActivities.length > 0
+      ? prevActivities
+      : readLocalActivitiesFallback(resolvedEmail),
+  );
+
   return {
     version: 2,
     profile,
@@ -342,6 +389,7 @@ function mapBootstrapToV2(
     logs,
     ftpHistory,
     weightHistory,
+    activities: preservedActivities,
     stravaConnected: Boolean(res.stravaConnected),
     stravaLastSyncedAt: res.stravaLastSyncedAt ?? null,
   };
@@ -534,6 +582,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
           json,
           activeSession.user.email,
           hasMatchingLocalCache ? dataRef.current.logs : undefined,
+          hasMatchingLocalCache ? dataRef.current.activities : undefined,
         );
 
         if (
@@ -549,10 +598,15 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
             const keepActiveCycle = mapped.cycles.some(
               (c) => c.id === prev.activeCycleId,
             );
+            const mergedActivities = deduplicateActivities(
+              sanitizeRideActivities(prev.activities ?? []),
+              mapped.activities ?? [],
+            ).merged;
             return {
               ...mapped,
               activeCycleId: keepActiveCycle ? prev.activeCycleId : mapped.activeCycleId,
               logs: mergedLogs,
+              activities: mergedActivities,
             };
           });
         } else {
@@ -823,6 +877,30 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   const weeklyStreak = useMemo(
     () => computeWeeklyStreak(weeks, data.logs, activeCycle.id, todayIso),
     [weeks, data.logs, activeCycle.id, todayIso],
+  );
+
+  const diagnostics = useMemo(
+    () =>
+      runRiderDiagnostics({
+        activities: data.activities ?? [],
+        logs: data.logs,
+        weeks,
+        profile: data.profile,
+        latestFtp,
+        currentWeightKg,
+        activeCycle,
+        todayIso,
+      }),
+    [
+      data.activities,
+      data.logs,
+      weeks,
+      data.profile,
+      latestFtp,
+      currentWeightKg,
+      activeCycle,
+      todayIso,
+    ],
   );
 
   // Cloud DB sync helper (queues writes during pre-session instant-boot window, otherwise fires directly)
@@ -1166,7 +1244,27 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
           status: 'active',
           custom_swaps_json: newCycle.customSwaps,
         });
-        if (insertErr) throw insertErr;
+        if (insertErr) {
+          // Graceful fallback when live Supabase schema check constraint has not added endurance_build_12w yet
+          const { error: fallbackErr } = await client.from('cycles').insert({
+            id: newCycle.id,
+            user_id: userId,
+            name_vi: newCycle.nameVi,
+            name_en: newCycle.nameEn,
+            type: 'performance_12w',
+            start_date: newCycle.startDate,
+            total_weeks: newCycle.totalWeeks,
+            is_repeating: newCycle.isRepeating,
+            start_weight: newCycle.startWeightKg,
+            target_weight: newCycle.targetWeightKg,
+            status: 'active',
+            custom_swaps_json: {
+              ...newCycle.customSwaps,
+              cycleTypeOverride: newCycle.type,
+            },
+          });
+          if (fallbackErr) throw fallbackErr;
+        }
       });
     },
     [
@@ -1253,7 +1351,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
           // Graceful fallback when live Supabase schema has not yet added training_prefs_json
           await client.from('profiles').upsert(baseProfileRow);
         }
-        await client.from('cycles').insert({
+        const { error: cycleInsertErr } = await client.from('cycles').insert({
           id: newCycle.id,
           user_id: userId,
           name_vi: newCycle.nameVi,
@@ -1267,6 +1365,25 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
           status: 'active',
           custom_swaps_json: newCycle.customSwaps,
         });
+        if (cycleInsertErr) {
+          await client.from('cycles').insert({
+            id: newCycle.id,
+            user_id: userId,
+            name_vi: newCycle.nameVi,
+            name_en: newCycle.nameEn,
+            type: 'performance_12w',
+            start_date: newCycle.startDate,
+            total_weeks: newCycle.totalWeeks,
+            is_repeating: newCycle.isRepeating,
+            start_weight: newCycle.startWeightKg,
+            target_weight: newCycle.targetWeightKg,
+            status: 'active',
+            custom_swaps_json: {
+              ...newCycle.customSwaps,
+              cycleTypeOverride: newCycle.type,
+            },
+          });
+        }
         await client.from('weight_logs').upsert(
           {
             user_id: userId,
@@ -1454,12 +1571,13 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         syncedCount: number;
         lastSyncedAt?: string;
         updatedLogs?: Array<Record<string, unknown>>;
+        transientActivities?: Array<Record<string, unknown>>;
       };
-      if (Array.isArray(json.updatedLogs)) {
-        localMutationVersionRef.current += 1;
-        setData((prev) => {
-          const nextLogs = { ...prev.logs };
-          for (const row of json.updatedLogs!) {
+      localMutationVersionRef.current += 1;
+      setData((prev) => {
+        const nextLogs = { ...prev.logs };
+        if (Array.isArray(json.updatedLogs)) {
+          for (const row of json.updatedLogs) {
             const cid = String(row.cycle_id);
             const date = String(row.workout_date);
             const key = makeLogKey(cid, date);
@@ -1480,14 +1598,108 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
               calories: row.calories ? Number(row.calories) : existing.calories,
             };
           }
-          return {
-            ...prev,
-            logs: nextLogs,
-            stravaConnected: true,
-            stravaLastSyncedAt: json.lastSyncedAt ?? new Date().toISOString(),
-          };
-        });
-      }
+        }
+
+        const ftpSorted = [...prev.ftpHistory].sort((a, b) => a.date.localeCompare(b.date));
+        const currentFtp = ftpSorted.length > 0 ? ftpSorted[ftpSorted.length - 1].watts : null;
+        const incomingTransient: RideActivity[] = [];
+        if (Array.isArray(json.transientActivities)) {
+          for (const raw of json.transientActivities) {
+            const movingSec = Number(raw.movingSec) || 0;
+            const hasPowerMeter = Boolean(raw.hasPowerMeter);
+            const np = raw.normalizedPower ? Number(raw.normalizedPower) : null;
+            const avgHr = raw.avgHr ? Number(raw.avgHr) : null;
+            const isIndoor = Boolean(raw.isIndoor);
+            const effFtp =
+              isIndoor &&
+              prev.profile.rideMode === 'hybrid' &&
+              prev.profile.indoorFtp &&
+              prev.profile.indoorFtp >= 50
+                ? prev.profile.indoorFtp
+                : currentFtp;
+
+            let tss: number | null = null;
+            let intensityFactor: number | null = null;
+            let tssSource: RideActivity['tssSource'] = 'estimated';
+            if (hasPowerMeter && np && effFtp && effFtp >= 50 && movingSec > 0) {
+              const pt = computePowerTss(movingSec, np, effFtp);
+              tss = pt.tss;
+              intensityFactor = pt.intensityFactor;
+              tssSource = 'power';
+            } else if (avgHr && avgHr > 40 && movingSec > 0) {
+              tss = computeBanisterTrimpTssEquiv({
+                durationMin: movingSec / 60,
+                avgHr,
+                restingHr: prev.profile.restingHr,
+                maxHr: prev.profile.maxHr,
+                lthr: prev.profile.lthr,
+                gender: prev.profile.gender,
+              });
+              tssSource = 'hr_trimp';
+            } else if (movingSec > 0) {
+              tss = Math.max(5, Math.round((movingSec / 3600) * 45));
+            }
+
+            const avgWatts = raw.avgWatts ? Number(raw.avgWatts) : null;
+            const vi =
+              hasPowerMeter && np && avgWatts && avgWatts > 10
+                ? Number((np / avgWatts).toFixed(2))
+                : null;
+            const ef =
+              hasPowerMeter && np && avgHr && avgHr > 40
+                ? Number((np / avgHr).toFixed(2))
+                : null;
+
+            incomingTransient.push({
+              id: String(raw.id),
+              source: 'strava',
+              externalId: typeof raw.externalId === 'string' ? raw.externalId : undefined,
+              name: String(raw.name ?? 'Strava Ride'),
+              startTimeIso: String(raw.startTimeIso),
+              workoutDate: String(raw.workoutDate),
+              isIndoor,
+              durationSec: Number(raw.durationSec) || movingSec,
+              movingSec,
+              distanceKm: raw.distanceKm !== null && raw.distanceKm !== undefined ? Number(raw.distanceKm) : null,
+              elevationGainM:
+                raw.elevationGainM !== null && raw.elevationGainM !== undefined
+                  ? Number(raw.elevationGainM)
+                  : null,
+              avgWatts,
+              normalizedPower: np,
+              maxWatts: raw.maxWatts ? Number(raw.maxWatts) : null,
+              hasPowerMeter,
+              kilojoules: raw.kilojoules ? Number(raw.kilojoules) : null,
+              avgHr,
+              maxHr: raw.maxHr ? Number(raw.maxHr) : null,
+              avgCadence: raw.avgCadence ? Number(raw.avgCadence) : null,
+              tss,
+              tssSource,
+              intensityFactor,
+              variabilityIndex: vi,
+              efficiencyFactor: ef,
+              aerobicDecouplingPct: null,
+              stravaTransientExpiresAt:
+                typeof raw.stravaTransientExpiresAt === 'string'
+                  ? raw.stravaTransientExpiresAt
+                  : null,
+            });
+          }
+        }
+
+        const deduped = deduplicateActivities(
+          sanitizeRideActivities(prev.activities ?? []),
+          incomingTransient,
+        );
+
+        return {
+          ...prev,
+          logs: nextLogs,
+          activities: deduped.merged,
+          stravaConnected: true,
+          stravaLastSyncedAt: json.lastSyncedAt ?? new Date().toISOString(),
+        };
+      });
       return { ok: true, syncedCount: json.syncedCount ?? 0 };
     } catch {
       return { ok: false, error: 'network_error' };
@@ -1495,6 +1707,138 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
   const clearStravaToast = useCallback(() => setStravaToast(null), []);
+
+  const importRideActivities = useCallback(
+    (incoming: RideActivity[]) => {
+      const existing = sanitizeRideActivities(dataRef.current.activities ?? []);
+      const res = deduplicateActivities(existing, incoming);
+      localMutationVersionRef.current += 1;
+
+      const cycleStart = activeCycle.startDate;
+      const cycleEndDate = new Date(Date.parse(`${cycleStart}T00:00:00Z`) + Math.max(1, activeCycle.totalWeeks) * 7 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+
+      const touchedLogs: WorkoutLog[] = [];
+      setData((prev) => {
+        const nextLogs = { ...prev.logs };
+        for (const act of incoming) {
+          if (act.workoutDate < cycleStart || act.workoutDate >= cycleEndDate) continue;
+          const key = makeLogKey(activeCycle.id, act.workoutDate);
+          const cur = nextLogs[key] ?? {
+            cycleId: activeCycle.id,
+            workoutDate: act.workoutDate,
+            completed: true,
+            checklist: {},
+          };
+          const updated: WorkoutLog = {
+            ...cur,
+            completed: true,
+            completedAt: cur.completedAt ?? act.startTimeIso,
+            durationMin: Math.max(1, Math.round(act.movingSec / 60)) || cur.durationMin,
+            distanceKm: act.distanceKm ?? cur.distanceKm,
+            avgHr: act.avgHr ?? cur.avgHr,
+            avgWatts: act.hasPowerMeter ? (act.avgWatts ?? cur.avgWatts) : cur.avgWatts,
+            calories: act.kilojoules ?? cur.calories,
+          };
+          nextLogs[key] = updated;
+          touchedLogs.push(updated);
+        }
+        return {
+          ...prev,
+          logs: nextLogs,
+          activities: res.merged,
+        };
+      });
+
+      syncSupabaseRow(async (userId) => {
+        const client = getSupabaseClient()!;
+        for (const l of touchedLogs) {
+          await client.from('workout_logs').upsert(
+            {
+              user_id: userId,
+              cycle_id: l.cycleId,
+              workout_date: l.workoutDate,
+              completed: true,
+              duration_min: l.durationMin ?? null,
+              distance_km: l.distanceKm ?? null,
+              avg_hr: l.avgHr ?? null,
+              avg_watts: l.avgWatts ?? null,
+              calories: l.calories ?? null,
+            },
+            { onConflict: 'user_id,cycle_id,workout_date' },
+          );
+        }
+        // Store user-uploaded (.fit/.tcx/.gpx) rides if ride_activities table exists; ignore gracefully if un-migrated
+        const nonStrava = incoming.filter((a) => a.source !== 'strava');
+        if (nonStrava.length > 0) {
+          await client
+            .from('ride_activities')
+            .upsert(
+              nonStrava.map((a) => ({
+                id: a.id,
+                user_id: userId,
+                source: a.source,
+                external_id: a.externalId ?? null,
+                name: a.name,
+                start_time_iso: a.startTimeIso,
+                workout_date: a.workoutDate,
+                is_indoor: a.isIndoor,
+                duration_sec: a.durationSec,
+                moving_sec: a.movingSec,
+                distance_km: a.distanceKm ?? null,
+                elevation_gain_m: a.elevationGainM ?? null,
+                avg_watts: a.avgWatts ?? null,
+                normalized_power: a.normalizedPower ?? null,
+                max_watts: a.maxWatts ?? null,
+                has_power_meter: a.hasPowerMeter,
+                kilojoules: a.kilojoules ?? null,
+                avg_hr: a.avgHr ?? null,
+                max_hr: a.maxHr ?? null,
+                avg_cadence: a.avgCadence ?? null,
+                tss: a.tss ?? null,
+                tss_source: a.tssSource,
+                intensity_factor: a.intensityFactor ?? null,
+                variability_index: a.variabilityIndex ?? null,
+                efficiency_factor: a.efficiencyFactor ?? null,
+                aerobic_decoupling_pct: a.aerobicDecouplingPct ?? null,
+                peaks_json: a.peaks ?? null,
+                power_zone_sec_json: a.powerZoneSec ?? null,
+                phys_zone_sec_json: a.physZoneSec ?? null,
+              })),
+            )
+            .then(() => {}, () => {});
+        }
+      });
+
+      return {
+        addedCount: res.addedCount,
+        replacedCount: res.replacedCount,
+        skippedDuplicates: res.skippedDuplicates,
+      };
+    },
+    [activeCycle.id, activeCycle.startDate, activeCycle.totalWeeks, syncSupabaseRow],
+  );
+
+  const deleteRideActivity = useCallback(
+    (id: string) => {
+      localMutationVersionRef.current += 1;
+      setData((prev) => ({
+        ...prev,
+        activities: (prev.activities ?? []).filter((a) => a.id !== id),
+      }));
+      syncSupabaseRow(async (userId) => {
+        const client = getSupabaseClient()!;
+        await client
+          .from('ride_activities')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', userId)
+          .then(() => {}, () => {});
+      });
+    },
+    [syncSupabaseRow],
+  );
 
   const exportBackupJson = useCallback(
     (lang: Language) => {
@@ -1582,6 +1926,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       totalRidesCount,
       completionPercent,
       weeklyStreak,
+      diagnostics,
       stravaToast,
       enterGuestMode,
       openAuthGate,
@@ -1604,6 +1949,8 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       updateProfile,
       connectStrava,
       syncStravaNow,
+      importRideActivities,
+      deleteRideActivity,
       clearStravaToast,
       exportBackupJson,
       importBackupJson,
@@ -1626,6 +1973,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       totalRidesCount,
       completionPercent,
       weeklyStreak,
+      diagnostics,
       stravaToast,
       enterGuestMode,
       openAuthGate,
@@ -1648,6 +1996,8 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       updateProfile,
       connectStrava,
       syncStravaNow,
+      importRideActivities,
+      deleteRideActivity,
       clearStravaToast,
       exportBackupJson,
       importBackupJson,

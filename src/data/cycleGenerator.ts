@@ -20,6 +20,7 @@ import type {
 } from '../types/wattflow';
 import { addDays, diffDays } from '../utils/dates';
 import { calcWPerKg } from '../utils/physiology';
+import { buildWorkoutBlocks } from '../utils/workoutBlocks';
 
 export const CYCLE_DEFAULTS: Record<
   CycleType,
@@ -55,6 +56,12 @@ export const CYCLE_DEFAULTS: Record<
     nameVi: 'Nâng FTP & Gran Fondo 12 Tuần',
     nameEn: '12-Week Power & Gran Fondo',
   },
+  endurance_build_12w: {
+    totalWeeks: 12,
+    isRepeating: false,
+    nameVi: 'Xây Sức Bền & Thể Lực 12 Tuần',
+    nameEn: '12-Week Endurance & Fitness Build',
+  },
 };
 
 export function makeLogKey(cycleId: string, workoutDate: string): string {
@@ -81,6 +88,12 @@ export function getPhaseForWeek(cycleType: CycleType, weekNumber: number): Phase
     if (weekNumber <= 8) return 3;
     return 4;
   }
+  if (cycleType === 'endurance_build_12w') {
+    if (weekNumber <= 4) return 1;
+    if (weekNumber <= 8) return 2;
+    if (weekNumber <= 10) return 3;
+    return 4;
+  }
   return 2; // maintenance_4w steady aerobic
 }
 
@@ -98,7 +111,9 @@ export function isFtpTestWeek(cycleType: CycleType, weekNumber: number): boolean
   if (cycleType === 'base_cut_16w') return weekNumber === 1 || weekNumber === 9 || weekNumber === 16;
   if (cycleType === 'cut_8w') return weekNumber === 1 || weekNumber === 8;
   if (cycleType === 'cut_12w') return weekNumber === 1 || weekNumber === 12;
-  if (cycleType === 'performance_12w') return weekNumber === 1 || weekNumber === 7 || weekNumber === 12;
+  if (cycleType === 'performance_12w' || cycleType === 'endurance_build_12w') {
+    return weekNumber === 1 || weekNumber === 7 || weekNumber === 12;
+  }
   return false;
 }
 
@@ -490,10 +505,12 @@ function buildRidingTemplate(
 
   const useVo2 =
     (cycleType === 'base_cut_16w' && (weekNumber === 11 || weekNumber === 14)) ||
-    (cycleType === 'performance_12w' && weekNumber % 3 === 0);
+    (cycleType === 'performance_12w' && weekNumber % 3 === 0) ||
+    (cycleType === 'endurance_build_12w' && (weekNumber === 9 || weekNumber === 11));
   const useThreshold =
     (cycleType === 'base_cut_16w' && weekNumber >= 10) ||
     (cycleType === 'performance_12w' && weekNumber >= 5) ||
+    (cycleType === 'endurance_build_12w' && weekNumber >= 6) ||
     (cycleType === 'cut_12w' && weekNumber >= 9);
 
   if (dayType === 'outdoor') {
@@ -560,8 +577,19 @@ function buildRidingTemplate(
     }
 
     if (role === 'long_outdoor') {
-      const isGranFondo = cycleType === 'performance_12w' && !isDeload;
-      const baseLongMin = isDeload ? 55 : isGranFondo ? 135 : weekNumber >= 9 ? 105 : 90;
+      const isGranFondo =
+        (cycleType === 'performance_12w' || cycleType === 'endurance_build_12w') && !isDeload;
+      const baseLongMin = isDeload
+        ? 55
+        : cycleType === 'performance_12w'
+          ? 135
+          : cycleType === 'endurance_build_12w'
+            ? weekNumber >= 5
+              ? 120
+              : 105
+            : weekNumber >= 9
+              ? 105
+              : 90;
       const durationMin = scaleDuration(
         baseLongMin,
         dayOfWeek,
@@ -747,7 +775,7 @@ function buildRidingTemplate(
     role === 'long_outdoor'
       ? isDeload
         ? 55
-        : cycleType === 'performance_12w'
+        : cycleType === 'performance_12w' || cycleType === 'endurance_build_12w'
           ? 120
           : 90
       : isDeload
@@ -794,13 +822,14 @@ export function generateCycle(
       ? addDays(cycle.startDate, (loopIndex - 1) * cycle.totalWeeks * 7)
       : cycle.startDate;
 
+  const effectiveCycleType: CycleType = cycle.customSwaps.cycleTypeOverride ?? cycle.type;
   const weeks: PlannedWeek[] = [];
   const totalWeeks = Math.max(1, cycle.totalWeeks);
 
   for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber += 1) {
-    const phase = getPhaseForWeek(cycle.type, weekNumber);
-    const isDeload = isDeloadWeek(cycle.type, weekNumber, profile.deloadCadence);
-    const hasFtpTest = isFtpTestWeek(cycle.type, weekNumber);
+    const phase = getPhaseForWeek(effectiveCycleType, weekNumber);
+    const isDeload = isDeloadWeek(effectiveCycleType, weekNumber, profile.deloadCadence);
+    const hasFtpTest = isFtpTestWeek(effectiveCycleType, weekNumber);
     const weekStartIso = addDays(effectiveStartDate, (weekNumber - 1) * 7);
     const weekEndIso = addDays(weekStartIso, 6);
     const targetWeight = Number(
@@ -914,7 +943,7 @@ export function generateCycle(
         dtype,
         d,
         role,
-        cycle.type,
+        effectiveCycleType,
         weekNumber,
         isDeload,
         hasFtpTest,
@@ -997,6 +1026,24 @@ export function generateCycle(
           };
         }
 
+        const builtBlocks =
+          slot.type === 'rest'
+            ? null
+            : buildWorkoutBlocks({
+                archetype: slot.archetype,
+                durationMin: slot.durationMin,
+                weekNumber,
+                isDeload,
+                baselineVolume: profile.baselineVolume,
+              });
+        const resolvedIndoorInstruction =
+          slot.type === 'indoor' &&
+          profile.indoorApp !== 'MyWhoosh' &&
+          profile.indoorApp !== 'Zwift' &&
+          builtBlocks?.summaryText
+            ? `${profile.indoorApp}: ${builtBlocks.summaryText}`
+            : slot.indoorInstruction;
+
         return {
           dayKey: `w${weekNumber}-d${dayOfWeek}` as DayKey,
           cycleId: cycle.id,
@@ -1010,7 +1057,7 @@ export function generateCycle(
           timeWindow: slot.timeWindow,
           durationMin: slot.durationMin,
           distanceKm: slot.distanceKm,
-          indoorInstruction: slot.indoorInstruction,
+          indoorInstruction: resolvedIndoorInstruction,
           myWhooshSessionIndex: slot.myWhooshSessionIndex,
           powerZones: slot.powerZones,
           hrZones: slot.hrZones,
@@ -1021,6 +1068,10 @@ export function generateCycle(
           rainMode,
           wheelSwapBanner: wheelBanners[dayOfWeek],
           checklistKeys: slot.checklistKeys,
+          plannedBlocks: builtBlocks?.blocks,
+          plannedIf: builtBlocks?.plannedIf,
+          plannedTss: builtBlocks?.plannedTss,
+          progressionLevel: builtBlocks?.progressionLevel,
         };
       },
     );

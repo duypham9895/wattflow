@@ -165,6 +165,7 @@ export function ZonesTab() {
 
   const isMaint = activeCycle.type === 'maintenance_4w';
   const isPerf = activeCycle.type === 'performance_12w';
+  const isEndurance = activeCycle.type === 'endurance_build_12w';
   const hasDistinctIndoorFtp =
     data.profile.sensorTier === 'power' &&
     data.profile.rideMode === 'hybrid' &&
@@ -179,8 +180,8 @@ export function ZonesTab() {
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
 
   // Contiguous visual ranges use shared boundaries; the reference rows retain
-  // their prescribed ranges. Z5 continues beyond this finite 120% display cap.
-  const powerSpectrumEdges = [0, 55, 75, 87, 93, 105, 120];
+  // their prescribed ranges. Z7 continues beyond this finite 175% display cap.
+  const powerSpectrumEdges = [0, 55, 75, 87, 94, 105, 120, 150, 175];
   const powerSection = (
     <section key="power" aria-labelledby="power-zones-heading" className="space-y-4 border-t border-[var(--rule)] pt-5">
       <div className="space-y-3">
@@ -231,7 +232,7 @@ export function ZonesTab() {
       <figure aria-labelledby="power-spectrum-caption" className="space-y-2">
         <figcaption id="power-spectrum-caption" className="flex flex-wrap justify-between gap-2 text-[13px] text-[var(--text-secondary)]">
           <span>{t.zones.spectrumTitle}</span>
-          <span className="tabular-nums">0–120% FTP · Z5 →</span>
+          <span className="tabular-nums">0–175% FTP · Z7 →</span>
         </figcaption>
         <div aria-hidden="true" className="flex h-7 w-full overflow-hidden rounded-lg">
           {POWER_ZONES.map((zone, index) => (
@@ -240,7 +241,7 @@ export function ZonesTab() {
               className="min-w-0"
               style={{
                 backgroundColor: zone.color,
-                width: `${((powerSpectrumEdges[index + 1] - powerSpectrumEdges[index]) / 120) * 100}%`,
+                width: `${((powerSpectrumEdges[index + 1] - powerSpectrumEdges[index]) / 175) * 100}%`,
               }}
             />
           ))}
@@ -669,7 +670,9 @@ export function ZonesTab() {
               ? t.zones.nutritionSubMaint
               : isPerf
                 ? t.zones.nutritionSubPerf
-                : t.zones.nutritionSubCut}
+                : isEndurance
+                  ? t.zones.nutritionSubEndurance
+                  : t.zones.nutritionSubCut}
           </p>
         </div>
 
@@ -732,10 +735,12 @@ export function ZonesTab() {
               ? t.zones.deficitNoteMaint
               : isPerf
                 ? t.zones.deficitNotePerf
-                : t.zones.deficitNoteCutDynamic.replace(
-                    '{kcal}',
-                    String(Math.abs(nutrition.deltaCalories)),
-                  )}
+                : isEndurance
+                  ? t.zones.deficitNoteEndurance
+                  : t.zones.deficitNoteCutDynamic.replace(
+                      '{kcal}',
+                      String(Math.abs(nutrition.deltaCalories)),
+                    )}
           </p>
           <p>{t.zones.proteinNote}</p>
         </div>

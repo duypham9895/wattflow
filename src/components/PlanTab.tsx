@@ -158,15 +158,22 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
               c.startDate,
               Math.max(1, c.totalWeeks) * 7 - 1,
             );
+            const isNonCutCycle =
+              c.type === 'endurance_build_12w' ||
+              (c.type === 'performance_12w' && c.startWeightKg === c.targetWeightKg);
             const metaText = c.isRepeating
               ? t.plan.seasonMetaRepeating
                   .replace('{start}', formatDateFull(c.startDate, lang))
                   .replace('{weight}', c.targetWeightKg.toFixed(1))
-              : t.plan.seasonMetaFixed
-                  .replace('{start}', formatDateFull(c.startDate, lang))
-                  .replace('{end}', formatDateFull(cEndDate, lang))
-                  .replace('{from}', c.startWeightKg.toFixed(1))
-                  .replace('{to}', c.targetWeightKg.toFixed(1));
+              : isNonCutCycle
+                ? t.plan.seasonMetaEndurance
+                    .replace('{start}', formatDateFull(c.startDate, lang))
+                    .replace('{end}', formatDateFull(cEndDate, lang))
+                : t.plan.seasonMetaFixed
+                    .replace('{start}', formatDateFull(c.startDate, lang))
+                    .replace('{end}', formatDateFull(cEndDate, lang))
+                    .replace('{from}', c.startWeightKg.toFixed(1))
+                    .replace('{to}', c.targetWeightKg.toFixed(1));
             return (
               <button
                 key={c.id}
@@ -308,6 +315,14 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                   (sum, d) => sum + d.durationMin,
                   0,
                 );
+                const plannedWeekTss = ridingDays.reduce(
+                  (sum, d) => sum + (d.plannedTss ?? 0),
+                  0,
+                );
+                const showTargetWeight =
+                  activeCycle.startWeightKg !== activeCycle.targetWeightKg &&
+                  activeCycle.type !== 'endurance_build_12w' &&
+                  activeCycle.type !== 'maintenance_4w';
                 const doneInWeek = ridingDays.filter(
                   (d) => getLog(d.date).completed,
                 ).length;
@@ -359,10 +374,23 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                           <p className="tabular-nums mt-0.5 text-[13px] text-[var(--text-secondary)]">
                             {formatDateRange(week.startDate, week.endDate, lang)} ·{' '}
                             {formatTotalDuration(plannedMinutes)} ({ridingDays.length}{' '}
-                            {t.plan.filters.ridesShort}) ·{' '}
-                            <span className="whitespace-nowrap">
-                              {t.plan.targetWeightLabel} {week.targetWeightKg.toFixed(1)} kg
-                            </span>
+                            {t.plan.filters.ridesShort})
+                            {plannedWeekTss > 0 && (
+                              <>
+                                {' · '}
+                                <span className="whitespace-nowrap">
+                                  ~{plannedWeekTss} {t.plan.weeklyTssShort}
+                                </span>
+                              </>
+                            )}
+                            {showTargetWeight && (
+                              <>
+                                {' · '}
+                                <span className="whitespace-nowrap">
+                                  {t.plan.targetWeightLabel} {week.targetWeightKg.toFixed(1)} kg
+                                </span>
+                              </>
+                            )}
                           </p>
                         </div>
                       </div>

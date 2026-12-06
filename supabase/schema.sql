@@ -32,7 +32,7 @@ create table if not exists public.cycles (
   user_id uuid not null references auth.users (id) on delete cascade,
   name_vi text not null,
   name_en text not null,
-  type text not null check (type in ('base_cut_16w', 'cut_8w', 'cut_12w', 'maintenance_4w', 'performance_12w')),
+  type text not null check (type in ('base_cut_16w', 'cut_8w', 'cut_12w', 'maintenance_4w', 'performance_12w', 'endurance_build_12w')),
   start_date date not null,
   total_weeks integer not null default 16 check (total_weeks between 1 and 52),
   is_repeating boolean not null default false,
@@ -101,6 +101,42 @@ create table if not exists public.strava_connections (
   updated_at timestamptz not null default now()
 );
 
+-- 7. User-uploaded ride telemetry (.FIT / .TCX / .GPX only; excludes Strava per Strava API Policy §5.5)
+create table if not exists public.ride_activities (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  source text not null check (source in ('fit_file', 'tcx_file', 'gpx_file', 'manual')),
+  external_id text,
+  name text not null,
+  start_time_iso timestamptz not null,
+  workout_date date not null,
+  is_indoor boolean not null default false,
+  duration_sec integer not null,
+  moving_sec integer not null,
+  distance_km numeric(6,2),
+  elevation_gain_m integer,
+  avg_watts integer,
+  normalized_power integer,
+  max_watts integer,
+  has_power_meter boolean not null default false,
+  kilojoules integer,
+  avg_hr integer,
+  max_hr integer,
+  avg_cadence integer,
+  tss integer,
+  tss_source text not null default 'estimated',
+  intensity_factor numeric(4,2),
+  variability_index numeric(4,2),
+  efficiency_factor numeric(5,2),
+  aerobic_decoupling_pct numeric(5,1),
+  peaks_json jsonb,
+  power_zone_sec_json jsonb,
+  phys_zone_sec_json jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists ride_activities_user_date_idx on public.ride_activities (user_id, workout_date);
+
 -- Enable Row Level Security on every table
 alter table public.profiles enable row level security;
 alter table public.cycles enable row level security;
@@ -108,6 +144,7 @@ alter table public.workout_logs enable row level security;
 alter table public.weight_logs enable row level security;
 alter table public.ftp_logs enable row level security;
 alter table public.strava_connections enable row level security;
+alter table public.ride_activities enable row level security;
 
 -- Lock strava_connections completely from anon & authenticated client roles
 revoke all on table public.strava_connections from anon, authenticated;
@@ -139,6 +176,12 @@ create policy "weight_logs_owner_all" on public.weight_logs
 
 drop policy if exists "ftp_logs_owner_all" on public.ftp_logs;
 create policy "ftp_logs_owner_all" on public.ftp_logs
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "ride_activities_owner_all" on public.ride_activities;
+create policy "ride_activities_owner_all" on public.ride_activities
   for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);

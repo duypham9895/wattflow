@@ -35,13 +35,13 @@ Tài liệu gốc theo dõi các khoảng trống huấn luyện và danh sách 
 
 | ID | Trụ cột | Chuyên đề Research | Nâng cấp 1 PR cho WattFlow | Status | Report | PR |
 |---|---|---|---|---|---|---|
-| `D01` | P4 | Coggan 7 Power Zones, Friel `%LTHR` / Karvonen `%HRR` & rà soát lỗi copy sinh lý | Vá khoảng hở 94% FTP, thêm `Z6/Z7`, thêm tuỳ chọn `%LTHR` trong `physiology.ts` và sửa copy `recovery_sun`. | `todo` | - | - |
-| `D02` | P2 | Cấu trúc khối bài tập (`WorkoutBlock[]`) & dẫn nhịp theo pha | Thêm schema khối công suất + thanh biểu đồ khối trên `TodayTab.tsx` và nối pha vào `SessionTimer.tsx`. | `todo` | - | - |
-| `D03` | P2 | Sweet Spot Progression (`L1..L5`: TiZ từ 30p lên 60p) | Thay chuỗi Sweet Spot tĩnh bằng thang tăng dần theo tuần trong `cycleGenerator.ts`. | `todo` | - | - |
-| `D04` | P2 | Threshold, Over-Unders (`95%/105%`) & VO2max (`4×4m`, `30/15`, Hard-Start) | Đa dạng hoá bài nặng pha Build và Peak kèm tiến triển theo tuần. | `todo` | - | - |
+| `D01` | P4 | Coggan 7 Power Zones, Friel `%LTHR` / Karvonen `%HRR` & rà soát lỗi copy sinh lý | Vá khoảng hở 94% FTP, thêm `Z6/Z7`, thêm tuỳ chọn `%LTHR` trong `physiology.ts` và sửa copy `recovery_sun`. | `done` | Shipped (`feat/endurance-diagnostics-fit-hub`) | Pending PR |
+| `D02` | P2 | Cấu trúc khối bài tập (`WorkoutBlock[]`) & dẫn nhịp theo pha | Thêm schema khối công suất + thanh biểu đồ khối trên `TodayTab.tsx` và nối pha vào `SessionTimer.tsx`. | `done` | Shipped (`feat/endurance-diagnostics-fit-hub`) | Pending PR |
+| `D03` | P2 | Sweet Spot Progression (`L1..L5`: TiZ từ 30p lên 60p) | Thay chuỗi Sweet Spot tĩnh bằng thang tăng dần theo tuần trong `cycleGenerator.ts`. | `done` | Shipped (`feat/endurance-diagnostics-fit-hub`) | Pending PR |
+| `D04` | P2 | Threshold, Over-Unders (`95%/105%`) & VO2max (`4×4m`, `30/15`, Hard-Start) | Đa dạng hoá bài nặng pha Build và Peak kèm tiến triển theo tuần. | `done` | Shipped (`feat/endurance-diagnostics-fit-hub`) | Pending PR |
 | `D05` | P4 | Giao thức đo ngưỡng: Ramp Test so với 20-Min Coggan so với Kolie Moore Empirical FTP | Cho chọn bài test FTP phù hợp và hiện hướng dẫn pacing chi tiết từng đoạn. | `todo` | - | - |
-| `D06` | P5 | Ước lượng tải `TSS / IF` (kèm `hrTSS` và `sRPE`) & Ramp Rate tuần | Tính TSS dự kiến cho mỗi buổi/tuần và hiển thị tổng tải tuần trên `PlanTab` và `ProgressTab`. | `todo` | - | - |
-| `D07` | P5 | Luật tự điều chỉnh theo mệt mỏi (`fatigue 1–5`), bỏ buổi và chuỗi tập dồn | Gợi ý hạ tải hoặc chuyển sang Z2 ngay trên `TodayTab` khi rider báo mệt liên tiếp. | `todo` | - | - |
+| `D06` | P5 | Ước lượng tải `TSS / IF` (kèm `hrTSS` và `sRPE`) & Ramp Rate tuần | Tính TSS dự kiến cho mỗi buổi/tuần và hiển thị tổng tải tuần trên `PlanTab` và `ProgressTab`. | `done` | Shipped (`feat/endurance-diagnostics-fit-hub`) | Pending PR |
+| `D07` | P5 | Luật tự điều chỉnh theo mệt mỏi (`fatigue 1–5`), bỏ buổi và chuỗi tập dồn | Gợi ý hạ tải hoặc chuyển sang Z2 ngay trên `TodayTab` khi rider báo mệt liên tiếp. | `done` | Shipped (`feat/endurance-diagnostics-fit-hub`) | Pending PR |
 | `D08` | P6 | Periodized Nutrition ("Fuel for the Work Required") & Weight Cut tránh RED-S | Tách calo và carb theo loại buổi tập (Nghỉ / Z2 / Nặng / Long Ride) trong `physiology.ts` và `TodayTab`. | `todo` | - | - |
 | `D09` | P6 | On-Bike Fueling (`30–90g carb/h`), Điện giải & Heat/Humidity Derating | Thêm tính toán carb/nước theo thời lượng + tuỳ chọn hạ Watt khi trời nóng ẩm hoặc indoor bí gió. | `todo` | - | - |
 | `D10` | P1 | Phân bổ cường độ: Polarized (80/20) so với Pyramidal so với Sweet Spot Base | Cho chọn mô hình phân bổ cường độ tương ứng với số ngày tập và quỹ giờ/tuần. | `todo` | - | - |
@@ -50,4 +50,4 @@ Tài liệu gốc theo dõi các khoảng trống huấn luyện và danh sách 
 | `D13` | P3 | Fast Group Ride cuối tuần (surge & recover) & Return-to-Ride (sau nghỉ/ốm) | Thêm giáo án phục hồi nhịp tập 4 tuần sau nghỉ dài và bài chịu giật tốc cho đạp nhóm. | `todo` | - | - |
 | `D14` | P3 | Lịch tập Masters `40+/50+` & Nữ (chu kỳ tải `2:1` thay vì `3:1`) | Tự động gợi ý hoặc cho chọn chu kỳ deload `2:1` dựa trên năm sinh và phản hồi hồi phục. | `todo` | - | - |
 | `D15` | P7 | Heavy Strength bổ trợ đạp xe (Rønnestad) & Mobility phòng đau gối/lưng | Bổ sung tuỳ chọn buổi bổ trợ 20–30 phút không chạm lịch đạp nặng và checklist giãn cơ chuyên biệt. | `todo` | - | - |
-| `D16` | P8 | Định dạng `.zwo` / `.erg` & ánh xạ chuẩn MyWhoosh/Zwift | Thêm nút 1 chạm xuất file bài tập `.zwo` trực tiếp từ bất kỳ buổi Indoor nào trên `TodayTab`. | `todo` | - | - |
+| `D16` | P8 | Định dạng `.zwo` / `.erg` & ánh xạ chuẩn MyWhoosh/Zwift | Thêm nút 1 chạm xuất file bài tập `.zwo` trực tiếp từ bất kỳ buổi Indoor nào trên `TodayTab`. | `done` | Shipped (`feat/endurance-diagnostics-fit-hub`) | Pending PR |

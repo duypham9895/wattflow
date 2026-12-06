@@ -1,5 +1,6 @@
 import {
   Activity,
+  AlertTriangle,
   ArrowLeftRight,
   Award,
   Bike,
@@ -9,6 +10,7 @@ import {
   ChevronRight,
   Clock,
   CloudRain,
+  Download,
   Flame,
   Heart,
   RotateCcw,
@@ -19,6 +21,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { buildSeasonSummary } from '../data/cycleGenerator';
+import { TOKENS } from '../design/tokens';
 import { useLanguage } from '../i18n/LanguageContext';
 import { hasDayActivity, useWattFlow } from '../store/useWattFlowStore';
 import type { DayKey, PlannedDay } from '../types/wattflow';
@@ -33,6 +36,7 @@ import {
   formatTargetPowerRange,
   getEffectiveFtp,
 } from '../utils/physiology';
+import { downloadWorkoutFile } from '../utils/workoutExport';
 import { SessionTimer } from './SessionTimer';
 
 const loadNewCycleModal = () => import('./NewCycleModal');
@@ -89,6 +93,7 @@ export function TodayTab({
     allDaysMap,
     latestFtp,
     weeklyStreak,
+    diagnostics,
     getLog,
     toggleWorkoutComplete,
     updateWorkoutLog,
@@ -444,6 +449,73 @@ export function TodayTab({
         </aside>
       )}
 
+      {/* Adaptive Readiness Gate Banner (Yellow / Red only) */}
+      {diagnostics.readiness !== 'green' &&
+        selectedDay.type !== 'rest' &&
+        !log.completed &&
+        selectedDay.date >= todayIso && (
+          <aside
+            className={`space-y-2 border-l-2 pl-3.5 py-1 ${
+              diagnostics.readiness === 'red'
+                ? 'border-[var(--danger)]'
+                : 'border-[var(--amber)]'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle
+                className={`mt-0.5 h-4 w-4 shrink-0 ${
+                  diagnostics.readiness === 'red'
+                    ? 'text-[var(--danger)]'
+                    : 'text-[var(--amber)]'
+                }`}
+              />
+              <div className="min-w-0 space-y-0.5">
+                <p
+                  className={`text-[13px] font-bold ${
+                    diagnostics.readiness === 'red'
+                      ? 'text-[var(--danger)]'
+                      : 'text-[var(--amber-text)]'
+                  }`}
+                >
+                  {diagnostics.readiness === 'red'
+                    ? t.today.readinessRedTitle
+                    : t.today.readinessYellowTitle}
+                </p>
+                <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                  {lang === 'vi'
+                    ? diagnostics.readinessReasonVi
+                    : diagnostics.readinessReasonEn}
+                </p>
+              </div>
+            </div>
+            {(canQuick30 || canSwapSelected) && (
+              <div className="flex flex-wrap gap-2 pl-6">
+                {canQuick30 && (
+                  <button
+                    type="button"
+                    onClick={() => setRainOverride(selectedDay.date, 'quick_30m')}
+                    className="wf-btn min-h-[44px] rounded-xl border border-[var(--rule-ui)] px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface"
+                  >
+                    {t.today.readinessSwitchZ2Btn}
+                  </button>
+                )}
+                {canSwapSelected && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdaptiveOpen(true);
+                      setSwapOpen(true);
+                    }}
+                    className="wf-btn min-h-[44px] rounded-xl border border-[var(--rule-ui)] px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface"
+                  >
+                    {t.today.readinessSwapBtn}
+                  </button>
+                )}
+              </div>
+            )}
+          </aside>
+        )}
+
       {/* Guided Ride Sheet (Flat hairline sections, zero nested card cages) */}
       <article className="relative rounded-2xl border border-[var(--rule)] bg-[var(--bg-surface)]">
         <span
@@ -481,7 +553,7 @@ export function TodayTab({
           </div>
 
           {/* Quick Metrics Strip */}
-          <div className="grid grid-cols-2 gap-4 border-t border-[var(--rule)] pt-3.5">
+          <div className="grid grid-cols-2 gap-4 border-t border-[var(--rule)] pt-3.5 sm:grid-cols-3">
             <div className="min-w-0">
               <p className="text-[13px] font-medium text-[var(--text-muted)]">
                 {selectedDay.distanceKm ? t.today.distanceLabel : t.today.durationLabel}
@@ -500,7 +572,142 @@ export function TodayTab({
                 {selectedDay.cadenceTarget ?? '--'}
               </p>
             </div>
+            {selectedDay.plannedTss && selectedDay.plannedTss > 0 && (
+              <div className="col-span-2 min-w-0 sm:col-span-1">
+                <p className="text-[13px] font-medium text-[var(--text-muted)]">
+                  {t.today.plannedTssLabel}
+                </p>
+                <p className="tabular-nums text-[17px] font-bold text-[var(--accent-volt)]">
+                  ~{selectedDay.plannedTss} TSS
+                  {selectedDay.plannedIf ? ` · IF ${selectedDay.plannedIf.toFixed(2)}` : ''}
+                </p>
+              </div>
+            )}
           </div>
+
+          {/* Structured Power Block Profile + 1-Tap Trainer Export */}
+          {selectedDay.type !== 'rest' &&
+            selectedDay.plannedBlocks &&
+            selectedDay.plannedBlocks.length > 0 && (
+              <div className="space-y-2.5 border-t border-[var(--rule)] pt-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-[var(--text-secondary)]">
+                    {t.today.blocksHeading}
+                  </span>
+                  {selectedDay.progressionLevel && (
+                    <span className="tabular-nums text-[13px] font-semibold text-[var(--indoor-text)]">
+                      {t.today.progressionLabel} L{selectedDay.progressionLevel}
+                    </span>
+                  )}
+                </div>
+
+                {/* Proportional Block Visual Spectrum */}
+                <div
+                  aria-hidden="true"
+                  className="flex h-12 w-full items-end gap-[2px] overflow-hidden rounded-lg bg-[var(--bg-app)] p-1.5"
+                >
+                  {selectedDay.plannedBlocks.map((b) => {
+                    const avgPct = (b.powerPctLow + b.powerPctHigh) / 2;
+                    const heightPct = Math.max(24, Math.min(100, Math.round((avgPct / 130) * 100)));
+                    return (
+                      <div
+                        key={b.id}
+                        title={`${lang === 'vi' ? b.labelVi : b.labelEn} (${Math.round(b.durationSec / 60)}m · ${b.powerPctLow}-${b.powerPctHigh}% FTP)`}
+                        className="min-w-[3px] rounded-t-sm"
+                        style={{
+                          flexGrow: Math.max(15, b.durationSec),
+                          height: `${heightPct}%`,
+                          backgroundColor: TOKENS.color.zones[b.zoneId],
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+
+                {/* Expandable block breakdown */}
+                <details className="wf-week">
+                  <summary className="flex min-h-[44px] items-center justify-between gap-2 text-[13px] font-medium text-[var(--text-secondary)] select-none">
+                    <span className="truncate">
+                      {selectedDay.plannedBlocks
+                        .slice(0, 4)
+                        .map(
+                          (b) =>
+                            `${Math.round(b.durationSec / 60)}m ${Math.round((b.powerPctLow + b.powerPctHigh) / 2)}%`,
+                        )
+                        .join(' · ')}
+                      {selectedDay.plannedBlocks.length > 4 ? ' …' : ''}
+                    </span>
+                    <ChevronDown className="wf-chevron h-4 w-4 shrink-0" />
+                  </summary>
+                  <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)] pt-1 text-[13px]">
+                    {selectedDay.plannedBlocks.map((b) => {
+                      const eff = effectiveFtpInfo.ftp;
+                      const wattLabel =
+                        eff && eff >= 50
+                          ? `${Math.round((eff * b.powerPctLow) / 100)}–${Math.round((eff * b.powerPctHigh) / 100)} W`
+                          : `${b.powerPctLow}–${b.powerPctHigh}% FTP`;
+                      const durLabel =
+                        b.durationSec >= 60
+                          ? `${Math.round(b.durationSec / 60)}m`
+                          : `${b.durationSec}s`;
+                      return (
+                        <li key={b.id} className="flex items-center justify-between gap-2 py-1.5">
+                          <span className="min-w-0 truncate text-[var(--text-primary)]">
+                            <span
+                              aria-hidden="true"
+                              className="mr-2 inline-block h-2 w-2 rounded-full"
+                              style={{ backgroundColor: TOKENS.color.zones[b.zoneId] }}
+                            />
+                            {lang === 'vi' ? b.labelVi : b.labelEn}
+                          </span>
+                          <span className="tabular-nums shrink-0 text-[var(--text-secondary)]">
+                            {durLabel} · {wattLabel}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </details>
+
+                {/* 1-Tap .ZWO / .ERG Exports */}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadWorkoutFile({
+                        format: 'zwo',
+                        name: workoutCopy.title,
+                        description: workoutCopy.coachTip,
+                        blocks: selectedDay.plannedBlocks!,
+                        ftpWatts: effectiveFtpInfo.ftp,
+                        dateIso: selectedDay.date,
+                      })
+                    }
+                    className="wf-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-elevated"
+                  >
+                    <Download className="h-4 w-4 text-[var(--indoor)]" />
+                    <span>{t.today.exportZwoBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadWorkoutFile({
+                        format: 'erg',
+                        name: workoutCopy.title,
+                        description: workoutCopy.coachTip,
+                        blocks: selectedDay.plannedBlocks!,
+                        ftpWatts: effectiveFtpInfo.ftp,
+                        dateIso: selectedDay.date,
+                      })
+                    }
+                    className="wf-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-elevated"
+                  >
+                    <Download className="h-4 w-4 text-[var(--accent-volt)]" />
+                    <span>{t.today.exportErgBtn}</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
           {/* Strava Actual Telemetry Strip (when synced) */}
           {log.stravaActivityId && (
@@ -556,6 +763,8 @@ export function TodayTab({
               targetPower={targetPower}
               targetHr={targetHr}
               cadenceTarget={selectedDay.cadenceTarget}
+              blocks={selectedDay.plannedBlocks}
+              ftpWatts={effectiveFtpInfo.ftp}
             />
           )}
 

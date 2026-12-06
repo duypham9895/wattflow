@@ -1,14 +1,18 @@
 import {
+  Activity,
   ChevronDown,
   Download,
+  FileUp,
   LogIn,
   LogOut,
   RefreshCw,
   RotateCcw,
   Scale,
   Share2,
+  ShieldAlert,
   Trash2,
   Upload,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
@@ -37,6 +41,7 @@ import type {
   Gender,
   IndoorApp,
   NeatLevel,
+  RideActivity,
   RideMode,
   SensorTier,
 } from '../types/wattflow';
@@ -47,6 +52,7 @@ import {
   formatDateShort,
   getTodayVN,
 } from '../utils/dates';
+import { parseRideFile } from '../utils/fitImporter';
 import { calcAgeFromBirthYear, calcWPerKg } from '../utils/physiology';
 import { detectPlatformEnv } from '../utils/platform';
 import { ShareCardModal } from './ShareCardModal';
@@ -66,9 +72,17 @@ interface ProgressTabProps {
   isActive: boolean;
   view: ProgressSubView;
   onChangeView: (view: ProgressSubView) => void;
+  onGoToToday?: () => void;
+  onGoToZones?: () => void;
 }
 
-export function ProgressTab({ isActive, view, onChangeView }: ProgressTabProps) {
+export function ProgressTab({
+  isActive,
+  view,
+  onChangeView,
+  onGoToToday,
+  onGoToZones,
+}: ProgressTabProps) {
   const { lang, setLang, t } = useLanguage();
   const {
     data,
@@ -81,6 +95,7 @@ export function ProgressTab({ isActive, view, onChangeView }: ProgressTabProps) 
     totalRidesCount,
     completionPercent,
     weeklyStreak,
+    diagnostics,
     stravaToast,
     openAuthGate,
     signOutCloud,
@@ -89,6 +104,8 @@ export function ProgressTab({ isActive, view, onChangeView }: ProgressTabProps) 
     updateProfile,
     connectStrava,
     syncStravaNow,
+    importRideActivities,
+    deleteRideActivity,
     clearStravaToast,
     exportBackupJson,
     importBackupJson,
@@ -102,10 +119,14 @@ export function ProgressTab({ isActive, view, onChangeView }: ProgressTabProps) 
   const [weightDate, setWeightDate] = useState(getTodayVN);
   const [weightValue, setWeightValue] = useState(String(currentWeightKg));
   const [importStatus, setImportStatus] = useState<'idle' | 'ok' | 'error'>('idle');
+  const [fitImportBusy, setFitImportBusy] = useState(false);
+  const [fitImportMsg, setFitImportMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [stravaBusy, setStravaBusy] = useState(false);
   const [stravaMsg, setStravaMsg] = useState<string | null>(null);
   const [birthYearDraft, setBirthYearDraft] = useState(String(data.profile.birthYear));
   const [heightDraft, setHeightDraft] = useState(String(data.profile.heightCm));
+
+  const fitInputRef = useRef<HTMLInputElement | null>(null);
 
   const lastHandledStravaToastRef = useRef<string | null>(null);
 
@@ -414,6 +435,41 @@ export function ProgressTab({ isActive, view, onChangeView }: ProgressTabProps) 
     e.target.value = '';
   };
 
+  const handleFitFilesChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const fileList = Array.from(e.target.files ?? []);
+    if (fileList.length === 0) return;
+    setFitImportBusy(true);
+    setFitImportMsg(null);
+    const parsed: RideActivity[] = [];
+    let failedCount = 0;
+
+    for (const file of fileList) {
+      try {
+        const act = await parseRideFile(file, data.profile, latestFtp);
+        parsed.push(act);
+      } catch {
+        failedCount += 1;
+      }
+    }
+
+    if (parsed.length > 0) {
+      const receipt = importRideActivities(parsed);
+      const okMsg = t.progress.fitImportReceipt
+        .replace('{added}', String(receipt.addedCount))
+        .replace('{replaced}', String(receipt.replacedCount))
+        .replace('{skipped}', String(receipt.skippedDuplicates));
+      setFitImportMsg({
+        kind: failedCount > 0 ? 'error' : 'ok',
+        text: failedCount > 0 ? `${okMsg} (${failedCount} failed)` : okMsg,
+      });
+    } else {
+      setFitImportMsg({ kind: 'error', text: t.progress.fitImportError });
+    }
+
+    setFitImportBusy(false);
+    e.target.value = '';
+  };
+
   const toggleWeeklyDay = (d: DayOfWeekIndex) => {
     const cur = data.profile.weeklyDays;
     if (cur.includes(d)) {
@@ -456,8 +512,434 @@ export function ProgressTab({ isActive, view, onChangeView }: ProgressTabProps) 
     ],
   );
 
+  const sortedActivities = useMemo(
+    () => [...(data.activities ?? [])].sort((a, b) => b.startTimeIso.localeCompare(a.startTimeIso)),
+    [data.activities],
+  );
+  const isWeightCutCycle =
+    activeCycle.type === 'base_cut_16w' ||
+    activeCycle.type === 'cut_8w' ||
+    activeCycle.type === 'cut_12w';
+
+  const readinessColorClass =
+    diagnostics.readiness === 'red'
+      ? 'text-[var(--danger)]'
+      : diagnostics.readiness === 'yellow'
+        ? 'text-[var(--amber-text)]'
+        : 'text-[var(--outdoor-text)]';
+
+  const riderDiagnosticsSection = (
+    <section aria-labelledby="diag-heading" className="space-y-3 border-y border-[var(--rule)] py-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <ShieldAlert className={`h-4 w-4 shrink-0 ${readinessColorClass}`} />
+          <h2 id="diag-heading" className="text-base font-bold text-[var(--text-primary)]">
+            {t.progress.diagTitle}
+          </h2>
+        </div>
+        <span className={`text-[13px] font-semibold ${readinessColorClass}`}>
+          {t.progress.diagReadinessLabels[diagnostics.readiness]}
+        </span>
+      </div>
+
+      <p className="tabular-nums text-[13px] text-[var(--text-secondary)]">
+        {t.progress.diagConfidence[diagnostics.confidenceLevel]} · {diagnostics.ridesLast28d}{' '}
+        {t.plan.filters.ridesShort} ({lang === 'vi' ? '28 ngày' : '28d'}) ·{' '}
+        {diagnostics.weeklyHoursLast28d}{' '}
+        {lang === 'vi' ? 'giờ/tuần' : 'h/wk'}
+      </p>
+
+      <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]">
+        {diagnostics.gaps.map((gap) => {
+          const borderCls =
+            gap.severity === 'high'
+              ? 'border-l-[var(--danger)]'
+              : gap.severity === 'medium'
+                ? 'border-l-[var(--amber)]'
+                : 'border-l-[var(--outdoor)]';
+          const titleCls =
+            gap.severity === 'high'
+              ? 'text-[var(--danger)]'
+              : gap.severity === 'medium'
+                ? 'text-[var(--amber-text)]'
+                : 'text-[var(--outdoor-text)]';
+          const actionLabel =
+            gap.actionKind === 'import_data'
+              ? t.progress.diagActionImport
+              : gap.actionKind === 'go_zones'
+                ? t.progress.diagActionZones
+                : gap.actionKind === 'go_today'
+                  ? t.progress.diagActionToday
+                  : null;
+
+          return (
+            <li key={gap.id} className={`space-y-1.5 border-l-2 py-3 pl-3 ${borderCls}`}>
+              <p className={`text-sm font-bold leading-snug ${titleCls}`}>
+                {lang === 'vi' ? gap.titleVi : gap.titleEn}
+              </p>
+              <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                {lang === 'vi' ? gap.reasonVi : gap.reasonEn}
+              </p>
+              <p className="text-[13px] text-[var(--text-primary)]">
+                {lang === 'vi' ? gap.actionVi : gap.actionEn}
+              </p>
+              {actionLabel && (
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    disabled={gap.actionKind === 'import_data' && fitImportBusy}
+                    onClick={() => {
+                      if (gap.actionKind === 'import_data') fitInputRef.current?.click();
+                      else if (gap.actionKind === 'go_zones') onGoToZones?.();
+                      else if (gap.actionKind === 'go_today') onGoToToday?.();
+                    }}
+                    className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3.5 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-elevated"
+                  >
+                    {gap.actionKind === 'import_data' && (
+                      <FileUp className="h-3.5 w-3.5 text-[var(--accent-volt)]" />
+                    )}
+                    <span>{actionLabel}</span>
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      {fitImportMsg && (
+        <p
+          className={`border-l-2 pl-3 py-1 text-[13px] font-medium ${
+            fitImportMsg.kind === 'error'
+              ? 'border-[var(--danger)] text-[var(--danger)]'
+              : 'border-[var(--outdoor)] text-[var(--outdoor-text)]'
+          }`}
+        >
+          {fitImportMsg.text}
+        </p>
+      )}
+    </section>
+  );
+
+  const enduranceAnalyticsSections = (
+    <>
+      {/* 42-Day PMC: CTL / ATL / TSB */}
+      <section className="space-y-3 border-b border-[var(--rule)] pb-5">
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
+              <Activity className="h-4 w-4 text-[var(--indoor)]" />
+              <h2>{t.progress.pmcTitle}</h2>
+            </div>
+            <span className="tabular-nums text-[13px] text-[var(--text-secondary)]">
+              {t.progress.pmcRampLabel}: {diagnostics.weeklyRampRate > 0 ? '+' : ''}
+              {diagnostics.weeklyRampRate.toFixed(1)} TSS/d
+            </span>
+          </div>
+          <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">{t.progress.pmcSub}</p>
+        </div>
+
+        <div className="grid grid-cols-3 divide-x divide-[var(--rule)] border-y border-[var(--rule)]">
+          <div className="min-w-0 py-3 pr-2">
+            <p className="text-[13px] text-[var(--text-muted)]">{t.progress.pmcCtlLabel}</p>
+            <p className="tabular-nums mt-0.5 text-xl font-bold text-[var(--indoor-text)]">
+              {diagnostics.ctl.toFixed(1)}
+            </p>
+          </div>
+          <div className="min-w-0 px-3 py-3">
+            <p className="text-[13px] text-[var(--text-muted)]">{t.progress.pmcAtlLabel}</p>
+            <p className="tabular-nums mt-0.5 text-xl font-bold text-[var(--amber-text)]">
+              {diagnostics.atl.toFixed(1)}
+            </p>
+          </div>
+          <div className="min-w-0 py-3 pl-3">
+            <p className="text-[13px] text-[var(--text-muted)]">{t.progress.pmcTsbLabel}</p>
+            <p
+              className={`tabular-nums mt-0.5 text-xl font-bold ${
+                diagnostics.tsb < -25
+                  ? 'text-[var(--danger)]'
+                  : diagnostics.tsb >= 0
+                    ? 'text-[var(--outdoor-text)]'
+                    : 'text-[var(--accent-volt)]'
+              }`}
+            >
+              {diagnostics.tsb > 0 ? '+' : ''}
+              {diagnostics.tsb.toFixed(1)}
+            </p>
+          </div>
+        </div>
+
+        {diagnostics.confidenceLevel !== 'none' && (
+          <div className="h-[200px] min-h-[190px] w-full min-w-0">
+            {isActive && view === 'analytics' ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={diagnostics.pmcSeries} margin={{ top: 8, right: 12, left: -16, bottom: 2 }}>
+                  <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="date"
+                    tickFormatter={(val: string) => formatDateShort(val, lang)}
+                    interval={13}
+                    stroke="var(--text-muted)"
+                    tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    width={44}
+                    stroke="var(--text-muted)"
+                    tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--rule-ui)',
+                      borderRadius: '12px',
+                      color: 'var(--text-primary)',
+                      fontSize: '13px',
+                    }}
+                    labelFormatter={(val) => formatDateFull(String(val), lang)}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="ctl"
+                    name={t.progress.pmcCtlLabel}
+                    stroke={TOKENS.color.mode.indoor.base}
+                    strokeWidth={2.2}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="atl"
+                    name={t.progress.pmcAtlLabel}
+                    stroke={TOKENS.color.status.amber.base}
+                    strokeWidth={1.8}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="tsb"
+                    name={t.progress.pmcTsbLabel}
+                    stroke={TOKENS.color.brand.volt}
+                    strokeWidth={1.8}
+                    strokeDasharray="4 4"
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : null}
+          </div>
+        )}
+      </section>
+
+      {/* 28-Day Intensity Distribution & Aerobic Durability */}
+      <section className="space-y-4 border-b border-[var(--rule)] pb-5">
+        <div>
+          <h2 className="text-base font-bold text-[var(--text-primary)]">{t.progress.tidTitle}</h2>
+          <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">{t.progress.tidSub}</p>
+        </div>
+
+        {diagnostics.tid.totalMin > 0 ? (
+          <div className="space-y-2.5">
+            <div aria-hidden="true" className="flex h-5 w-full overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
+              <span
+                style={{ width: `${diagnostics.tid.z1Pct}%`, backgroundColor: TOKENS.color.zones.Z2 }}
+              />
+              <span
+                style={{ width: `${diagnostics.tid.z2Pct}%`, backgroundColor: TOKENS.color.zones.SS }}
+              />
+              <span
+                style={{ width: `${diagnostics.tid.z3Pct}%`, backgroundColor: TOKENS.color.zones.Z5 }}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-[13px]">
+              <span className="tabular-nums text-[var(--indoor-text)]">
+                {t.progress.tidZ1Label}: <strong>{diagnostics.tid.z1Pct}%</strong>
+              </span>
+              <span className="tabular-nums text-[var(--amber-text)]">
+                {t.progress.tidZ2Label}: <strong>{diagnostics.tid.z2Pct}%</strong>
+              </span>
+              <span className="tabular-nums text-[var(--danger)]">
+                {t.progress.tidZ3Label}: <strong>{diagnostics.tid.z3Pct}%</strong>
+              </span>
+            </div>
+            <p
+              className={`border-l-2 pl-3 py-0.5 text-[13px] ${
+                diagnostics.tid.greyZoneTrapped
+                  ? 'border-[var(--amber)] text-[var(--amber-text)]'
+                  : 'border-[var(--outdoor)] text-[var(--outdoor-text)]'
+              }`}
+            >
+              {diagnostics.tid.greyZoneTrapped ? t.progress.tidGreyWarning : t.progress.tidHealthy}
+            </p>
+          </div>
+        ) : (
+          <p className="text-[13px] text-[var(--text-secondary)]">{t.progress.ridesLedgerEmpty}</p>
+        )}
+
+        <div className="space-y-2 border-t border-[var(--rule)] pt-4">
+          <div>
+            <h3 className="text-sm font-bold text-[var(--text-primary)]">
+              {t.progress.durabilityTitle}
+            </h3>
+            <p className="text-[13px] text-[var(--text-secondary)]">{t.progress.durabilitySub}</p>
+          </div>
+          {diagnostics.durability.avgPwHrPct !== null ? (
+            <>
+              <div className="grid grid-cols-2 divide-x divide-[var(--rule)] border-y border-[var(--rule)]">
+                <div className="min-w-0 py-3 pr-3">
+                  <p className="text-[13px] text-[var(--text-muted)]">
+                    {t.progress.durabilityPwHrLabel}
+                  </p>
+                  <p
+                    className={`tabular-nums mt-0.5 text-xl font-bold ${
+                      diagnostics.durability.status === 'strong'
+                        ? 'text-[var(--outdoor-text)]'
+                        : diagnostics.durability.status === 'moderate'
+                          ? 'text-[var(--amber-text)]'
+                          : 'text-[var(--danger)]'
+                    }`}
+                  >
+                    {diagnostics.durability.avgPwHrPct.toFixed(1)}%
+                  </p>
+                </div>
+                <div className="min-w-0 py-3 pl-3">
+                  <p className="text-[13px] text-[var(--text-muted)]">
+                    {t.progress.durabilityEfLabel}
+                  </p>
+                  <p className="tabular-nums mt-0.5 text-xl font-bold text-[var(--text-primary)]">
+                    {diagnostics.durability.latestEf !== null
+                      ? diagnostics.durability.latestEf.toFixed(2)
+                      : '--'}
+                  </p>
+                </div>
+              </div>
+              {(diagnostics.durability.status === 'moderate' ||
+                diagnostics.durability.status === 'gap') && (
+                <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                  {t.progress.durabilityHeatNote}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-[13px] text-[var(--text-secondary)]">{t.progress.durabilityNoData}</p>
+          )}
+        </div>
+      </section>
+
+      {/* 4-Point Power Profile (only when Power Meter peaks exist) */}
+      {(diagnostics.powerProfile.s5W ||
+        diagnostics.powerProfile.m1W ||
+        diagnostics.powerProfile.m5W ||
+        diagnostics.powerProfile.m20W) && (
+        <section className="space-y-3 border-b border-[var(--rule)] pb-5">
+          <div>
+            <div className="flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
+              <Zap className="h-4 w-4 text-[var(--accent-volt)]" />
+              <h2>{t.progress.profileTitle}</h2>
+            </div>
+            <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+              {t.progress.profileSub}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 border-y border-[var(--rule)] sm:grid-cols-4">
+            {(
+              [
+                ['s5', diagnostics.powerProfile.s5W, diagnostics.powerProfile.s5WKg],
+                ['m1', diagnostics.powerProfile.m1W, diagnostics.powerProfile.m1WKg],
+                ['m5', diagnostics.powerProfile.m5W, diagnostics.powerProfile.m5WKg],
+                ['m20', diagnostics.powerProfile.m20W, diagnostics.powerProfile.m20WKg],
+              ] as const
+            ).map(([key, watts, wkg], idx) => (
+              <div
+                key={key}
+                className={`min-w-0 py-3 ${idx % 2 === 0 ? 'pr-3 border-r border-[var(--rule)]' : 'pl-3'} ${idx >= 2 ? 'border-t border-[var(--rule)] sm:border-t-0' : ''} sm:px-3`}
+              >
+                <p className="text-[13px] text-[var(--text-muted)]">{t.progress.profileLabels[key]}</p>
+                <p className="tabular-nums mt-0.5 text-lg font-bold text-[var(--accent-volt)]">
+                  {watts ? `${watts} W` : '--'}
+                </p>
+                <p className="tabular-nums text-[13px] text-[var(--text-secondary)]">
+                  {wkg ? `${wkg.toFixed(2)} W/kg` : '--'}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <p className="border-l-2 border-[var(--indoor)] pl-3 py-0.5 text-[13px] text-[var(--indoor-text)]">
+            {t.progress.profilePhenotypes[diagnostics.powerProfile.phenotype]}
+          </p>
+        </section>
+      )}
+
+      {/* Imported & Synced Rides Ledger */}
+      <section className="border-b border-[var(--rule)] pb-4">
+        <details className="wf-week">
+          <summary className="flex min-h-[48px] items-center justify-between gap-2 py-2 select-none">
+            <span className="text-sm font-bold text-[var(--text-primary)]">
+              {t.progress.ridesLedgerTitle.replace('{n}', String(sortedActivities.length))}
+            </span>
+            <ChevronDown className="wf-chevron h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+          </summary>
+
+          {sortedActivities.length === 0 ? (
+            <p className="pb-2 text-[13px] text-[var(--text-secondary)]">
+              {t.progress.ridesLedgerEmpty}
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)] pt-1">
+              {sortedActivities.slice(0, 15).map((act) => (
+                <li
+                  key={act.id}
+                  className="flex min-h-[48px] items-center justify-between gap-2 py-2 text-[13px]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-[var(--text-primary)]">{act.name}</p>
+                    <p className="tabular-nums text-[var(--text-secondary)]">
+                      {formatDateFull(act.workoutDate, lang)} ·{' '}
+                      {t.progress.rideSourceLabels[act.source]} ·{' '}
+                      {Math.max(1, Math.round(act.movingSec / 60))}m
+                      {act.normalizedPower ? ` · ${act.normalizedPower}W NP` : ''}
+                      {act.avgHr ? ` · ${act.avgHr} bpm` : ''}
+                      {act.tss ? ` · ${act.tss} TSS` : ''}
+                      {act.aerobicDecouplingPct !== null && act.aerobicDecouplingPct !== undefined
+                        ? ` · Pw:HR ${act.aerobicDecouplingPct}%`
+                        : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteRideActivity(act.id)}
+                    aria-label={`${t.zones.deleteEntry} ${act.name}`}
+                    className="wf-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] wf-hover-elevated"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
+      </section>
+    </>
+  );
+
   return (
     <div className="wf-panel space-y-5">
+      <input
+        ref={fitInputRef}
+        type="file"
+        accept=".fit,.tcx,.gpx"
+        multiple
+        onChange={handleFitFilesChange}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="sr-only"
+      />
       <div role="group" aria-label={t.progress.heading} className="grid grid-cols-2 border-b border-[var(--rule)]">
         {(['analytics', 'settings'] as const).map((item) => (
           <button
@@ -513,6 +995,11 @@ export function ProgressTab({ isActive, view, onChangeView }: ProgressTabProps) 
           </button>
         </div>
       </div>
+
+      {/* Diagnostics-First Overview + Smart Weight vs Endurance Ordering */}
+      {riderDiagnosticsSection}
+
+      {!isWeightCutCycle && enduranceAnalyticsSections}
 
       {/* One open KPI band, separated by hairlines. */}
       <section className="grid grid-cols-2 border-y border-[var(--rule)]">
@@ -788,6 +1275,8 @@ export function ProgressTab({ isActive, view, onChangeView }: ProgressTabProps) 
         )}
       </section>
 
+      {isWeightCutCycle && enduranceAnalyticsSections}
+
       {/* Share Story 9:16 CTA */}
       <button
         type="button"
@@ -842,6 +1331,51 @@ export function ProgressTab({ isActive, view, onChangeView }: ProgressTabProps) 
             </p>
           )}
         </section>
+
+      {/* Multi-App .FIT / .TCX / .GPX Importer */}
+      <section className="space-y-3 border-b border-[var(--rule)] pb-5">
+        <div className="flex items-center gap-2">
+          <FileUp className="h-4 w-4 text-[var(--accent-volt)]" />
+          <h2 className="text-base font-bold text-[var(--text-primary)]">
+            {t.progress.fitImportTitle}
+          </h2>
+        </div>
+        <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+          {t.progress.fitImportSub}
+        </p>
+
+        <button
+          type="button"
+          disabled={fitImportBusy}
+          onClick={() => fitInputRef.current?.click()}
+          className="wf-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-volt)] px-4 text-sm font-bold text-[var(--accent-volt-ink)] disabled:opacity-60"
+        >
+          <FileUp className="h-4 w-4" />
+          <span>{fitImportBusy ? t.progress.fitImportBusy : t.progress.fitImportBtn}</span>
+        </button>
+
+        {fitImportMsg && (
+          <p
+            className={`border-l-2 pl-3 py-1.5 text-[13px] font-medium ${
+              fitImportMsg.kind === 'error'
+                ? 'border-[var(--danger)] text-[var(--danger)]'
+                : 'border-[var(--outdoor)] text-[var(--outdoor-text)]'
+            }`}
+          >
+            {fitImportMsg.text}
+          </p>
+        )}
+
+        <div className="space-y-1 text-[13px] leading-relaxed text-[var(--text-muted)]">
+          <p>{t.progress.fitGuideMagene}</p>
+          <p>{t.progress.fitGuidePlatforms}</p>
+        </div>
+
+        <div className="border-l-2 border-[var(--indoor)] pl-3 py-0.5 text-[13px] text-[var(--text-secondary)]">
+          <strong className="text-[var(--indoor-text)]">{t.progress.upcomingSyncTitle}: </strong>
+          {t.progress.upcomingSyncBody}
+        </div>
+      </section>
 
       {/* Strava Sync Card */}
       <section className="space-y-3 border-b border-[var(--rule)] pb-5">

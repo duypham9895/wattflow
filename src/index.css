@@ -39,6 +39,8 @@
   --zone-ss: #FBBF24;
   --zone-z4: #FB923C;
   --zone-z5: #F87171;
+  --zone-z6: #EF4444;
+  --zone-z7: #C084FC;
 }
 
 @layer base {

@@ -4,7 +4,7 @@ export type TabId = 'today' | 'plan' | 'zones' | 'progress';
 
 export type WorkoutType = 'indoor' | 'outdoor' | 'rest';
 
-export type PowerZoneId = 'Z1' | 'Z2' | 'Z3' | 'SS' | 'Z4' | 'Z5';
+export type PowerZoneId = 'Z1' | 'Z2' | 'Z3' | 'SS' | 'Z4' | 'Z5' | 'Z6' | 'Z7';
 
 export type HrZoneId = 'Z1' | 'Z2' | 'Z3' | 'Z4' | 'Z5';
 
@@ -40,7 +40,8 @@ export type CycleType =
   | 'cut_8w'
   | 'cut_12w'
   | 'maintenance_4w'
-  | 'performance_12w';
+  | 'performance_12w'
+  | 'endurance_build_12w';
 
 export type CycleStatus = 'active' | 'completed' | 'archived';
 
@@ -110,6 +111,82 @@ export interface SwapPair {
 export interface CycleAdaptiveState {
   swappedPairs: SwapPair[];
   rainOverrides: Record<string, RainOverrideMode>;
+  cycleTypeOverride?: CycleType;
+}
+
+export type WorkoutBlockKind =
+  | 'warmup'
+  | 'steady'
+  | 'work'
+  | 'rest'
+  | 'cooldown';
+
+export interface WorkoutBlock {
+  id: string;
+  kind: WorkoutBlockKind;
+  labelVi: string;
+  labelEn: string;
+  durationSec: number;
+  powerPctLow: number;
+  powerPctHigh: number;
+  zoneId: PowerZoneId;
+  cadenceRpm?: string;
+}
+
+export type RideActivitySource =
+  | 'fit_file'
+  | 'tcx_file'
+  | 'gpx_file'
+  | 'strava'
+  | 'manual';
+
+export type TssSource = 'power' | 'hr_trimp' | 'srpe' | 'estimated';
+
+export interface PowerPeakSnapshot {
+  s5?: number;
+  s15?: number;
+  m1?: number;
+  m5?: number;
+  m20?: number;
+}
+
+export interface PhysZoneSeconds {
+  z1: number; // <= 75% FTP / LT1 easy
+  z2: number; // 76-105% FTP / Tempo-Threshold grey-to-LT2
+  z3: number; // > 105% FTP / VO2max+
+}
+
+export interface RideActivity {
+  id: string;
+  source: RideActivitySource;
+  externalId?: string;
+  name: string;
+  startTimeIso: string;
+  workoutDate: string; // YYYY-MM-DD
+  isIndoor: boolean;
+  durationSec: number;
+  movingSec: number;
+  distanceKm?: number | null;
+  elevationGainM?: number | null;
+  avgWatts?: number | null;
+  normalizedPower?: number | null;
+  maxWatts?: number | null;
+  hasPowerMeter: boolean;
+  kilojoules?: number | null;
+  avgHr?: number | null;
+  maxHr?: number | null;
+  avgCadence?: number | null;
+  tss?: number | null;
+  tssSource: TssSource;
+  intensityFactor?: number | null;
+  variabilityIndex?: number | null;
+  efficiencyFactor?: number | null;
+  aerobicDecouplingPct?: number | null;
+  peaks?: PowerPeakSnapshot;
+  powerZoneSec?: Partial<Record<PowerZoneId, number>>;
+  physZoneSec?: PhysZoneSeconds;
+  /** Strava API Policy 2026-06-01 §6.2: transient Strava cache max 7 days */
+  stravaTransientExpiresAt?: string | null;
 }
 
 export interface SeasonSummary {
@@ -176,6 +253,7 @@ export interface WattFlowDataV2 {
   logs: Record<string, WorkoutLog>; // keyed by `${cycleId}:${workoutDate}`
   ftpHistory: FtpEntry[];
   weightHistory: WeightEntry[];
+  activities?: RideActivity[];
   stravaConnected: boolean;
   stravaLastSyncedAt?: string | null;
 }
@@ -204,6 +282,10 @@ export interface PlannedDay {
   rainMode?: RainOverrideMode;
   wheelSwapBanner: WheelSwapBannerType;
   checklistKeys: string[];
+  plannedBlocks?: WorkoutBlock[];
+  plannedTss?: number;
+  plannedIf?: number;
+  progressionLevel?: number;
 }
 
 export interface PlannedWeek {

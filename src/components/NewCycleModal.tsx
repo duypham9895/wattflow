@@ -10,10 +10,11 @@ interface NewCycleModalProps {
 }
 
 const CYCLE_LIST: CycleType[] = [
+  'endurance_build_12w',
+  'performance_12w',
+  'maintenance_4w',
   'cut_8w',
   'cut_12w',
-  'maintenance_4w',
-  'performance_12w',
   'base_cut_16w',
 ];
 
@@ -40,7 +41,7 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
       : todayIso;
   const runningTitle = lang === 'vi' ? runningCycle.nameVi : runningCycle.nameEn;
 
-  const [type, setType] = useState<CycleType>('cut_8w');
+  const [type, setType] = useState<CycleType>('endurance_build_12w');
   const [customName, setCustomName] = useState('');
   const [targetWeight, setTargetWeight] = useState(
     String(Math.max(45, Number((currentWeightKg - 4).toFixed(1)))),
@@ -55,10 +56,14 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
     setTargetWeight(String(Math.max(45, Number((currentWeightKg - 4).toFixed(1)))));
   }, [currentWeightKg]);
 
+  const isWeightNeutralCycle =
+    type === 'maintenance_4w' ||
+    type === 'endurance_build_12w' ||
+    type === 'performance_12w';
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const effectiveTarget =
-      type === 'maintenance_4w' ? currentWeightKg : Number(targetWeight);
+    const effectiveTarget = isWeightNeutralCycle ? currentWeightKg : Number(targetWeight);
     if (!Number.isFinite(effectiveTarget) || effectiveTarget < 35 || effectiveTarget > 200) {
       return;
     }
@@ -161,9 +166,9 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
               step="0.1"
               min={35}
               max={200}
-              required={type !== 'maintenance_4w'}
-              value={type === 'maintenance_4w' ? currentWeightKg : targetWeight}
-              disabled={type === 'maintenance_4w'}
+              required={!isWeightNeutralCycle}
+              value={isWeightNeutralCycle ? currentWeightKg : targetWeight}
+              disabled={isWeightNeutralCycle}
               onChange={(e) => setTargetWeight(e.target.value)}
               className="tabular-nums min-h-[44px] min-w-0 max-w-full w-full px-3 disabled:opacity-50"
             />

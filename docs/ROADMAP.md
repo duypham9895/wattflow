@@ -43,7 +43,13 @@ gantt
 
     section M5 Strength, Mobility & Exports
     Off-Bike Strength & Mobility (#32)         :m5a, 2027-02-08, 2027-02-14
-    One-Tap .zwo / .erg / .mrc Export (#33)    :m5b, 2027-02-13, 2027-02-21
+    One-Tap .zwo / .erg / .mrc Export (#33)    :active, m5b, 2026-12-06, 2026-12-07
+
+    section M6 Sync Hub & Diagnostic Coach
+    Endurance 12W, .FIT & 5-Axis Coach (#38)   :active, m6a, 2026-12-06, 2026-12-07
+    Apply Supabase Migration (#39)             :m6b, 2026-12-07, 2026-12-10
+    Intervals.icu OAuth 2-Way Hub (#40)        :m6c, 2027-02-15, 2027-02-22
+    Garmin Starter & Wahoo Cloud API (#41)     :m6d, 2027-02-21, 2027-02-28
 ```
 
 ---
@@ -57,7 +63,8 @@ gantt
 | **M2** | Workout Block Architecture (`WorkoutBlock[]`, `SessionTimer` cues, `D02–D05`) | Open (`0/4`) | `2027-01-03` | [Milestone #3](https://github.com/duypham9895/wattflow/milestone/3) |
 | **M3** | Physiology Depth (`7` Power Zones `D01`, Periodized Fueling `D08`, Heat Derating `D09`) | Open (`0/3`) | `2027-01-17` | [Milestone #4](https://github.com/duypham9895/wattflow/milestone/4) |
 | **M4** | Training Intensity Models (`Polarized`/`Pyramidal`/`SST`) & Goal Seasons (`D10–D14`) | Open (`0/5`) | `2027-02-07` | [Milestone #5](https://github.com/duypham9895/wattflow/milestone/5) |
-| **M5** | Off-Bike Strength (Rønnestad `D15`) & `.zwo` / `.erg` / `.mrc` Exports (`D16`) | Open (`0/2`) | `2027-02-21` | [Milestone #6](https://github.com/duypham9895/wattflow/milestone/6) |
+| **M5** | Off-Bike Strength (Rønnestad `D15`) & `.zwo` / `.erg` / `.mrc` Exports (`D16`) | In Progress (`1/2`) | `2027-02-21` | [Milestone #6](https://github.com/duypham9895/wattflow/milestone/6) |
+| **M6** | **Multi-App Sync Hub, `.FIT` Stream Engine & Diagnostic Coach** (Sprint 1 + Intervals.icu / Garmin / Wahoo) | Open (`1/4` active) | `2027-02-28` | [Milestone #7](https://github.com/duypham9895/wattflow/milestone/7) |
 
 ---
 
@@ -68,7 +75,7 @@ gantt
 | M0 | [#15 Core PWA, Design System, Auth & Phase 1 Plan Engine](https://github.com/duypham9895/wattflow/issues/15) | `PR #1–#14` | `2026-12-06` | `2026-12-06` | Closed |
 | M1 | [#19 Apply Supabase migration `20261206_profile_training_prefs.sql`](https://github.com/duypham9895/wattflow/issues/19) | Ops · DB | `2026-12-07` | `2026-12-10` | Open |
 | M1 | [#16 Estimate session/weekly TSS & IF + Ramp Rate](https://github.com/duypham9895/wattflow/issues/16) | `D06` · P5 | `2026-12-07` | `2026-12-11` | Open |
-| M1 | [#17 Expand Strava sync (42–60d) for CTL/ATL/TSB & kJ burn](https://github.com/duypham9895/wattflow/issues/17) | Phase 2 · P5 | `2026-12-10` | `2026-12-16` | Open |
+| M1 | [#17 Expand Strava sync (7d transient per Policy + .FIT/Intervals for 42-60d)](https://github.com/duypham9895/wattflow/issues/17) | Phase 2 · P5 | `2026-12-10` | `2026-12-16` | Open (Policy Adjusted) |
 | M1 | [#18 Adaptive Yellow/Red readiness rules from fatigue & missed rides](https://github.com/duypham9895/wattflow/issues/18) | `D07` · P5 | `2026-12-14` | `2026-12-20` | Open |
 | M2 | [#20 Structured `WorkoutBlock[]`, power bar & `SessionTimer` cues](https://github.com/duypham9895/wattflow/issues/20) | `D02` · P2 | `2026-12-21` | `2026-12-25` | Open |
 | M2 | [#21 Sweet Spot weekly TiZ progression ladder (`L1..L5`)](https://github.com/duypham9895/wattflow/issues/21) | `D03` · P2 | `2026-12-24` | `2026-12-28` | Open |
@@ -83,7 +90,11 @@ gantt
 | M4 | [#30 Fast Group Ride & 4-Week Return-to-Ride plan](https://github.com/duypham9895/wattflow/issues/30) | `D13` · P3 | `2027-01-30` | `2027-02-04` | Open |
 | M4 | [#31 Adaptive `2:1` recovery auto-suggestion for Masters & Female loops](https://github.com/duypham9895/wattflow/issues/31) | `D14` · P3 | `2027-02-03` | `2027-02-07` | Open |
 | M5 | [#32 Off-bike Heavy Strength (Rønnestad) & mobility sessions](https://github.com/duypham9895/wattflow/issues/32) | `D15` · P7 | `2027-02-08` | `2027-02-14` | Open |
-| M5 | [#33 One-tap `.zwo` / `.erg` / `.mrc` structured workout export](https://github.com/duypham9895/wattflow/issues/33) | `D16` · P8 | `2027-02-13` | `2027-02-21` | Open |
+| M5 | [#33 One-tap `.zwo` / `.erg` / `.mrc` structured workout export](https://github.com/duypham9895/wattflow/issues/33) | `D16` · P8 | `2026-12-06` | `2026-12-07` | In Progress (PR) |
+| M6 | [#38 Endurance Build 12W, Client `.FIT`/`.TCX`/`.GPX` & 5-Axis Diagnostic Coach](https://github.com/duypham9895/wattflow/issues/38) | Sprint 1 · Core | `2026-12-06` | `2026-12-07` | In Progress (PR) |
+| M6 | [#39 Apply Supabase migration `20261206_endurance_and_activities.sql`](https://github.com/duypham9895/wattflow/issues/39) | Ops · DB | `2026-12-07` | `2026-12-10` | Open |
+| M6 | [#40 Intervals.icu OAuth 2.0 2-way workout push & Wellness sync](https://github.com/duypham9895/wattflow/issues/40) | `M6` · Sync | `2027-02-15` | `2027-02-22` | Open |
+| M6 | [#41 Garmin Connect Starter & Wahoo Cloud API direct sync](https://github.com/duypham9895/wattflow/issues/41) | `M6` · Sync | `2027-02-21` | `2027-02-28` | Open |
 
 ---
 

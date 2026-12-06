@@ -1,11 +1,12 @@
 import { ChevronDown, Pause, Play, RotateCcw, Sun, Timer } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
   clearPersistedTimer,
   readPersistedTimer,
   writePersistedTimer,
 } from '../lib/timerStorage';
+import type { WorkoutBlock } from '../types/wattflow';
 
 interface SessionTimerProps {
   dayDate: string;
@@ -13,6 +14,8 @@ interface SessionTimerProps {
   targetPower: string | null;
   targetHr: string | null;
   cadenceTarget?: string;
+  blocks?: WorkoutBlock[];
+  ftpWatts?: number | null;
 }
 
 interface WakeLockSentinelLike {
@@ -37,8 +40,10 @@ export function SessionTimer({
   targetPower,
   targetHr,
   cadenceTarget,
+  blocks,
+  ftpWatts,
 }: SessionTimerProps) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const [running, setRunning] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -211,8 +216,39 @@ export function SessionTimer({
     }
   };
 
-  const plannedSeconds = Math.max(60, durationMin * 60);
+  const blocksTotalSec = useMemo(
+    () => (blocks && blocks.length > 0 ? blocks.reduce((sum, b) => sum + b.durationSec, 0) : 0),
+    [blocks],
+  );
+  const plannedSeconds = blocksTotalSec > 0 ? blocksTotalSec : Math.max(60, durationMin * 60);
   const progressPct = Math.min(100, Math.round((elapsedSec / plannedSeconds) * 100));
+
+  const activeBlockState = useMemo(() => {
+    if (!blocks || blocks.length === 0) return null;
+    let cursor = 0;
+    for (let i = 0; i < blocks.length; i += 1) {
+      const b = blocks[i];
+      const end = cursor + b.durationSec;
+      if (elapsedSec < end || i === blocks.length - 1) {
+        const remainingSec = Math.max(0, end - elapsedSec);
+        const next = i + 1 < blocks.length ? blocks[i + 1] : null;
+        return { block: b, remainingSec, next, index: i + 1, total: blocks.length };
+      }
+      cursor = end;
+    }
+    return null;
+  }, [blocks, elapsedSec]);
+
+  const formatBlockWatts = (b: WorkoutBlock) => {
+    if (ftpWatts && ftpWatts >= 50) {
+      const lo = Math.round((ftpWatts * b.powerPctLow) / 100);
+      const hi = Math.round((ftpWatts * b.powerPctHigh) / 100);
+      return lo === hi ? `${lo} W (${b.zoneId})` : `${lo}–${hi} W (${b.zoneId})`;
+    }
+    return b.powerPctLow === b.powerPctHigh
+      ? `${b.powerPctLow}% FTP (${b.zoneId})`
+      : `${b.powerPctLow}–${b.powerPctHigh}% FTP (${b.zoneId})`;
+  };
 
   if (!expanded) {
     return (
@@ -281,6 +317,38 @@ export function SessionTimer({
           style={{ width: `${progressPct}%` }}
         />
       </div>
+
+      {activeBlockState && (
+        <div className="space-y-1 border-l-2 border-[var(--accent-volt)] pl-3 py-0.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
+            <span className="font-bold text-[var(--text-primary)]">
+              {t.today.timer.blockTargetLabel} ({activeBlockState.index}/{activeBlockState.total}):{' '}
+              {lang === 'vi' ? activeBlockState.block.labelVi : activeBlockState.block.labelEn}
+            </span>
+            <span className="tabular-nums font-bold text-[var(--accent-volt)]">
+              {t.today.timer.blockRemainingLabel}: {formatClock(activeBlockState.remainingSec)}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[13px]">
+            <span className="tabular-nums font-semibold text-[var(--accent-volt)]">
+              {formatBlockWatts(activeBlockState.block)}
+            </span>
+            {activeBlockState.block.cadenceRpm && (
+              <span className="tabular-nums text-[var(--text-secondary)]">
+                {activeBlockState.block.cadenceRpm}
+              </span>
+            )}
+          </div>
+          {activeBlockState.next && (
+            <p className="text-[13px] text-[var(--text-muted)]">
+              {t.today.timer.upNextLabel}:{' '}
+              {lang === 'vi' ? activeBlockState.next.labelVi : activeBlockState.next.labelEn} (
+              {Math.round(activeBlockState.next.durationSec / 60)}m ·{' '}
+              {formatBlockWatts(activeBlockState.next)})
+            </p>
+          )}
+        </div>
+      )}
 
       {(targetPower || targetHr || cadenceTarget) && (
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
