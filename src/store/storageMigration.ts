@@ -388,6 +388,20 @@ export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
   };
 }
 
+/**
+ * Check whether local storage holds only an unconfigured placeholder state (no onboarding, email, logs, or custom cycles).
+ */
+export function isUntouchedDefaultState(data: WattFlowDataV2): boolean {
+  return (
+    !data.profile.onboarded &&
+    !data.profile.email &&
+    Object.keys(data.logs).length === 0 &&
+    data.ftpHistory.length === 0 &&
+    data.cycles.length <= 1 &&
+    !data.stravaConnected
+  );
+}
+
 export function loadInitialLocalState(): {
   data: WattFlowDataV2;
   hasExistingLocalData: boolean;
@@ -400,6 +414,15 @@ export function loadInitialLocalState(): {
     if (v2Raw) {
       const parsed = sanitizeV2Data(JSON.parse(v2Raw));
       if (parsed) {
+        if (!isGuestFlagged && isUntouchedDefaultState(parsed)) {
+          localStorage.removeItem(V2_STORAGE_KEY);
+          localStorage.removeItem(CLOUD_CACHE_META_KEY);
+          return {
+            data: createDefaultGuestData(),
+            hasExistingLocalData: false,
+            isGuestFlagged: false,
+          };
+        }
         return { data: parsed, hasExistingLocalData: true, isGuestFlagged };
       }
     }
