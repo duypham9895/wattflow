@@ -41,6 +41,7 @@ build/
 .next/
 .wrangler/
 .vercel/
+supabase/.temp/
 .netlify/
 coverage/
 .cache/

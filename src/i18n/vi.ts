@@ -41,15 +41,20 @@ export interface TranslationSchema {
     heroTitle: string;
     heroSub: string;
     googleBtn: string;
+    orDivider: string;
+    googleUnavailable: string;
+    googleRedirecting: string;
     magicLinkLabel: string;
     magicLinkPlaceholder: string;
     magicLinkBtn: string;
+    magicLinkSending: string;
     magicLinkSent: string;
     guestBtn: string;
     guestNote: string;
     supabaseMissingNote: string;
     signOutBtn: string;
     signInPromptBtn: string;
+    errorCancelled: string;
     errorGeneric: string;
   };
   onboarding: {
@@ -453,9 +458,14 @@ export const vi: TranslationSchema = {
     heroSub:
       'Xếp buổi tập trong nhà và ngoài trời theo lịch rảnh, tự chia vùng Watt, nhịp tim, calo và đồng bộ Strava.',
     googleBtn: 'Tiếp tục với Google',
-    magicLinkLabel: 'Hoặc nhận liên kết đăng nhập qua email',
+    orDivider: 'hoặc',
+    googleUnavailable:
+      'Đăng nhập bằng Google tạm chưa sẵn sàng. Bạn hãy đăng nhập qua email.',
+    googleRedirecting: 'Đang chuyển sang Google...',
+    magicLinkLabel: 'Đăng nhập bằng liên kết qua email',
     magicLinkPlaceholder: 'ban@example.com',
     magicLinkBtn: 'Gửi liên kết đăng nhập',
+    magicLinkSending: 'Đang gửi liên kết...',
     magicLinkSent: 'Đã gửi liên kết qua email. Mở hộp thư trên máy này rồi bấm vào để đăng nhập.',
     guestBtn: 'Dùng thử không cần đăng nhập',
     guestNote: 'Dữ liệu lưu ngay trên máy này và chạy mượt khi mất mạng.',
@@ -463,6 +473,8 @@ export const vi: TranslationSchema = {
       'Đăng nhập và đồng bộ hiện chưa khả dụng. Bạn vẫn có thể dùng và lưu dữ liệu trên máy này.',
     signOutBtn: 'Đăng xuất',
     signInPromptBtn: 'Đăng nhập để đồng bộ & nối Strava',
+    errorCancelled:
+      'Bạn đã huỷ đăng nhập Google. Chọn lại nếu muốn tiếp tục.',
     errorGeneric: 'Chưa thể đăng nhập lúc này. Thử lại sau vài giây.',
   },
   onboarding: {

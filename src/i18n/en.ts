@@ -122,9 +122,14 @@ export const en: TranslationSchema = {
     heroSub:
       'Schedule indoor and outdoor rides, calculate Watt and HR zones, and sync with Strava.',
     googleBtn: 'Continue with Google',
-    magicLinkLabel: 'Or get a sign-in link by email',
+    orDivider: 'or',
+    googleUnavailable:
+      'Google sign-in is unavailable right now. Please sign in with email.',
+    googleRedirecting: 'Opening Google...',
+    magicLinkLabel: 'Sign in with an email link',
     magicLinkPlaceholder: 'you@example.com',
     magicLinkBtn: 'Send sign-in link',
+    magicLinkSending: 'Sending link...',
     magicLinkSent: 'Sign-in link sent. Open your email on this device and tap the link.',
     guestBtn: 'Try without signing in',
     guestNote: 'Saves on this device and works when offline.',
@@ -132,6 +137,8 @@ export const en: TranslationSchema = {
       'Sign-in and cloud sync are unavailable right now. You can still use WattFlow and save data on this device.',
     signOutBtn: 'Sign Out',
     signInPromptBtn: 'Sign in for Cloud Sync & Strava',
+    errorCancelled:
+      'Google sign-in was cancelled. Try again whenever you are ready.',
     errorGeneric: 'Could not sign you in right now. Try again in a moment.',
   },
   onboarding: {
