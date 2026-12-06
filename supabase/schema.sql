@@ -19,6 +19,7 @@ create table if not exists public.profiles (
   computer_info text not null default '',
   weekly_days_json jsonb not null default '[1,2,4,6,7]'::jsonb,
   cluster_hybrid boolean not null default true,
+  training_prefs_json jsonb not null default '{}'::jsonb,
   preferred_lang text not null default 'vi' check (preferred_lang in ('vi', 'en')),
   onboarded boolean not null default false,
   created_at timestamptz not null default now(),

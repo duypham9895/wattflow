@@ -20,6 +20,14 @@ export type SensorTier = 'rpe' | 'hr' | 'power';
 
 export type RideMode = 'indoor' | 'outdoor' | 'hybrid';
 
+export type BaselineVolume = 'low' | 'moderate' | 'high';
+
+export type DeloadCadence = '3:1' | '2:1';
+
+export type NeatLevel = 'sedentary' | 'moderate' | 'active';
+
+export type HrZoneMethod = 'lthr' | 'hrr' | 'hrmax';
+
 export type IndoorApp =
   | 'MyWhoosh'
   | 'Zwift'
@@ -42,14 +50,22 @@ export type WheelSwapBannerType = 'mount' | 'dismount' | null;
 
 export type WorkoutArchetype =
   | 'ramp_test'
+  | 'outdoor_ftp_test'
+  | 'lthr_field_test'
+  | 'talk_test_benchmark'
   | 'sweet_spot'
   | 'threshold'
   | 'vo2max'
+  | 'outdoor_sweet_spot'
+  | 'outdoor_threshold'
+  | 'outdoor_vo2max'
   | 'deload_indoor_mon'
   | 'endurance_tue'
   | 'rest_wed'
   | 'outdoor_thu_tempo'
   | 'outdoor_thu_deload'
+  | 'outdoor_recovery'
+  | 'outdoor_endurance'
   | 'rest_fri'
   | 'outdoor_sat_long'
   | 'outdoor_sat_deload'
@@ -65,6 +81,9 @@ export interface UserProfile {
   heightCm: number;
   birthYear: number;
   maxHr: number;
+  lthr: number | null;
+  restingHr: number | null;
+  indoorFtp: number | null;
   sensorTier: SensorTier;
   rideMode: RideMode;
   indoorApp: IndoorApp;
@@ -72,6 +91,11 @@ export interface UserProfile {
   trainerInfo: string;
   computerInfo: string;
   weeklyDays: DayOfWeekIndex[];
+  weekdayCapMin: number;
+  weekendCapMin: number;
+  baselineVolume: BaselineVolume;
+  deloadCadence: DeloadCadence;
+  neatLevel: NeatLevel;
   clusterHybrid: boolean;
   preferredLang: Language;
   onboarded: boolean;

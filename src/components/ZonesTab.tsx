@@ -1,24 +1,32 @@
 import { Activity, ChevronDown, Flame, Heart, Info, Trash2, Zap } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type { FtpEntry } from '../types/wattflow';
 import { formatDateFull, getTodayVN } from '../utils/dates';
 import {
-  calcHrRange,
   calcNutrition,
   calcPowerRange,
   calcWPerKg,
   getIndoorFolderForZone,
-  HR_ZONES,
   POWER_ZONES,
+  resolveHrZones,
 } from '../utils/physiology';
+
+const LTHR_SPECTRUM_WIDTHS = [
+  (23 / 75) * 100,
+  (15 / 75) * 100,
+  (11 / 75) * 100,
+  (11 / 75) * 100,
+  (15 / 75) * 100,
+];
 
 export function ZonesTab() {
   const { lang, t } = useLanguage();
   const {
     data,
     activeCycle,
+    weeks,
     latestFtp,
     currentWeightKg,
     addFtpEntry,
@@ -33,17 +41,55 @@ export function ZonesTab() {
   const [ftpMilestone, setFtpMilestone] =
     useState<FtpEntry['labelKey']>('week1');
   const [ftpError, setFtpError] = useState<string | null>(null);
+  const [powerPreviewEnv, setPowerPreviewEnv] = useState<'outdoor' | 'indoor'>('outdoor');
+
+  const [indoorFtpDraft, setIndoorFtpDraft] = useState(
+    data.profile.indoorFtp !== null ? String(data.profile.indoorFtp) : '',
+  );
+  const [lthrDraft, setLthrDraft] = useState(
+    data.profile.lthr !== null ? String(data.profile.lthr) : '',
+  );
+  const [restingHrDraft, setRestingHrDraft] = useState(
+    data.profile.restingHr !== null ? String(data.profile.restingHr) : '',
+  );
   const [maxHrDraft, setMaxHrDraft] = useState(String(data.profile.maxHr));
 
+  useEffect(() => {
+    setIndoorFtpDraft(
+      data.profile.indoorFtp !== null ? String(data.profile.indoorFtp) : '',
+    );
+  }, [data.profile.indoorFtp]);
+
+  useEffect(() => {
+    setLthrDraft(data.profile.lthr !== null ? String(data.profile.lthr) : '');
+    setRestingHrDraft(
+      data.profile.restingHr !== null ? String(data.profile.restingHr) : '',
+    );
+    setMaxHrDraft(String(data.profile.maxHr));
+  }, [data.profile.lthr, data.profile.restingHr, data.profile.maxHr]);
+
   const wPerKg = calcWPerKg(latestFtp, currentWeightKg);
+
+  const weeklyRideMinutes = useMemo(() => {
+    const refWeek = weeks.find((w) => !w.isDeload) ?? weeks[0];
+    if (!refWeek) return 240;
+    return refWeek.days
+      .filter((d) => d.type !== 'rest')
+      .reduce((sum, d) => sum + d.durationMin, 0);
+  }, [weeks]);
+
   const nutrition = calcNutrition({
     weightKg: currentWeightKg,
     heightCm: data.profile.heightCm,
     birthYear: data.profile.birthYear,
     gender: data.profile.gender,
     cycleType: activeCycle.type,
-    ridesPerWeek: data.profile.weeklyDays.length,
     targetWeightKg: activeCycle.targetWeightKg,
+    totalWeeks: activeCycle.totalWeeks,
+    startWeightKg: activeCycle.startWeightKg,
+    neatLevel: data.profile.neatLevel,
+    weeklyRideMinutes,
+    ftpWatts: latestFtp,
   });
 
   const handleFtpSubmit = (e: FormEvent) => {
@@ -63,6 +109,48 @@ export function ZonesTab() {
     setFtpFormExpanded(false);
   };
 
+  const handleIndoorFtpChange = (raw: string) => {
+    setIndoorFtpDraft(raw);
+    if (raw.trim() === '') {
+      if (data.profile.indoorFtp !== null) {
+        updateProfile({ indoorFtp: null });
+      }
+      return;
+    }
+    const num = Math.round(Number(raw));
+    if (Number.isFinite(num) && num >= 50 && num <= 600) {
+      updateProfile({ indoorFtp: num });
+    }
+  };
+
+  const handleLthrChange = (raw: string) => {
+    setLthrDraft(raw);
+    if (raw.trim() === '') {
+      if (data.profile.lthr !== null) {
+        updateProfile({ lthr: null });
+      }
+      return;
+    }
+    const num = Math.round(Number(raw));
+    if (Number.isFinite(num) && num >= 110 && num <= 210) {
+      updateProfile({ lthr: num });
+    }
+  };
+
+  const handleRestingHrChange = (raw: string) => {
+    setRestingHrDraft(raw);
+    if (raw.trim() === '') {
+      if (data.profile.restingHr !== null) {
+        updateProfile({ restingHr: null });
+      }
+      return;
+    }
+    const num = Math.round(Number(raw));
+    if (Number.isFinite(num) && num >= 32 && num <= 110) {
+      updateProfile({ restingHr: num });
+    }
+  };
+
   const handleMaxHrChange = (val: string) => {
     setMaxHrDraft(val);
     const num = Math.round(Number(val));
@@ -77,26 +165,68 @@ export function ZonesTab() {
 
   const isMaint = activeCycle.type === 'maintenance_4w';
   const isPerf = activeCycle.type === 'performance_12w';
+  const hasDistinctIndoorFtp =
+    data.profile.sensorTier === 'power' &&
+    data.profile.rideMode === 'hybrid' &&
+    data.profile.indoorFtp !== null &&
+    data.profile.indoorFtp !== latestFtp;
+  const displayedPowerFtp =
+    hasDistinctIndoorFtp && powerPreviewEnv === 'indoor'
+      ? data.profile.indoorFtp
+      : latestFtp;
+
+  const resolvedHr = resolveHrZones(data.profile);
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
 
   // Contiguous visual ranges use shared boundaries; the reference rows retain
   // their prescribed ranges. Z5 continues beyond this finite 120% display cap.
   const powerSpectrumEdges = [0, 55, 75, 87, 93, 105, 120];
   const powerSection = (
     <section key="power" aria-labelledby="power-zones-heading" className="space-y-4 border-t border-[var(--rule)] pt-5">
-      <div>
-        <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-          <Activity className="h-4 w-4 text-[var(--indoor)]" />
-          <h2 id="power-zones-heading">{t.zones.powerZonesTitle}</h2>
-        </div>
-        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-          {t.zones.powerZonesSub.replace('{app}', data.profile.indoorApp)}
-        </p>
-        {!latestFtp && (
-          <p className="mt-2 border-l-2 border-[var(--indoor)] pl-3 py-1 text-[13px] text-[var(--indoor-text)]">
-            {t.zones.enterFtpPrompt}
+      <div className="space-y-3">
+        <div>
+          <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
+            <Activity className="h-4 w-4 text-[var(--indoor)]" />
+            <h2 id="power-zones-heading">{t.zones.powerZonesTitle}</h2>
+          </div>
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+            {t.zones.powerZonesSub.replace('{app}', data.profile.indoorApp)}
           </p>
+        </div>
+
+        {hasDistinctIndoorFtp && (
+          <div
+            role="group"
+            aria-label={t.zones.powerZonesTitle}
+            className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-[var(--rule)] bg-[var(--bg-surface)] p-1"
+          >
+            {(['outdoor', 'indoor'] as const).map((env) => {
+              const active = powerPreviewEnv === env;
+              return (
+                <button
+                  key={env}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPowerPreviewEnv(env)}
+                  className={`wf-btn min-h-[44px] rounded-lg px-3 text-[13px] font-semibold ${
+                    active
+                      ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                      : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {env === 'indoor' ? t.zones.previewIndoor : t.zones.previewOutdoor}
+                </button>
+              );
+            })}
+          </div>
         )}
       </div>
+
+      {!displayedPowerFtp && (
+        <p className="border-l-2 border-[var(--indoor)] pl-3 py-1 text-[13px] text-[var(--indoor-text)]">
+          {t.zones.enterFtpPrompt}
+        </p>
+      )}
 
       <figure aria-labelledby="power-spectrum-caption" className="space-y-2">
         <figcaption id="power-spectrum-caption" className="flex flex-wrap justify-between gap-2 text-[13px] text-[var(--text-secondary)]">
@@ -126,7 +256,9 @@ export function ZonesTab() {
               : zone.maxPct === null
                 ? `> ${zone.minPct}%`
                 : `${zone.minPct}–${zone.maxPct}%`;
-          const watts = latestFtp ? calcPowerRange(latestFtp, zone.id).label : '-- W';
+          const watts = displayedPowerFtp
+            ? calcPowerRange(displayedPowerFtp, zone.id).label
+            : '-- W';
           const folder = getIndoorFolderForZone(data.profile.indoorApp, zone.id);
 
           return (
@@ -161,23 +293,77 @@ export function ZonesTab() {
       </ul>
     </section>
   );
+
   const hrSection = (
     <section key="hr" aria-labelledby="hr-zones-heading" className="space-y-4 border-t border-[var(--rule)] pt-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
             <Heart className="h-4 w-4 text-[var(--danger)]" />
             <h2 id="hr-zones-heading">{t.zones.hrZonesTitle}</h2>
           </div>
-          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-            {t.zones.hrZonesSub}
-          </p>
+          <span className="text-[13px] font-semibold text-[var(--indoor-text)]">
+            {t.zones.hrMethodLabels[resolvedHr.method]}
+          </span>
+        </div>
+        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+          {t.zones.hrZonesSub}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 [&>div]:min-w-0">
+        <div className="space-y-1">
+          <label
+            htmlFor="zones-lthr"
+            className="block text-[13px] font-semibold text-[var(--text-secondary)]"
+          >
+            {t.zones.lthrLabel}
+          </label>
+          <input
+            id="zones-lthr"
+            type="number"
+            inputMode="numeric"
+            min={110}
+            max={210}
+            placeholder={t.zones.hrOptionalPlaceholder}
+            value={lthrDraft}
+            onChange={(e) => handleLthrChange(e.target.value)}
+            onBlur={() =>
+              setLthrDraft(data.profile.lthr !== null ? String(data.profile.lthr) : '')
+            }
+            className="tabular-nums min-h-[44px] w-full px-2 text-center"
+          />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="space-y-1">
+          <label
+            htmlFor="zones-resting-hr"
+            className="block text-[13px] font-semibold text-[var(--text-secondary)]"
+          >
+            {t.zones.restingHrLabel}
+          </label>
+          <input
+            id="zones-resting-hr"
+            type="number"
+            inputMode="numeric"
+            min={32}
+            max={110}
+            placeholder={t.zones.hrOptionalPlaceholder}
+            value={restingHrDraft}
+            onChange={(e) => handleRestingHrChange(e.target.value)}
+            onBlur={() =>
+              setRestingHrDraft(
+                data.profile.restingHr !== null ? String(data.profile.restingHr) : '',
+              )
+            }
+            className="tabular-nums min-h-[44px] w-full px-2 text-center"
+          />
+        </div>
+
+        <div className="space-y-1">
           <label
             htmlFor="zones-max-hr"
-            className="text-[13px] font-semibold text-[var(--text-secondary)]"
+            className="block text-[13px] font-semibold text-[var(--text-secondary)]"
           >
             {t.zones.maxHrInlineLabel}
           </label>
@@ -190,61 +376,73 @@ export function ZonesTab() {
             value={maxHrDraft}
             onChange={(e) => handleMaxHrChange(e.target.value)}
             onBlur={() => setMaxHrDraft(String(data.profile.maxHr))}
-            className="tabular-nums min-h-[44px] w-20 px-2.5 text-center"
+            className="tabular-nums min-h-[44px] w-full px-2 text-center"
           />
         </div>
       </div>
 
+      {resolvedHr.method === 'hrmax' && (
+        <p className="border-l-2 border-[var(--amber)] pl-3 py-0.5 text-[13px] leading-relaxed text-[var(--amber-text)]">
+          {t.zones.hrFallbackHint}
+        </p>
+      )}
+
       <figure aria-labelledby="hr-spectrum-caption" className="space-y-2">
         <figcaption id="hr-spectrum-caption" className="flex flex-wrap justify-between gap-2 text-[13px] text-[var(--text-secondary)]">
           <span>{t.zones.spectrumTitle}</span>
-          <span className="tabular-nums">50–100% HRmax</span>
+          <span className="tabular-nums">
+            {resolvedHr.method === 'lthr'
+              ? '<68–120% LTHR · Z5 →'
+              : resolvedHr.method === 'hrr'
+                ? '50–100% HRR'
+                : '50–100% HRmax'}
+          </span>
         </figcaption>
         <div aria-hidden="true" className="flex h-7 w-full overflow-hidden rounded-lg">
-          {HR_ZONES.map((zone) => (
+          {resolvedHr.zones.map((zone, idx) => (
             <span
               key={zone.id}
               className="min-w-0"
-              style={{ backgroundColor: zone.color, width: `${((zone.maxPct - zone.minPct) / 50) * 100}%` }}
+              style={{
+                backgroundColor: zone.color,
+                width: `${resolvedHr.method === 'lthr' ? LTHR_SPECTRUM_WIDTHS[idx] : 20}%`,
+              }}
             />
           ))}
         </div>
       </figure>
 
       <ul className="divide-y divide-[var(--rule)]">
-        {HR_ZONES.map((zone) => {
+        {resolvedHr.zones.map((zone) => {
           const meta = t.zones.hrZoneMeta[zone.id];
-          const bpm = calcHrRange(data.profile.maxHr, zone.id).label;
-
-
-  return (
-              <li key={zone.id} className="flex gap-3 py-3 first:pt-1 last:pb-1">
-                <span
-                  aria-hidden="true"
-                  className="mt-1 w-1 shrink-0 rounded-full"
-                  style={{ backgroundColor: zone.color }}
-                />
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 text-sm font-bold text-[var(--text-primary)]">
-                      {meta.name}{' '}
-                      <span className="tabular-nums text-[13px] font-medium text-[var(--text-muted)]">
-                        ({zone.minPct}–{zone.maxPct}%)
-                      </span>
+          return (
+            <li key={zone.id} className="flex gap-3 py-3 first:pt-1 last:pb-1">
+              <span
+                aria-hidden="true"
+                className="mt-1 w-1 shrink-0 rounded-full"
+                style={{ backgroundColor: zone.color }}
+              />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 text-sm font-bold text-[var(--text-primary)]">
+                    {meta.name}{' '}
+                    <span className="tabular-nums text-[13px] font-medium text-[var(--text-muted)]">
+                      ({zone.pctLabel})
                     </span>
-                    <span className="tabular-nums shrink-0 whitespace-nowrap text-sm font-bold text-[var(--text-primary)]">
-                      {bpm}
-                    </span>
-                  </div>
-                  <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                    {meta.feel}
-                  </p>
+                  </span>
+                  <span className="tabular-nums shrink-0 whitespace-nowrap text-sm font-bold text-[var(--text-primary)]">
+                    {zone.label}
+                  </span>
                 </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+                <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                  {meta.feel}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 
   return (
@@ -293,6 +491,33 @@ export function ZonesTab() {
             </div>
           </div>
         </div>
+
+        {data.profile.rideMode === 'hybrid' && data.profile.sensorTier === 'power' && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] pt-3">
+            <label
+              htmlFor="zones-indoor-ftp"
+              className="text-[13px] font-medium text-[var(--text-secondary)]"
+            >
+              {t.zones.indoorFtpLabel}
+            </label>
+            <input
+              id="zones-indoor-ftp"
+              type="number"
+              inputMode="numeric"
+              min={50}
+              max={600}
+              placeholder={t.zones.indoorFtpPlaceholder}
+              value={indoorFtpDraft}
+              onChange={(e) => handleIndoorFtpChange(e.target.value)}
+              onBlur={() =>
+                setIndoorFtpDraft(
+                  data.profile.indoorFtp !== null ? String(data.profile.indoorFtp) : '',
+                )
+              }
+              className="tabular-nums min-h-[44px] w-44 max-w-full px-3 text-center"
+            />
+          </div>
+        )}
 
         <div id="ftp-editor" hidden={!showFtpForm} className="space-y-4">
           <form onSubmit={handleFtpSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-3 [&>div]:min-w-0">
@@ -452,7 +677,7 @@ export function ZonesTab() {
           <div className="min-w-0 border-r border-[var(--rule)] py-4 pr-3">
             <p className="text-[13px] text-[var(--text-muted)]">{t.zones.bmrLabel}</p>
             <p className="tabular-nums mt-1 text-lg font-bold text-[var(--text-primary)]">
-              {nutrition.bmr.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}{' '}
+              {nutrition.bmr.toLocaleString(locale)}{' '}
               <span className="text-[13px] font-normal text-[var(--text-secondary)]">kcal</span>
             </p>
           </div>
@@ -460,8 +685,13 @@ export function ZonesTab() {
           <div className="min-w-0 py-4 pl-3">
             <p className="text-[13px] text-[var(--text-muted)]">{t.zones.tdeeLabel}</p>
             <p className="tabular-nums mt-1 text-lg font-bold text-[var(--text-primary)]">
-              {nutrition.tdee.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}{' '}
+              {nutrition.tdee.toLocaleString(locale)}{' '}
               <span className="text-[13px] font-normal text-[var(--text-secondary)]">kcal</span>
+            </p>
+            <p className="tabular-nums mt-0.5 text-[13px] text-[var(--text-secondary)]">
+              {t.zones.tdeeBreakdown
+                .replace('{neat}', nutrition.nonExerciseTdee.toLocaleString(locale))
+                .replace('{ride}', nutrition.avgDailyRideKcal.toLocaleString(locale))}
             </p>
           </div>
 
@@ -470,7 +700,7 @@ export function ZonesTab() {
               {t.zones.targetCalLabel}
             </p>
             <p className="tabular-nums mt-1 text-xl font-bold text-[var(--text-primary)]">
-              {nutrition.targetCalories.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}{' '}
+              {nutrition.targetCalories.toLocaleString(locale)}{' '}
               <span className="text-[13px] font-normal text-[var(--outdoor-text)]">
                 {t.zones.kcalPerDay}
               </span>
@@ -487,13 +717,25 @@ export function ZonesTab() {
           </div>
         </div>
 
+        {nutrition.aggressiveCutWarning && (
+          <p className="border-l-2 border-[var(--amber)] pl-3 py-1 text-[13px] leading-relaxed text-[var(--amber-text)]">
+            {t.zones.aggressiveCutNote.replace(
+              '{pct}',
+              nutrition.plannedWeeklyLossPct.toFixed(1),
+            )}
+          </p>
+        )}
+
         <div className="space-y-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
           <p>
             {isMaint
               ? t.zones.deficitNoteMaint
               : isPerf
                 ? t.zones.deficitNotePerf
-                : t.zones.deficitNoteCut}
+                : t.zones.deficitNoteCutDynamic.replace(
+                    '{kcal}',
+                    String(Math.abs(nutrition.deltaCalories)),
+                  )}
           </p>
           <p>{t.zones.proteinNote}</p>
         </div>
