@@ -1,3 +1,4 @@
+import { TOKENS } from '../design/tokens';
 import type {
   CycleType,
   Gender,
@@ -47,29 +48,29 @@ export interface ResolvedHrZone {
 }
 
 export const POWER_ZONES: PowerZoneDef[] = [
-  { id: 'Z1', minPct: 0, maxPct: 55, color: '#94A3B8' },
-  { id: 'Z2', minPct: 56, maxPct: 75, color: '#38BDF8' },
-  { id: 'Z3', minPct: 76, maxPct: 87, color: '#34D399' },
-  { id: 'SS', minPct: 88, maxPct: 93, color: '#FBBF24' },
-  { id: 'Z4', minPct: 95, maxPct: 105, color: '#FB923C' },
-  { id: 'Z5', minPct: 106, maxPct: null, color: '#F87171' },
+  { id: 'Z1', minPct: 0, maxPct: 55, color: TOKENS.color.zones.Z1 },
+  { id: 'Z2', minPct: 56, maxPct: 75, color: TOKENS.color.zones.Z2 },
+  { id: 'Z3', minPct: 76, maxPct: 87, color: TOKENS.color.zones.Z3 },
+  { id: 'SS', minPct: 88, maxPct: 93, color: TOKENS.color.zones.SS },
+  { id: 'Z4', minPct: 95, maxPct: 105, color: TOKENS.color.zones.Z4 },
+  { id: 'Z5', minPct: 106, maxPct: null, color: TOKENS.color.zones.Z5 },
 ];
 
 export const HR_ZONES: HrZoneDef[] = [
-  { id: 'Z1', minPct: 50, maxPct: 60, color: '#94A3B8' },
-  { id: 'Z2', minPct: 60, maxPct: 70, color: '#38BDF8' },
-  { id: 'Z3', minPct: 70, maxPct: 80, color: '#34D399' },
-  { id: 'Z4', minPct: 80, maxPct: 90, color: '#FB923C' },
-  { id: 'Z5', minPct: 90, maxPct: 100, color: '#F87171' },
+  { id: 'Z1', minPct: 50, maxPct: 60, color: TOKENS.color.zones.Z1 },
+  { id: 'Z2', minPct: 60, maxPct: 70, color: TOKENS.color.zones.Z2 },
+  { id: 'Z3', minPct: 70, maxPct: 80, color: TOKENS.color.zones.Z3 },
+  { id: 'Z4', minPct: 80, maxPct: 90, color: TOKENS.color.zones.Z4 },
+  { id: 'Z5', minPct: 90, maxPct: 100, color: TOKENS.color.zones.Z5 },
 ];
 
 // Coggan cycling %LTHR zones
 export const LTHR_HR_ZONES: LthrZoneDef[] = [
-  { id: 'Z1', minPct: 0, maxPct: 68, color: '#94A3B8' },
-  { id: 'Z2', minPct: 69, maxPct: 83, color: '#38BDF8' },
-  { id: 'Z3', minPct: 84, maxPct: 94, color: '#34D399' },
-  { id: 'Z4', minPct: 95, maxPct: 105, color: '#FB923C' },
-  { id: 'Z5', minPct: 106, maxPct: null, color: '#F87171' },
+  { id: 'Z1', minPct: 0, maxPct: 68, color: TOKENS.color.zones.Z1 },
+  { id: 'Z2', minPct: 69, maxPct: 83, color: TOKENS.color.zones.Z2 },
+  { id: 'Z3', minPct: 84, maxPct: 94, color: TOKENS.color.zones.Z3 },
+  { id: 'Z4', minPct: 95, maxPct: 105, color: TOKENS.color.zones.Z4 },
+  { id: 'Z5', minPct: 106, maxPct: null, color: TOKENS.color.zones.Z5 },
 ];
 
 export function getIndoorFolderForZone(

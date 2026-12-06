@@ -446,7 +446,7 @@ export function TodayTab({
                   <span>{t.today.typeBadges[selectedDay.type]}</span>
                 </span>
                 {log.stravaActivityId && (
-                  <span className="text-[13px] font-semibold text-[#FF8A50]">
+                  <span className="text-[13px] font-semibold text-[var(--strava-text)]">
                     {t.today.stravaSyncedBadge}
                   </span>
                 )}

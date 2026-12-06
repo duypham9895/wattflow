@@ -18,6 +18,6 @@ jobs:
         if: hashFiles('package.json') != ''
         with:
           node-version: 22
-      - name: Build and Typecheck
+      - name: Build, Audit and Typecheck
         if: hashFiles('package.json') != ''
-        run: npm ci && npm run typecheck && npm run build
+        run: npm ci && npm run audit && npm run typecheck && npm run build

@@ -40,7 +40,7 @@ function GoogleMark() {
 }
 
 export function AuthScreen() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { enterGuestMode, authError, clearAuthError } = useWattFlow();
   const platform = useMemo(() => detectPlatformEnv(), []);
   const [email, setEmail] = useState('');
@@ -130,6 +130,7 @@ export function AuthScreen() {
         options: {
           shouldCreateUser: true,
           emailRedirectTo: window.location.origin,
+          data: { preferred_lang: lang },
         },
       });
       if (!isMountedRef.current) return;
