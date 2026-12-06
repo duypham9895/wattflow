@@ -31,14 +31,14 @@ npm run build
 
 2. **Google Auth & Magic Link**
    - In Supabase **Authentication → Providers**, enable **Email** (Magic Link) and **Google** OAuth.
-   - Add your deployed URL (`https://wattflow.vercel.app`) to **Authentication → URL Configuration → Site URL & Redirect URLs**.
+   - Add your deployed URL (`https://wattflow.duypham.me`) to **Authentication → URL Configuration → Site URL & Redirect URLs**.
 
 3. **Strava API Application**
    - Visit [https://www.strava.com/settings/api](https://www.strava.com/settings/api) and create an app.
-   - **Important:** For **Authorization Callback Domain**, enter ONLY the bare hostname without `https://` or paths (for example `wattflow.vercel.app`).
+   - **Important:** For **Authorization Callback Domain**, enter ONLY the bare hostname without `https://` or paths (for example `wattflow.duypham.me`).
    - Copy **Client ID** and **Client Secret** for Step 4.
 
-4. **Vercel Environment Variables & Deploy**
+4. **Vercel Environment Variables, Custom Domain & Deploy**
    - Import the repo on [vercel.com](https://vercel.com) (Vite preset, `npm run build`, output `dist`) and add all variables from [`.env.example`](./.env.example):
      - `VITE_SUPABASE_URL`
      - `VITE_SUPABASE_ANON_KEY`
@@ -46,5 +46,6 @@ npm run build
      - `STRAVA_CLIENT_ID`
      - `STRAVA_CLIENT_SECRET`
      - `STRAVA_STATE_SECRET` (random >= 32 chars)
-     - `APP_BASE_URL` (e.g. `https://wattflow.vercel.app`)
-   - Deploy. On iPhone Safari, open your Vercel URL → tap **Share** → **Add to Home Screen** (`Thêm vào Màn hình chính`).
+     - `APP_BASE_URL` (e.g. `https://wattflow.duypham.me`)
+   - In Vercel **Settings → Domains**, attach `wattflow.duypham.me`, and add a Cloudflare DNS `CNAME` record (`wattflow` → `cname.vercel-dns.com`, DNS only / grey cloud) on `duypham.me`.
+   - Deploy. On iPhone Safari, open `https://wattflow.duypham.me` → tap **Share** → **Add to Home Screen** (`Thêm vào Màn hình chính`).
