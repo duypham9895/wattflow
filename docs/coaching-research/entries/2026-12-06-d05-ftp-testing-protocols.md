@@ -46,7 +46,7 @@ Tiến triển độ tin cậy bài kiểm tra qua 3 mốc trong mùa tập (`Tu
 
 | Bậc | Cấu trúc bài | Tổng Time-in-Zone (TiZ) | TSS ước tính | Điều kiện lên bậc tiếp theo |
 |---|---|---|---|---|
-| L1 | `Ramp Test` (`35m`, ERG) hoặc `20-Min` thử làm quen pacing | 10–20m Z4+ | `42–55` | Ghi nhận FTP đầu mùa, hoàn thành 3 tuần Sweet Spot không sập ở hiệp cuối |
+| L1 | `Ramp Test` (`35m`, ERG) hoặc `20-Min` thử làm quen pacing | 10–20m Z4+ | `~36` (`IF 0.85` trên 12 nấc) | Ghi nhận FTP đầu mùa, hoàn thành 3 tuần Sweet Spot không sập ở hiệp cuối |
 | L2 | `20-Min Coggan` chuẩn (đủ `5m blowout` + `20m` đều lực không tụt ga) | 25m Z4–Z5 | `60–70` | Sai lệch 5 phút đầu và 5 phút cuối `< 5%`, RPE `9/10`, hồi phục tốt sau 48h |
 | L3 | `Kolie Moore Baseline` (`35–45m` steady TTE không hụt sức sớm) | 35m SS–Z4 | `68–80` | Giữ được `>= 35 phút` liên tục ở vùng ngưỡng (`IF ~0.92`), kết quả phản ánh đúng TTE thật |
 

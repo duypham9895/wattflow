@@ -157,6 +157,7 @@ export interface TranslationSchema {
     blocksHeading: string;
     ftpProtocolLabel: string;
     ftpProtocolOutdoorHint: string;
+    ftpProtocolCapWarning: string;
     exportZwoBtn: string;
     exportErgBtn: string;
     exportFitBtn: string;
@@ -763,6 +764,7 @@ export const vi: TranslationSchema = {
     blocksHeading: 'Cấu trúc từng pha công suất',
     ftpProtocolLabel: 'Giao thức đo FTP',
     ftpProtocolOutdoorHint: 'Buổi ngoài trời tự dùng 20p Coggan để đảm bảo an toàn giao thông.',
+    ftpProtocolCapWarning: 'Bài test dài {dur}p (vượt trần {cap}p hôm nay): chọn Ramp Test hoặc dời sang cuối tuần bằng Đổi ngày.',
     exportZwoBtn: 'Tải .ZWO (Zwift / MyWhoosh)',
     exportErgBtn: 'Tải .ERG (Trainer / Đồng hồ)',
     exportFitBtn: 'Tải .FIT (Garmin / Wahoo / Magene)',
@@ -1075,7 +1077,7 @@ export const vi: TranslationSchema = {
     ftpDateLabel: 'Ngày đo',
     ftpMilestoneLabel: 'Mốc kiểm tra',
     milestones: {
-      week1: 'Tuần 1 · Ramp Test',
+      week1: 'Tuần 1 · Test FTP',
       week9: 'Tuần 9 · Re-test FTP',
       week16: 'Tuần 16 · Final FTP',
       custom: 'Đo bổ sung',

@@ -564,6 +564,11 @@ export function TodayTab({
                 : selectedDay.archetype === 'outdoor_ftp_test'
                   ? 'coggan_20m'
                   : 'ramp';
+            const isWeekendDay = selectedDay.dayOfWeek === 6 || selectedDay.dayOfWeek === 7;
+            const dayCapMin = isWeekendDay
+              ? data.profile.weekendCapMin
+              : data.profile.weekdayCapMin;
+            const exceedsDayCap = selectedDay.durationMin > dayCapMin;
             return (
               <div className="space-y-2 border-t border-[var(--rule)] pt-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -618,6 +623,13 @@ export function TodayTab({
                 {isOutdoorDay && savedProto === 'ramp' && (
                   <p className="text-[13px] text-[var(--text-muted)]">
                     {t.today.ftpProtocolOutdoorHint}
+                  </p>
+                )}
+                {exceedsDayCap && (
+                  <p className="border-l-2 border-[var(--amber)] pl-2.5 text-[13px] leading-snug text-[var(--amber-text)]">
+                    {t.today.ftpProtocolCapWarning
+                      .replace('{dur}', String(selectedDay.durationMin))
+                      .replace('{cap}', String(dayCapMin))}
                   </p>
                 )}
               </div>

@@ -508,9 +508,12 @@ export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
   }
 
   const p = obj.profile;
-  const weeklyDays = Array.isArray(p.weeklyDays)
-    ? (p.weeklyDays.filter((d) => [1, 2, 3, 4, 5, 6, 7].includes(d)) as DayOfWeekIndex[])
+  const uniqueDays = Array.isArray(p.weeklyDays)
+    ? (Array.from(
+        new Set(p.weeklyDays.filter((d) => [1, 2, 3, 4, 5, 6, 7].includes(d))),
+      ) as DayOfWeekIndex[])
     : ([1, 2, 4, 6, 7] as DayOfWeekIndex[]);
+  const weeklyDays = uniqueDays.length >= 3 ? uniqueDays : ([1, 2, 4, 6, 7] as DayOfWeekIndex[]);
 
   const prefs = parseTrainingPrefs(p, DEFAULT_TRAINING_PREFS);
   const profile: UserProfile = {

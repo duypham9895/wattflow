@@ -263,6 +263,7 @@ export const en: TranslationSchema = {
     blocksHeading: 'Structured Power Blocks',
     ftpProtocolLabel: 'FTP Test Protocol',
     ftpProtocolOutdoorHint: 'Outdoor test days automatically run 20m Coggan for road safety.',
+    ftpProtocolCapWarning: 'This test takes {dur}m (above your {cap}m day cap): pick Ramp Test or move to a weekend via Swap Day.',
     exportZwoBtn: 'Download .ZWO (Zwift / MyWhoosh)',
     exportErgBtn: 'Download .ERG (Trainer / Computer)',
     exportFitBtn: 'Download .FIT (Garmin / Wahoo / Magene)',
@@ -575,7 +576,7 @@ export const en: TranslationSchema = {
     ftpDateLabel: 'Test Date',
     ftpMilestoneLabel: 'Checkpoint',
     milestones: {
-      week1: 'Week 1 · Ramp Test',
+      week1: 'Week 1 · Baseline FTP',
       week9: 'Week 9 · Re-test FTP',
       week16: 'Week 16 · Final FTP',
       custom: 'Extra check',

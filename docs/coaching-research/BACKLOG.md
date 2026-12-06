@@ -8,14 +8,13 @@ Tài liệu gốc theo dõi các khoảng trống huấn luyện và danh sách 
 
 Các nền móng đã hoàn thành: chuẩn hoá Coggan 7 vùng công suất (`Z1–Z7`) kèm dải Sweet Spot (`88–94% FTP`), phân vùng HR đa neo (`%LTHR`, `%HRR`, `%HRmax` Tanaka) và `Indoor FTP` ([PR #13](https://github.com/duypham9895/wattflow/pull/13), [PR #36](https://github.com/duypham9895/wattflow/pull/36)); schema `WorkoutBlock[]`, thang tiến triển `Sweet Spot` / `Threshold` / `VO2max`, tải `TSS/IF`, gợi ý hạ tải khi mệt mỏi, xuất `.ZWO`/`.ERG`, nhập `.FIT`/`.TCX`/`.GPX`, chẩn đoán 5 trục, chu kỳ `endurance_12w`, và tuỳ chọn `deloadCadence` (`3:1` hoặc `2:1`) ([PR #42](https://github.com/duypham9895/wattflow/pull/42)).
 
-4 khoảng trống huấn luyện còn mở cho 9 mục `todo` kế tiếp:
+3 khoảng trống huấn luyện còn mở cho 8 mục `todo` kế tiếp:
 
 | # | Khoảng trống còn lại trên `origin/main` | Vị trí liên quan trong codebase | Mục backlog xử lý |
 |---|---|---|---|
-| 1 | **Giao thức đo Power FTP còn đơn điệu** (`lthr_field_test` và `talk_test_benchmark` đã có, riêng mảng Power mới chỉ có `ramp_test`) | `src/data/cycleGenerator.ts`, `src/utils/workoutBlocks.ts`, `src/components/ZonesTab.tsx` | `D05` |
-| 2 | **Dinh dưỡng theo buổi tập và điều chỉnh nóng ẩm** (`calcNutrition` mới tách nền theo `CycleType` + `neatLevel`, chưa tách carb/calo theo loại buổi Nghỉ/Z2/Nặng/Long Ride, chưa có On-Bike Fueling và derating nóng ẩm) | `src/utils/physiology.ts`, `src/components/TodayTab.tsx`, `src/components/ZonesTab.tsx` | `D08`, `D09` |
-| 3 | **Phân bổ cường độ theo quỹ giờ và giáo án đích chuyên sâu** (chưa tách Polarized 80/20 so với Pyramidal so với Sweet Spot Base, thiếu Time-Crunched 3–5h/tuần, Climbing, Fast Group Ride, Return-to-Ride và gợi ý tự động `2:1` theo tuổi/giới tính) | `src/data/cycleGenerator.ts`, `src/components/OnboardingWizard.tsx`, `src/components/NewCycleModal.tsx` | `D10` đến `D14` |
-| 4 | **Thể lực bổ trợ ngoài xe và giãn cơ phòng chấn thương** (chưa có khối Heavy Strength kiểu Rønnestad và checklist giãn cơ theo vùng dễ đau khi đạp xe) | `src/data/cycleGenerator.ts`, `src/i18n/{vi,en}.ts` | `D15` |
+| 1 | **Dinh dưỡng theo buổi tập và điều chỉnh nóng ẩm** (`calcNutrition` mới tách nền theo `CycleType` + `neatLevel`, chưa tách carb/calo theo loại buổi Nghỉ/Z2/Nặng/Long Ride, chưa có On-Bike Fueling và derating nóng ẩm) | `src/utils/physiology.ts`, `src/components/TodayTab.tsx`, `src/components/ZonesTab.tsx` | `D08`, `D09` |
+| 2 | **Phân bổ cường độ theo quỹ giờ và giáo án đích chuyên sâu** (chưa tách Polarized 80/20 so với Pyramidal so với Sweet Spot Base, thiếu Time-Crunched 3–5h/tuần, Climbing, Fast Group Ride, Return-to-Ride và gợi ý tự động `2:1` theo tuổi/giới tính) | `src/data/cycleGenerator.ts`, `src/components/OnboardingWizard.tsx`, `src/components/NewCycleModal.tsx` | `D10` đến `D14` |
+| 3 | **Thể lực bổ trợ ngoài xe và giãn cơ phòng chấn thương** (chưa có khối Heavy Strength kiểu Rønnestad và checklist giãn cơ theo vùng dễ đau khi đạp xe) | `src/data/cycleGenerator.ts`, `src/i18n/{vi,en}.ts` | `D15` |
 
 ---
 

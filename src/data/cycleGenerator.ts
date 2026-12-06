@@ -407,9 +407,7 @@ function buildRestTemplate(d: DayOfWeekIndex): WorkoutSlotTemplate {
 
 function buildThresholdTestTemplate(
   dayType: 'indoor' | 'outdoor',
-  dayOfWeek: DayOfWeekIndex,
   profile: UserProfile,
-  weekNumber: number,
   isDeload: boolean,
 ): WorkoutSlotTemplate {
   const startClock = dayType === 'outdoor' ? '05:00' : '19:00';
@@ -419,7 +417,7 @@ function buildThresholdTestTemplate(
       : ['indoor_fan', 'indoor_towel', 'indoor_c606'];
 
   if (profile.sensorTier === 'hr') {
-    const durationMin = scaleDuration(45, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+    const durationMin = 45;
     return {
       type: dayType,
       archetype: 'lthr_field_test',
@@ -442,7 +440,7 @@ function buildThresholdTestTemplate(
   }
 
   if (profile.sensorTier === 'rpe') {
-    const durationMin = scaleDuration(35, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+    const durationMin = 34;
     return {
       type: dayType,
       archetype: 'talk_test_benchmark',
@@ -467,7 +465,7 @@ function buildThresholdTestTemplate(
   const protocol = profile.ftpTestProtocol ?? 'ramp';
 
   if (protocol === 'kolie_moore') {
-    const durationMin = scaleDuration(53, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+    const durationMin = 53;
     return {
       type: dayType,
       archetype: 'kolie_moore_ftp_test',
@@ -490,7 +488,7 @@ function buildThresholdTestTemplate(
   }
 
   if (dayType === 'outdoor' || protocol === 'coggan_20m') {
-    const durationMin = scaleDuration(50, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+    const durationMin = 50;
     return {
       type: dayType,
       archetype: 'outdoor_ftp_test',
@@ -512,7 +510,7 @@ function buildThresholdTestTemplate(
     };
   }
 
-  const durationMin = scaleDuration(35, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+  const durationMin = 35;
   return {
     type: 'indoor',
     archetype: 'ramp_test',
@@ -540,7 +538,7 @@ function buildRidingTemplate(
   const app = profile.indoorApp;
 
   if (role === 'key_intensity' && hasFtpTest) {
-    return buildThresholdTestTemplate(dayType, dayOfWeek, profile, weekNumber, isDeload);
+    return buildThresholdTestTemplate(dayType, profile, isDeload);
   }
 
   const useVo2 =
@@ -1018,29 +1016,33 @@ export function generateCycle(
           slot.type === 'outdoor' &&
           profile.rideMode !== 'outdoor'
         ) {
-          const isLong =
-            slot.archetype === 'outdoor_sat_long' ||
-            slot.archetype === 'gran_fondo_sat' ||
-            slot.archetype === 'outdoor_sat_deload';
-          const dayCap =
-            dayOfWeek === 6 || dayOfWeek === 7
-              ? profile.weekendCapMin
-              : profile.weekdayCapMin;
-          const dur = Math.min(dayCap, isLong ? 60 : 50);
-          slot = {
-            type: 'indoor',
-            archetype: isLong ? 'indoor_long_equiv' : 'indoor_tempo_equiv',
-            timeWindow: formatTimeWindow('19:00', dur),
-            durationMin: dur,
-            indoorInstruction: formatIndoorInstruction(
-              profile.indoorApp,
-              isLong ? 'endurance' : 'tempo_equiv',
-            ),
-            powerZones: isLong ? ['Z2'] : ['Z2', 'Z3'],
-            hrZones: isLong ? ['Z2'] : ['Z2', 'Z3'],
-            cadenceTarget: '85–90 rpm',
-            checklistKeys: ['indoor_fan', 'indoor_towel', 'indoor_c606'],
-          };
+          if (slot.isFtpTest) {
+            slot = buildThresholdTestTemplate('indoor', profile, isDeload);
+          } else {
+            const isLong =
+              slot.archetype === 'outdoor_sat_long' ||
+              slot.archetype === 'gran_fondo_sat' ||
+              slot.archetype === 'outdoor_sat_deload';
+            const dayCap =
+              dayOfWeek === 6 || dayOfWeek === 7
+                ? profile.weekendCapMin
+                : profile.weekdayCapMin;
+            const dur = Math.min(dayCap, isLong ? 60 : 50);
+            slot = {
+              type: 'indoor',
+              archetype: isLong ? 'indoor_long_equiv' : 'indoor_tempo_equiv',
+              timeWindow: formatTimeWindow('19:00', dur),
+              durationMin: dur,
+              indoorInstruction: formatIndoorInstruction(
+                profile.indoorApp,
+                isLong ? 'endurance' : 'tempo_equiv',
+              ),
+              powerZones: isLong ? ['Z2'] : ['Z2', 'Z3'],
+              hrZones: isLong ? ['Z2'] : ['Z2', 'Z3'],
+              cadenceTarget: '85–90 rpm',
+              checklistKeys: ['indoor_fan', 'indoor_towel', 'indoor_c606'],
+            };
+          }
         } else if (
           rainMode === 'quick_30m' &&
           slot.type !== 'rest' &&
