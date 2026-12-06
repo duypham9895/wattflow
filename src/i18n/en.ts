@@ -8,6 +8,8 @@ export const en: TranslationSchema = {
     langSwitchAria: 'Switch language between Vietnamese and English',
     cloudBadge: 'Cloud',
     guestBadge: 'Offline',
+    syncingAria: 'Updating data',
+    loadingTab: 'Loading...',
   },
   tabs: {
     today: 'Today',

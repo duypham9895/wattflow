@@ -23,6 +23,12 @@ import {
 import { getIdealWeightAtDate } from '../data/cycleGenerator';
 import { TOKENS } from '../design/tokens';
 import { useLanguage } from '../i18n/LanguageContext';
+import {
+  patchPersistedUiState,
+  readPersistedUiState,
+  type ProgressScope,
+  type ProgressSubView,
+} from '../lib/router';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type {
   BaselineVolume,
@@ -56,7 +62,13 @@ interface ChartPoint {
   actual: number | null;
 }
 
-export function ProgressTab() {
+interface ProgressTabProps {
+  isActive: boolean;
+  view: ProgressSubView;
+  onChangeView: (view: ProgressSubView) => void;
+}
+
+export function ProgressTab({ isActive, view, onChangeView }: ProgressTabProps) {
   const { lang, setLang, t } = useLanguage();
   const {
     data,
@@ -83,8 +95,9 @@ export function ProgressTab() {
     resetAllData,
   } = useWattFlow();
 
-  const [view, setView] = useState<'analytics' | 'settings'>('analytics');
-  const [scope, setScope] = useState<'current' | 'all'>('current');
+  const [scope, setScope] = useState<ProgressScope>(
+    () => readPersistedUiState()?.progressScope ?? 'current',
+  );
   const platform = useMemo(() => detectPlatformEnv(), []);
   const [weightDate, setWeightDate] = useState(getTodayVN);
   const [weightValue, setWeightValue] = useState(String(currentWeightKg));
@@ -93,6 +106,8 @@ export function ProgressTab() {
   const [stravaMsg, setStravaMsg] = useState<string | null>(null);
   const [birthYearDraft, setBirthYearDraft] = useState(String(data.profile.birthYear));
   const [heightDraft, setHeightDraft] = useState(String(data.profile.heightCm));
+
+  const lastHandledStravaToastRef = useRef<string | null>(null);
 
   useEffect(() => {
     setBirthYearDraft(String(data.profile.birthYear));
@@ -109,6 +124,22 @@ export function ProgressTab() {
   const showMastersHint =
     calcAgeFromBirthYear(data.profile.birthYear) >= 40 &&
     data.profile.deloadCadence === '3:1';
+
+  useEffect(() => {
+    if (stravaToast && lastHandledStravaToastRef.current !== stravaToast) {
+      lastHandledStravaToastRef.current = stravaToast;
+      if (view !== 'settings') {
+        onChangeView('settings');
+      }
+    } else if (!stravaToast) {
+      lastHandledStravaToastRef.current = null;
+    }
+  }, [stravaToast, view, onChangeView]);
+
+  const handleSelectScope = (nextScope: ProgressScope) => {
+    setScope(nextScope);
+    patchPersistedUiState({ progressScope: nextScope });
+  };
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const resetDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -434,7 +465,7 @@ export function ProgressTab() {
             type="button"
             aria-pressed={view === item}
             aria-controls={`progress-${item}`}
-            onClick={() => setView(item)}
+            onClick={() => onChangeView(item)}
             className={`wf-btn -mb-px min-h-[48px] border-b-2 px-3 text-[15px] font-semibold ${
               view === item
                 ? 'border-b-[var(--accent-volt)] text-[var(--accent-volt)]'
@@ -459,7 +490,7 @@ export function ProgressTab() {
           <button
             type="button"
             aria-pressed={scope === 'current'}
-            onClick={() => setScope('current')}
+            onClick={() => handleSelectScope('current')}
             className={`wf-btn min-h-[44px] rounded-lg px-3 text-[13px] font-semibold ${
               scope === 'current'
                 ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
@@ -471,7 +502,7 @@ export function ProgressTab() {
           <button
             type="button"
             aria-pressed={scope === 'all'}
-            onClick={() => setScope('all')}
+            onClick={() => handleSelectScope('all')}
             className={`wf-btn min-h-[44px] rounded-lg px-3 text-[13px] font-semibold ${
               scope === 'all'
                 ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
@@ -561,67 +592,69 @@ export function ProgressTab() {
         </div>
 
         <div className="h-[260px] min-h-[240px] w-full min-w-0">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart
-              data={chartData}
-              margin={{ top: 10, right: 14, left: -8, bottom: 4 }}
-            >
-              <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3" vertical={false} />
-              <XAxis
-                dataKey="dayOffset"
-                type="number"
-                domain={[0, maxOffset]}
-                ticks={ticks}
-                tickFormatter={(val: number) => formatDateShort(addDays(originDate, val), lang)}
-                stroke="var(--text-muted)"
-                tick={{ fill: 'var(--text-secondary)', fontSize: 13 }}
-                tickLine={false}
-              />
-              <YAxis
-                width={52}
-                domain={yDomain}
-                stroke="var(--text-muted)"
-                tick={{ fill: 'var(--text-secondary)', fontSize: 13 }}
-                tickLine={false}
-                axisLine={false}
-                unit="kg"
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--rule-ui)',
-                  borderRadius: '12px',
-                  color: 'var(--text-primary)',
-                  fontSize: '13px',
-                }}
-                labelFormatter={(val) => formatDateFull(addDays(originDate, Number(val)), lang)}
-                formatter={(value, name) => [
-                  `${Number(value).toFixed(1)} kg`,
-                  name === 'actual' ? t.progress.chartActual : t.progress.chartTarget,
-                ]}
-              />
-              <Line
-                type="linear"
-                dataKey="target"
-                stroke="var(--text-muted)"
-                strokeWidth={2}
-                strokeDasharray="5 5"
-                connectNulls
-                dot={false}
-                isAnimationActive={false}
-              />
-              <Line
-                type="linear"
-                dataKey="actual"
-                stroke={TOKENS.color.brand.volt}
-                strokeWidth={2.5}
-                connectNulls
-                dot={{ r: 4, fill: TOKENS.color.brand.volt, strokeWidth: 0 }}
-                activeDot={{ r: 6, fill: TOKENS.color.brand.volt }}
-                isAnimationActive={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          {isActive && view === 'analytics' ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart
+                data={chartData}
+                margin={{ top: 10, right: 14, left: -8, bottom: 4 }}
+              >
+                <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3" vertical={false} />
+                <XAxis
+                  dataKey="dayOffset"
+                  type="number"
+                  domain={[0, maxOffset]}
+                  ticks={ticks}
+                  tickFormatter={(val: number) => formatDateShort(addDays(originDate, val), lang)}
+                  stroke="var(--text-muted)"
+                  tick={{ fill: 'var(--text-secondary)', fontSize: 13 }}
+                  tickLine={false}
+                />
+                <YAxis
+                  width={52}
+                  domain={yDomain}
+                  stroke="var(--text-muted)"
+                  tick={{ fill: 'var(--text-secondary)', fontSize: 13 }}
+                  tickLine={false}
+                  axisLine={false}
+                  unit="kg"
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--rule-ui)',
+                    borderRadius: '12px',
+                    color: 'var(--text-primary)',
+                    fontSize: '13px',
+                  }}
+                  labelFormatter={(val) => formatDateFull(addDays(originDate, Number(val)), lang)}
+                  formatter={(value, name) => [
+                    `${Number(value).toFixed(1)} kg`,
+                    name === 'actual' ? t.progress.chartActual : t.progress.chartTarget,
+                  ]}
+                />
+                <Line
+                  type="linear"
+                  dataKey="target"
+                  stroke="var(--text-muted)"
+                  strokeWidth={2}
+                  strokeDasharray="5 5"
+                  connectNulls
+                  dot={false}
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="linear"
+                  dataKey="actual"
+                  stroke={TOKENS.color.brand.volt}
+                  strokeWidth={2.5}
+                  connectNulls
+                  dot={{ r: 4, fill: TOKENS.color.brand.volt, strokeWidth: 0 }}
+                  activeDot={{ r: 6, fill: TOKENS.color.brand.volt }}
+                  isAnimationActive={false}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          ) : null}
         </div>
       </section>
 
@@ -867,6 +900,14 @@ export function ProgressTab() {
           </div>
         )}
 
+        {stravaToast === 'error' && (
+          <p
+            role="alert"
+            className="border-l-2 border-[var(--danger)] pl-3 py-2 text-[13px] font-medium text-[var(--danger)]"
+          >
+            {t.auth.errorGeneric}
+          </p>
+        )}
         {(stravaToast === 'connected' || stravaMsg) && (
           <p className="border-l-2 border-[var(--outdoor)] pl-3 py-2 text-[13px] font-medium text-[var(--outdoor-text)]">
             {stravaToast === 'connected' ? t.progress.stravaConnectedStatus : stravaMsg}

@@ -1,6 +1,11 @@
 import { ChevronDown, Pause, Play, RotateCcw, Sun, Timer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
+import {
+  clearPersistedTimer,
+  readPersistedTimer,
+  writePersistedTimer,
+} from '../lib/timerStorage';
 
 interface SessionTimerProps {
   dayDate: string;
@@ -12,6 +17,8 @@ interface SessionTimerProps {
 
 interface WakeLockSentinelLike {
   release: () => Promise<void>;
+  addEventListener?: (type: 'release', listener: () => void) => void;
+  removeEventListener?: (type: 'release', listener: () => void) => void;
 }
 
 function formatClock(totalSeconds: number): string {
@@ -50,11 +57,25 @@ export function SessionTimer({
   };
 
   useEffect(() => {
-    setRunning(false);
-    setElapsedSec(0);
-    accumulatedMsRef.current = 0;
-    startedAtMsRef.current = null;
-    setExpanded(false);
+    const saved = readPersistedTimer();
+    if (saved && saved.dayDate === dayDate) {
+      accumulatedMsRef.current = saved.accumulatedMs;
+      startedAtMsRef.current = saved.running ? saved.startedAtMs : null;
+      const totalMs =
+        saved.accumulatedMs +
+        (saved.running && saved.startedAtMs !== null
+          ? Math.max(0, Date.now() - saved.startedAtMs)
+          : 0);
+      setElapsedSec(Math.floor(totalMs / 1000));
+      setRunning(saved.running);
+      setExpanded(saved.expanded || saved.running || saved.accumulatedMs > 0);
+    } else {
+      setRunning(false);
+      setElapsedSec(0);
+      accumulatedMsRef.current = 0;
+      startedAtMsRef.current = null;
+      setExpanded(false);
+    }
     releaseWakeLock();
   }, [dayDate]);
 
@@ -65,10 +86,22 @@ export function SessionTimer({
     }
 
     let cancelled = false;
-    const nav = navigator as Navigator & {
-      wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
+    let wakeLockPending = false;
+    let activeSentinel: WakeLockSentinelLike | null = null;
+    const handleSentinelRelease = () => {
+      if (wakeLockRef.current === activeSentinel) {
+        wakeLockRef.current = null;
+      }
+      if (!cancelled) setWakeLockHeld(false);
     };
-    if (nav.wakeLock?.request) {
+
+    const acquireWakeLock = () => {
+      if (cancelled || wakeLockRef.current || wakeLockPending) return;
+      const nav = navigator as Navigator & {
+        wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
+      };
+      if (!nav.wakeLock?.request) return;
+      wakeLockPending = true;
       nav.wakeLock
         .request('screen')
         .then((sentinel) => {
@@ -76,40 +109,81 @@ export function SessionTimer({
             sentinel.release().catch(() => {});
             return;
           }
+          activeSentinel = sentinel;
           wakeLockRef.current = sentinel;
+          sentinel.addEventListener?.('release', handleSentinelRelease);
           setWakeLockHeld(true);
         })
         .catch(() => {
           if (!cancelled) setWakeLockHeld(false);
+        })
+        .finally(() => {
+          wakeLockPending = false;
         });
-    }
+    };
+
+    acquireWakeLock();
 
     const tick = () => {
       if (startedAtMsRef.current === null) return;
-      const totalMs = accumulatedMsRef.current + (Date.now() - startedAtMsRef.current);
+      const totalMs =
+        accumulatedMsRef.current +
+        Math.max(0, Date.now() - startedAtMsRef.current);
       setElapsedSec(Math.floor(totalMs / 1000));
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        tick();
+        if (!wakeLockRef.current) {
+          acquireWakeLock();
+        }
+      }
     };
 
     tick();
     const id = window.setInterval(tick, 250);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       cancelled = true;
       window.clearInterval(id);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (activeSentinel) {
+        activeSentinel.removeEventListener?.('release', handleSentinelRelease);
+      }
       releaseWakeLock();
     };
   }, [running]);
 
   const handleToggleRun = () => {
     if (running) {
+      let nextAccumulated = accumulatedMsRef.current;
       if (startedAtMsRef.current !== null) {
-        accumulatedMsRef.current += Date.now() - startedAtMsRef.current;
+        nextAccumulated += Math.max(0, Date.now() - startedAtMsRef.current);
+        accumulatedMsRef.current = nextAccumulated;
         startedAtMsRef.current = null;
       }
-      setElapsedSec(Math.floor(accumulatedMsRef.current / 1000));
+      setElapsedSec(Math.floor(nextAccumulated / 1000));
       setRunning(false);
+      writePersistedTimer({
+        dayDate,
+        running: false,
+        accumulatedMs: nextAccumulated,
+        startedAtMs: null,
+        expanded: true,
+      });
     } else {
-      startedAtMsRef.current = Date.now();
+      const now = Date.now();
+      startedAtMsRef.current = now;
       setRunning(true);
+      setExpanded(true);
+      writePersistedTimer({
+        dayDate,
+        running: true,
+        accumulatedMs: accumulatedMsRef.current,
+        startedAtMs: now,
+        expanded: true,
+      });
     }
   };
 
@@ -118,6 +192,23 @@ export function SessionTimer({
     accumulatedMsRef.current = 0;
     startedAtMsRef.current = null;
     setElapsedSec(0);
+    const saved = readPersistedTimer();
+    if (saved?.dayDate === dayDate) {
+      clearPersistedTimer();
+    }
+  };
+
+  const handleToggleExpand = (nextExpanded: boolean) => {
+    setExpanded(nextExpanded);
+    if (running || accumulatedMsRef.current > 0) {
+      writePersistedTimer({
+        dayDate,
+        running,
+        accumulatedMs: accumulatedMsRef.current,
+        startedAtMs: startedAtMsRef.current,
+        expanded: nextExpanded,
+      });
+    }
   };
 
   const plannedSeconds = Math.max(60, durationMin * 60);
@@ -128,7 +219,7 @@ export function SessionTimer({
       <div className="border-t border-[var(--rule)] pt-3">
         <button
           type="button"
-          onClick={() => setExpanded(true)}
+          onClick={() => handleToggleExpand(true)}
           className="wf-btn flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-2.5 text-left wf-hover-elevated"
         >
           <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-[var(--accent-volt)]">
@@ -136,7 +227,9 @@ export function SessionTimer({
             <span>{t.today.timer.openBtn}</span>
           </span>
           <span className="tabular-nums shrink-0 whitespace-nowrap text-[13px] font-medium text-[var(--text-secondary)]">
-            {durationMin}m
+            {running || elapsedSec > 0
+              ? `${formatClock(elapsedSec)} · ${durationMin}m`
+              : `${durationMin}m`}
           </span>
         </button>
       </div>
@@ -155,7 +248,7 @@ export function SessionTimer({
         </div>
         <button
           type="button"
-          onClick={() => setExpanded(false)}
+          onClick={() => handleToggleExpand(false)}
           className="wf-btn inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-[var(--text-secondary)] wf-hover-elevated"
         >
           <span>{t.today.timer.collapseBtn}</span>

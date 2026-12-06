@@ -5,6 +5,7 @@ import type { TabId } from '../types/wattflow';
 interface BottomNavProps {
   activeTab: TabId;
   onSelectTab: (tab: TabId) => void;
+  onPrefetchTab?: (tab: TabId) => void;
 }
 
 const TAB_ITEMS: Array<{ id: TabId; icon: typeof Zap }> = [
@@ -14,7 +15,11 @@ const TAB_ITEMS: Array<{ id: TabId; icon: typeof Zap }> = [
   { id: 'progress', icon: TrendingDown },
 ];
 
-export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
+export function BottomNav({
+  activeTab,
+  onSelectTab,
+  onPrefetchTab,
+}: BottomNavProps) {
   const { lang, t } = useLanguage();
 
   return (
@@ -31,6 +36,9 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
               type="button"
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelectTab(id)}
+              onMouseEnter={() => onPrefetchTab?.(id)}
+              onFocus={() => onPrefetchTab?.(id)}
+              onTouchStart={() => onPrefetchTab?.(id)}
               className={`wf-btn relative flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-center ${
                 isActive
                   ? 'text-[var(--accent-volt)]'

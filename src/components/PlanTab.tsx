@@ -1,18 +1,25 @@
 import { ArrowUpRight, CalendarPlus, Check, ChevronDown, Plus } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
+import {
+  patchPersistedUiState,
+  readPersistedUiState,
+  type PlanFilter,
+} from '../lib/router';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type { DayKey, PhaseId, PlannedDay } from '../types/wattflow';
-import { addDays, formatDateFull, formatDateRange, formatDateShort, getTodayVN } from '../utils/dates';
+import { addDays, formatDateFull, formatDateRange, formatDateShort } from '../utils/dates';
 import { downloadCycleIcs } from '../utils/icsExport';
-import { NewCycleModal } from './NewCycleModal';
+
+const loadNewCycleModal = () => import('./NewCycleModal');
+const NewCycleModal = lazy(() =>
+  loadNewCycleModal().then((m) => ({ default: m.NewCycleModal })),
+);
 
 interface PlanTabProps {
   currentWeekNumber: number;
   onOpenDayInToday: (dayKey: DayKey) => void;
 }
-
-type PlanFilter = 'all' | 'remaining' | 'indoor' | 'outdoor';
 
 function getTypeDotClass(type: PlannedDay['type']) {
   if (type === 'indoor') return 'bg-[var(--indoor)]';
@@ -34,6 +41,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
     data,
     activeCycle,
     weeks,
+    todayIso,
     completedRidesCount,
     totalRidesCount,
     completionPercent,
@@ -42,16 +50,19 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
     toggleWorkoutComplete,
   } = useWattFlow();
 
-  const [filter, setFilter] = useState<PlanFilter>('all');
-  const [openWeeks, setOpenWeeks] = useState<Set<number>>(
-    () => new Set([currentWeekNumber]),
+  const [filter, setFilter] = useState<PlanFilter>(
+    () => readPersistedUiState()?.planFilter ?? 'all',
   );
+  const [openWeeks, setOpenWeeks] = useState<Set<number>>(() => {
+    const savedWeeks = readPersistedUiState()?.planOpenWeeks;
+    if (savedWeeks && savedWeeks.length > 0) return new Set(savedWeeks);
+    return new Set([currentWeekNumber]);
+  });
   const newCycleRef = useRef<HTMLDialogElement | null>(null);
 
   const uniquePhases = Array.from(new Set(weeks.map((w) => w.phase))) as PhaseId[];
   const lastWeek = weeks[weeks.length - 1];
   const nextStartDate = lastWeek ? addDays(lastWeek.endDate, 1) : activeCycle.startDate;
-  const todayIso = getTodayVN();
   const isNearOrPastEnd =
     Boolean(lastWeek) &&
     !activeCycle.isRepeating &&
@@ -59,22 +70,47 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
       currentWeekNumber >= activeCycle.totalWeeks ||
       activeCycle.status === 'completed');
 
+  const handleOpenNewCycle = () => {
+    if (newCycleRef.current) {
+      newCycleRef.current.showModal();
+      return;
+    }
+    void loadNewCycleModal().then(() => {
+      window.setTimeout(() => newCycleRef.current?.showModal(), 0);
+    });
+  };
+
+  const handleSelectFilter = (nextFilter: PlanFilter) => {
+    setFilter(nextFilter);
+    patchPersistedUiState({ planFilter: nextFilter });
+  };
+
   const handleToggleWeek = (weekNum: number, isOpen: boolean) => {
     setOpenWeeks((prev) => {
       const next = new Set(prev);
       if (isOpen) next.add(weekNum);
       else next.delete(weekNum);
+      patchPersistedUiState({ planOpenWeeks: Array.from(next) });
       return next;
     });
   };
 
   const handleJumpToCurrent = () => {
-    const el = document.getElementById(`plan-week-${currentWeekNumber}`);
-    if (!el) return;
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    setOpenWeeks((prev) => {
+      if (prev.has(currentWeekNumber)) return prev;
+      const next = new Set(prev);
+      next.add(currentWeekNumber);
+      patchPersistedUiState({ planOpenWeeks: Array.from(next) });
+      return next;
+    });
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(`plan-week-${currentWeekNumber}`);
+      if (!el) return;
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    });
   };
 
   const dayMatchesFilter = (day: PlannedDay): boolean => {
@@ -97,7 +133,9 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
           </h1>
           <button
             type="button"
-            onClick={() => newCycleRef.current?.showModal()}
+            onMouseEnter={() => void loadNewCycleModal()}
+            onFocus={() => void loadNewCycleModal()}
+            onClick={handleOpenNewCycle}
             className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--accent-volt)] px-4 text-[13px] font-bold text-[var(--accent-volt-ink)]"
           >
             <Plus className="h-4 w-4" strokeWidth={2.5} />
@@ -211,7 +249,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                     key={key}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setFilter(key)}
+                    onClick={() => handleSelectFilter(key)}
                     className={`wf-btn min-h-[44px] rounded-lg px-3 text-[13px] font-semibold ${
                       active
                         ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
@@ -466,7 +504,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
             {isNearOrPastEnd && (
               <button
                 type="button"
-                onClick={() => newCycleRef.current?.showModal()}
+                onClick={handleOpenNewCycle}
                 className="wf-btn inline-flex min-h-[44px] items-center rounded-xl bg-[var(--accent-volt)] px-4 text-[13px] font-bold text-[var(--accent-volt-ink)]"
               >
                 {t.plan.afterCycleCta}
@@ -476,7 +514,9 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
         )
       )}
 
-      <NewCycleModal dialogRef={newCycleRef} />
+      <Suspense fallback={null}>
+        <NewCycleModal dialogRef={newCycleRef} />
+      </Suspense>
     </div>
   );
 }

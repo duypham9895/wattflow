@@ -15,7 +15,9 @@ import {
   generateCycle,
   makeLogKey,
 } from '../data/cycleGenerator';
+import { clearPersistedUiState } from '../lib/router';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+import { clearPersistedTimer } from '../lib/timerStorage';
 import type {
   CycleRecord,
   CycleType,
@@ -33,15 +35,20 @@ import type {
 } from '../types/wattflow';
 import { getTodayVN } from '../utils/dates';
 import {
+  clearCloudCacheMeta,
+  clearLocalUserData,
   createCycleRecord,
   createDefaultGuestData,
   DEFAULT_TRAINING_PREFS,
   GUEST_FLAG_KEY,
+  hasCachedSupabaseSessionHint,
   loadInitialLocalState,
+  readCloudCacheMeta,
   parseTrainingPrefs,
   sanitizeV2Data,
   serializeTrainingPrefs,
   V2_STORAGE_KEY,
+  writeCloudCacheMeta,
 } from './storageMigration';
 
 export type AuthMode = 'auth_gate' | 'guest' | 'cloud';
@@ -110,6 +117,8 @@ function stripAuthErrorParamsFromUrl(): void {
   window.history.replaceState({}, '', cleanUrl);
 }
 
+const STALE_SYNC_THRESHOLD_MS = 5 * 60 * 1000;
+
 export function hasDayActivity(log?: WorkoutLog): boolean {
   if (!log) return false;
   return Boolean(
@@ -137,6 +146,8 @@ interface WattFlowContextValue {
   authMode: AuthMode;
   authError: AuthErrorCode | null;
   cloudLoading: boolean;
+  syncing: boolean;
+  todayIso: string;
   sessionEmail: string | null;
   activeCycle: CycleRecord;
   weeks: PlannedWeek[];
@@ -206,7 +217,11 @@ function readLocalTrainingPrefsFallback(targetEmail?: string): ReturnType<typeof
   }
 }
 
-function mapBootstrapToV2(res: BootstrapResponse, fallbackEmail?: string): WattFlowDataV2 {
+function mapBootstrapToV2(
+  res: BootstrapResponse,
+  fallbackEmail?: string,
+  prevLogs?: Record<string, WorkoutLog>,
+): WattFlowDataV2 {
   const p = res.profile;
   const resolvedEmail = (p.email as string) || fallbackEmail;
   const hasRemotePrefs =
@@ -283,8 +298,9 @@ function mapBootstrapToV2(res: BootstrapResponse, fallbackEmail?: string): WattF
   for (const row of res.workoutLogs || []) {
     const cid = String(row.cycle_id);
     const date = String(row.workout_date);
+    const logKey = makeLogKey(cid, date);
     const rpeVal = row.rpe ? Number(row.rpe) : undefined;
-    logs[makeLogKey(cid, date)] = {
+    logs[logKey] = {
       id: String(row.id),
       cycleId: cid,
       workoutDate: date,
@@ -295,7 +311,7 @@ function mapBootstrapToV2(res: BootstrapResponse, fallbackEmail?: string): WattF
           : undefined,
       rpe: rpeVal,
       note: (row.notes as string) || undefined,
-      checklist: {},
+      checklist: prevLogs?.[logKey]?.checklist ?? {},
       stravaActivityId: row.strava_activity_id ? Number(row.strava_activity_id) : null,
       durationMin: row.duration_min ? Number(row.duration_min) : null,
       distanceKm: row.distance_km ? Number(row.distance_km) : null,
@@ -334,10 +350,25 @@ function mapBootstrapToV2(res: BootstrapResponse, fallbackEmail?: string): WattF
 export function WattFlowProvider({ children }: { children: ReactNode }) {
   const initialLocal = useMemo(() => loadInitialLocalState(), []);
   const initialAuthUrl = useMemo(() => readInitialAuthUrlState(), []);
+  const initialCloudMeta = useMemo(() => readCloudCacheMeta(), []);
+  const initialHasSessionHint = useMemo(
+    () => isSupabaseConfigured && hasCachedSupabaseSessionHint(),
+    [],
+  );
+  const canInstantBootCloud = Boolean(
+    initialLocal.hasExistingLocalData &&
+      initialCloudMeta?.userId &&
+      initialHasSessionHint &&
+      !initialAuthUrl.errorCode,
+  );
+
   const [data, setData] = useState<WattFlowDataV2>(initialLocal.data);
   const [authMode, setAuthMode] = useState<AuthMode>(() => {
     if (initialAuthUrl.errorCode) {
       return 'auth_gate';
+    }
+    if (canInstantBootCloud) {
+      return 'cloud';
     }
     if (initialLocal.hasExistingLocalData || initialLocal.isGuestFlagged) {
       return 'guest';
@@ -349,26 +380,38 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     Boolean(
       isSupabaseConfigured &&
         initialAuthUrl.hasCallbackToken &&
-        !initialAuthUrl.errorCode,
+        !initialAuthUrl.errorCode &&
+        !canInstantBootCloud,
     ),
   );
   const [authError, setAuthError] = useState<AuthErrorCode | null>(
     initialAuthUrl.errorCode,
   );
+  const [syncing, setSyncing] = useState<boolean>(false);
+  const [todayIso, setTodayIso] = useState<string>(getTodayVN);
   const [stravaToast, setStravaToast] = useState<string | null>(null);
+
   const bootstrappedUserIdRef = useRef<string | null>(null);
   const bootstrapInFlightUserIdRef = useRef<string | null>(null);
   const bootstrapReqIdRef = useRef<number>(0);
   const bootstrapControllerRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef<boolean>(true);
-  const lastBootstrapAtRef = useRef<number>(0);
+  const lastSyncedAtRef = useRef<number>(initialCloudMeta?.lastSyncedAt ?? 0);
   const pendingStravaReturnRef = useRef<boolean>(false);
   const stravaConnectedRef = useRef<boolean>(initialLocal.data.stravaConnected);
   const signingOutRef = useRef<boolean>(false);
+  const sessionRef = useRef<Session | null>(null);
+  const dataRef = useRef<WattFlowDataV2>(data);
+  const localMutationVersionRef = useRef<number>(0);
+  const todayIsoRef = useRef<string>(todayIso);
+  const hasExistingLocalRef = useRef<boolean>(initialLocal.hasExistingLocalData);
+  const authModeRef = useRef<AuthMode>(authMode);
+  const pendingCloudTasksRef = useRef<Array<(userId: string) => Promise<void>>>([]);
 
-  useEffect(() => {
-    stravaConnectedRef.current = data.stravaConnected;
-  }, [data.stravaConnected]);
+  dataRef.current = data;
+  todayIsoRef.current = todayIso;
+  authModeRef.current = authMode;
+  stravaConnectedRef.current = data.stravaConnected;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -386,32 +429,30 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     }
   }, [initialAuthUrl.errorCode]);
 
-  // Persist local v2 mirror only once the user leaves auth_gate (guest or cloud)
+  // Persist local v2 mirror cleanly without polluting unauthenticated auth_gate boots
   useEffect(() => {
-    if (authMode === 'auth_gate') return;
+    if (authMode === 'auth_gate' && !hasExistingLocalRef.current) return;
     try {
       localStorage.setItem(V2_STORAGE_KEY, JSON.stringify(data));
+      hasExistingLocalRef.current = true;
     } catch {
       // Ignore storage quota errors
     }
   }, [data, authMode]);
 
-  // Detect Strava OAuth return query parameter
+  // Detect Strava OAuth return query parameter and normalize to /progress/settings
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const status = params.get('strava');
-    if (status === 'connected') {
-      setData((prev) => ({ ...prev, stravaConnected: true }));
-      setStravaToast('connected');
+    if (status === 'connected' || status === 'error') {
+      if (status === 'connected') {
+        setData((prev) => ({ ...prev, stravaConnected: true }));
+      }
+      setStravaToast(status);
       params.delete('strava');
       const cleanUrl =
-        window.location.pathname + (params.toString() ? `?${params.toString()}` : '');
-      window.history.replaceState({}, '', cleanUrl);
-    } else if (status === 'error') {
-      setStravaToast('error');
-      params.delete('strava');
-      const cleanUrl =
-        window.location.pathname + (params.toString() ? `?${params.toString()}` : '');
+        '/progress/settings' +
+        (params.toString() ? `?${params.toString()}` : '');
       window.history.replaceState({}, '', cleanUrl);
     }
   }, []);
@@ -419,7 +460,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   const bootstrapCloudUser = useCallback(
     async (
       activeSession: Session,
-      options?: { silent?: boolean; force?: boolean },
+      options?: { force?: boolean; background?: boolean },
     ): Promise<WattFlowDataV2 | null> => {
       const userId = activeSession.user.id;
       if (bootstrapInFlightUserIdRef.current === userId) {
@@ -427,17 +468,48 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       }
       if (!options?.force && bootstrappedUserIdRef.current === userId) {
         setAuthMode('cloud');
-        if (!options?.silent) setCloudLoading(false);
+        if (!options?.background) setCloudLoading(false);
         return null;
       }
 
+      const meta = readCloudCacheMeta();
+      const hasMatchingLocalCache = Boolean(
+        meta?.userId === userId &&
+          (hasExistingLocalRef.current || bootstrappedUserIdRef.current === userId),
+      );
+      const useBackground = Boolean(options?.background || hasMatchingLocalCache);
+
       const reqId = ++bootstrapReqIdRef.current;
       bootstrapInFlightUserIdRef.current = userId;
-      if (!options?.silent) setCloudLoading(true);
+      if (useBackground) {
+        setAuthMode('cloud');
+        setCloudLoading(false);
+        setSyncing(true);
+      } else {
+        setCloudLoading(true);
+      }
+
       bootstrapControllerRef.current?.abort();
       const controller = new AbortController();
       bootstrapControllerRef.current = controller;
       const timeoutId = globalThis.setTimeout(() => controller.abort(), 15000);
+
+      let preSessionSyncFailed = false;
+      if (pendingCloudTasksRef.current.length > 0) {
+        const queued = pendingCloudTasksRef.current.splice(0);
+        const results = await Promise.allSettled(queued.map((fn) => fn(userId)));
+        preSessionSyncFailed = results.some((r) => r.status === 'rejected');
+        if (
+          signingOutRef.current ||
+          !isMountedRef.current ||
+          reqId !== bootstrapReqIdRef.current
+        ) {
+          globalThis.clearTimeout(timeoutId);
+          return null;
+        }
+      }
+
+      const mutationVersionAtStart = localMutationVersionRef.current;
 
       try {
         const resp = await fetch('/api/bootstrap', {
@@ -458,22 +530,48 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         ) {
           return null;
         }
-        const mapped = mapBootstrapToV2(json, activeSession.user.email);
-        setData((prev) => {
-          const mergedLogs: Record<string, WorkoutLog> = {};
-          for (const [k, log] of Object.entries(mapped.logs)) {
-            const prevChecklist = prev.logs[k]?.checklist;
-            mergedLogs[k] = prevChecklist ? { ...log, checklist: prevChecklist } : log;
-          }
-          const keepActiveCycle = mapped.cycles.some((c) => c.id === prev.activeCycleId);
-          return {
-            ...mapped,
-            activeCycleId: keepActiveCycle ? prev.activeCycleId : mapped.activeCycleId,
-            logs: mergedLogs,
-          };
-        });
+        const mapped = mapBootstrapToV2(
+          json,
+          activeSession.user.email,
+          hasMatchingLocalCache ? dataRef.current.logs : undefined,
+        );
+
+        if (
+          !preSessionSyncFailed &&
+          localMutationVersionRef.current === mutationVersionAtStart
+        ) {
+          setData((prev) => {
+            const mergedLogs: Record<string, WorkoutLog> = {};
+            for (const [k, log] of Object.entries(mapped.logs)) {
+              const prevChecklist = prev.logs[k]?.checklist;
+              mergedLogs[k] = prevChecklist ? { ...log, checklist: prevChecklist } : log;
+            }
+            const keepActiveCycle = mapped.cycles.some(
+              (c) => c.id === prev.activeCycleId,
+            );
+            return {
+              ...mapped,
+              activeCycleId: keepActiveCycle ? prev.activeCycleId : mapped.activeCycleId,
+              logs: mergedLogs,
+            };
+          });
+        } else {
+          setData((prev) => ({
+            ...prev,
+            stravaConnected: mapped.stravaConnected,
+            stravaLastSyncedAt: mapped.stravaLastSyncedAt,
+          }));
+        }
+
+        const now = Date.now();
+        lastSyncedAtRef.current = now;
         bootstrappedUserIdRef.current = userId;
-        lastBootstrapAtRef.current = Date.now();
+        hasExistingLocalRef.current = true;
+        writeCloudCacheMeta({
+          userId,
+          email: activeSession.user.email,
+          lastSyncedAt: now,
+        });
         setAuthMode('cloud');
         return mapped;
       } catch {
@@ -498,24 +596,28 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         ) {
           bootstrapInFlightUserIdRef.current = null;
         }
-        if (isMountedRef.current && reqId === bootstrapReqIdRef.current && !options?.silent) {
+        if (isMountedRef.current && reqId === bootstrapReqIdRef.current) {
           setCloudLoading(false);
+          setSyncing(false);
         }
       }
     },
     [],
   );
 
-  // Listen to Supabase Auth state when configured
+  // Listen to Supabase Auth state when configured (single INITIAL_SESSION + auth change stream)
   useEffect(() => {
     const client = getSupabaseClient();
     if (!client) return;
     let mounted = true;
-    const stallTimer = initialAuthUrl.hasCallbackToken
-      ? globalThis.setTimeout(() => {
-          if (mounted) setCloudLoading(false);
-        }, 8000)
-      : null;
+    const stallTimer =
+      initialAuthUrl.hasCallbackToken &&
+      !initialAuthUrl.errorCode &&
+      !canInstantBootCloud
+        ? globalThis.setTimeout(() => {
+            if (mounted) setCloudLoading(false);
+          }, 8000)
+        : null;
 
     const { data: listener } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
@@ -523,13 +625,15 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         globalThis.clearTimeout(stallTimer);
       }
 
+      sessionRef.current = nextSession;
+      setSession(nextSession);
+
       if (nextSession) {
         try {
           localStorage.removeItem(GUEST_FLAG_KEY);
         } catch {
           // ignore
         }
-        setSession(nextSession);
         setAuthError(null);
         if (event !== 'TOKEN_REFRESHED' && event !== 'USER_UPDATED') {
           void bootstrapCloudUser(nextSession);
@@ -540,26 +644,45 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         bootstrapControllerRef.current = null;
         bootstrappedUserIdRef.current = null;
         bootstrapInFlightUserIdRef.current = null;
-        lastBootstrapAtRef.current = 0;
+        lastSyncedAtRef.current = 0;
         pendingStravaReturnRef.current = false;
-        setSession(null);
+        sessionRef.current = null;
         setCloudLoading(false);
+        setSyncing(false);
+        clearCloudCacheMeta();
+
+        let guestPreferred = false;
+        try {
+          guestPreferred = localStorage.getItem(GUEST_FLAG_KEY) === '1';
+        } catch {
+          // ignore
+        }
+
         if (event === 'SIGNED_OUT') {
-          let guestPreferred = false;
-          try {
-            guestPreferred = localStorage.getItem(GUEST_FLAG_KEY) === '1';
-            if (!guestPreferred) {
-              localStorage.removeItem(V2_STORAGE_KEY);
-            }
-          } catch {
-            // ignore
-          }
+          pendingCloudTasksRef.current = [];
           if (!guestPreferred) {
+            clearLocalUserData();
+            clearPersistedUiState();
+            clearPersistedTimer();
+            hasExistingLocalRef.current = false;
             setData(createDefaultGuestData());
           }
           setAuthMode(guestPreferred ? 'guest' : 'auth_gate');
-        } else if (event === 'INITIAL_SESSION' && initialAuthUrl.errorCode) {
-          setAuthMode('auth_gate');
+        } else if (event === 'INITIAL_SESSION') {
+          pendingCloudTasksRef.current = [];
+          if (canInstantBootCloud && !guestPreferred) {
+            clearLocalUserData();
+            clearPersistedUiState();
+            clearPersistedTimer();
+            hasExistingLocalRef.current = false;
+            setData(createDefaultGuestData());
+            setAuthMode('auth_gate');
+          } else if (
+            initialAuthUrl.errorCode ||
+            (!guestPreferred && !initialLocal.hasExistingLocalData)
+          ) {
+            setAuthMode('auth_gate');
+          }
         }
       }
     });
@@ -571,35 +694,56 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       }
       listener.subscription.unsubscribe();
     };
-  }, [bootstrapCloudUser, initialAuthUrl.errorCode, initialAuthUrl.hasCallbackToken]);
+  }, [
+    bootstrapCloudUser,
+    canInstantBootCloud,
+    initialAuthUrl.errorCode,
+    initialAuthUrl.hasCallbackToken,
+    initialLocal.hasExistingLocalData,
+  ]);
 
-  // Re-bootstrap silently when returning to foreground (e.g. after Strava OAuth or app resume)
+  // Silent foreground wake-up: advance VN date at midnight, refresh Strava return, and revalidate stale cloud state
   useEffect(() => {
     const handleVisibilityChange = async () => {
       if (document.visibilityState !== 'visible' || signingOutRef.current) return;
+
+      const nextToday = getTodayVN();
+      if (nextToday !== todayIsoRef.current) {
+        todayIsoRef.current = nextToday;
+        setTodayIso(nextToday);
+      }
+
       const client = getSupabaseClient();
       if (!client || !isSupabaseConfigured) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
       const forceForStrava = pendingStravaReturnRef.current;
-      const isStale = Date.now() - lastBootstrapAtRef.current >= 15_000;
+      const isStale = Date.now() - lastSyncedAtRef.current > STALE_SYNC_THRESHOLD_MS;
       if (!forceForStrava && !isStale) return;
 
       const reqIdBefore = bootstrapReqIdRef.current;
       try {
-        const { data: sessionData } = await client.auth.getSession();
-        const activeSession = sessionData.session;
-        if (
-          !activeSession ||
-          signingOutRef.current ||
-          reqIdBefore !== bootstrapReqIdRef.current ||
-          !isMountedRef.current
-        ) {
-          return;
+        let activeSession = sessionRef.current;
+        if (!activeSession || forceForStrava) {
+          const { data: sessionData } = await client.auth.getSession();
+          activeSession = sessionData.session;
+          if (
+            !activeSession ||
+            signingOutRef.current ||
+            reqIdBefore !== bootstrapReqIdRef.current ||
+            !isMountedRef.current
+          ) {
+            return;
+          }
+          sessionRef.current = activeSession;
+          setSession(activeSession);
         }
-        setSession(activeSession);
 
         const wasConnected = stravaConnectedRef.current;
-        const hydrated = await bootstrapCloudUser(activeSession, { silent: true, force: true });
+        const hydrated = await bootstrapCloudUser(activeSession, {
+          force: true,
+          background: true,
+        });
         if (forceForStrava && !signingOutRef.current && isMountedRef.current) {
           pendingStravaReturnRef.current = false;
           if (!wasConnected && hydrated?.stravaConnected) {
@@ -631,7 +775,6 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     );
   }, [data.cycles, data.activeCycleId]);
 
-  const todayIso = getTodayVN();
   const weeks = useMemo(
     () => generateCycle(data.profile, activeCycle, todayIso),
     [data.profile, activeCycle, todayIso],
@@ -682,13 +825,20 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     [weeks, data.logs, activeCycle.id, todayIso],
   );
 
-  // Cloud DB sync helper (fires cleanly when signed in)
+  // Cloud DB sync helper (queues writes during pre-session instant-boot window, otherwise fires directly)
   const syncSupabaseRow = useCallback(
     async (task: (userId: string) => Promise<void>) => {
       const client = getSupabaseClient();
-      if (!client || !session?.user?.id || !isSupabaseConfigured) return;
+      if (!client || !isSupabaseConfigured) return;
+      const userId = session?.user?.id ?? sessionRef.current?.user?.id;
+      if (!userId) {
+        if (authModeRef.current === 'cloud') {
+          pendingCloudTasksRef.current.push(task);
+        }
+        return;
+      }
       try {
-        await task(session.user.id);
+        await task(userId);
       } catch {
         // Offline / transient network errors keep local optimistic state intact
       }
@@ -722,8 +872,11 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     bootstrapControllerRef.current = null;
     bootstrappedUserIdRef.current = null;
     bootstrapInFlightUserIdRef.current = null;
-    lastBootstrapAtRef.current = 0;
+    lastSyncedAtRef.current = 0;
     pendingStravaReturnRef.current = false;
+    sessionRef.current = null;
+    hasExistingLocalRef.current = false;
+    pendingCloudTasksRef.current = [];
     setCloudLoading(false);
     try {
       localStorage.removeItem(GUEST_FLAG_KEY);
@@ -744,15 +897,15 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       }
     } finally {
       signingOutRef.current = false;
-      try {
-        localStorage.removeItem(GUEST_FLAG_KEY);
-        localStorage.removeItem(V2_STORAGE_KEY);
-      } catch {
-        // ignore
-      }
+      hasExistingLocalRef.current = false;
+      clearLocalUserData();
+      clearPersistedUiState();
+      clearPersistedTimer();
       setData(createDefaultGuestData());
       setAuthError(null);
       setSession(null);
+      setSyncing(false);
+      setCloudLoading(false);
       setAuthMode('auth_gate');
     }
   }, []);
@@ -774,6 +927,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
 
   const upsertLogLocalAndCloud = useCallback(
     (workoutDate: string, nextLog: WorkoutLog) => {
+      localMutationVersionRef.current += 1;
       const key = makeLogKey(activeCycle.id, workoutDate);
       setData((prev) => ({
         ...prev,
@@ -836,6 +990,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
 
   const updateCycleSwaps = useCallback(
     (updater: (prev: CycleRecord['customSwaps']) => CycleRecord['customSwaps']) => {
+      localMutationVersionRef.current += 1;
       const nextSwaps = updater(activeCycle.customSwaps);
       setData((prev) => ({
         ...prev,
@@ -925,6 +1080,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   );
 
   const setActiveCycle = useCallback((cycleId: string) => {
+    localMutationVersionRef.current += 1;
     setData((prev) => ({ ...prev, activeCycleId: cycleId }));
   }, []);
 
@@ -936,6 +1092,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       nameVi?: string;
       nameEn?: string;
     }) => {
+      localMutationVersionRef.current += 1;
       const runningCycle =
         data.cycles.find((c) => c.status === 'active') ?? activeCycle;
       const runningWeeks =
@@ -1034,6 +1191,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       cycleType: CycleType;
       startDate: string;
     }) => {
+      localMutationVersionRef.current += 1;
       const nextProfile: UserProfile = {
         ...data.profile,
         ...params.profilePatch,
@@ -1072,7 +1230,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         const client = getSupabaseClient()!;
         const baseProfileRow = {
           user_id: userId,
-          email: nextProfile.email ?? session?.user?.email,
+          email: nextProfile.email ?? session?.user?.email ?? sessionRef.current?.user?.email,
           gender: nextProfile.gender,
           height_cm: nextProfile.heightCm,
           birth_year: nextProfile.birthYear,
@@ -1124,6 +1282,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
 
   const addFtpEntry = useCallback(
     (entry: Omit<FtpEntry, 'id'>) => {
+      localMutationVersionRef.current += 1;
       const id =
         typeof crypto !== 'undefined' && 'randomUUID' in crypto
           ? crypto.randomUUID()
@@ -1149,6 +1308,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
 
   const deleteFtpEntry = useCallback(
     (id: string) => {
+      localMutationVersionRef.current += 1;
       setData((prev) => ({
         ...prev,
         ftpHistory: prev.ftpHistory.filter((item) => item.id !== id),
@@ -1163,6 +1323,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
 
   const addWeightEntry = useCallback(
     (entry: Omit<WeightEntry, 'id'>) => {
+      localMutationVersionRef.current += 1;
       const id =
         typeof crypto !== 'undefined' && 'randomUUID' in crypto
           ? crypto.randomUUID()
@@ -1193,6 +1354,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
 
   const deleteWeightEntry = useCallback(
     (id: string) => {
+      localMutationVersionRef.current += 1;
       const removed = data.weightHistory.find((w) => w.id === id);
       setData((prev) => ({
         ...prev,
@@ -1214,6 +1376,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
 
   const updateProfile = useCallback(
     (patch: Partial<UserProfile>) => {
+      localMutationVersionRef.current += 1;
       const nextProfile = { ...data.profile, ...patch };
       setData((prev) => ({ ...prev, profile: nextProfile }));
       syncSupabaseRow(async (userId) => {
@@ -1257,12 +1420,13 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   );
 
   const connectStrava = useCallback(async () => {
-    if (!session?.access_token) {
+    const token = session?.access_token ?? sessionRef.current?.access_token;
+    if (!token) {
       return { ok: false, error: 'not_signed_in' };
     }
     try {
       const resp = await fetch('/api/strava/connect', {
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (!resp.ok) return { ok: false, error: 'connect_failed' };
       const json = (await resp.json()) as { url?: string };
@@ -1276,13 +1440,14 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
   const syncStravaNow = useCallback(async () => {
-    if (!session?.access_token) {
+    const token = session?.access_token ?? sessionRef.current?.access_token;
+    if (!token) {
       return { ok: false, error: 'not_signed_in' };
     }
     try {
       const resp = await fetch('/api/strava/sync', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (!resp.ok) return { ok: false, error: 'sync_failed' };
       const json = (await resp.json()) as {
@@ -1291,6 +1456,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         updatedLogs?: Array<Record<string, unknown>>;
       };
       if (Array.isArray(json.updatedLogs)) {
+        localMutationVersionRef.current += 1;
         setData((prev) => {
           const nextLogs = { ...prev.logs };
           for (const row of json.updatedLogs!) {
@@ -1367,6 +1533,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         }
         const sanitized = sanitizeV2Data(candidate);
         if (!sanitized) return { ok: false };
+        localMutationVersionRef.current += 1;
         setData(sanitized);
         return { ok: true, lang: importedLang };
       } catch {
@@ -1377,6 +1544,9 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   );
 
   const resetAllData = useCallback(() => {
+    localMutationVersionRef.current += 1;
+    clearPersistedTimer();
+    clearPersistedUiState();
     setData(createDefaultGuestData());
     syncSupabaseRow(async (userId) => {
       const client = getSupabaseClient()!;
@@ -1400,6 +1570,8 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       authMode,
       authError,
       cloudLoading,
+      syncing,
+      todayIso,
       sessionEmail: session?.user?.email ?? data.profile.email ?? null,
       activeCycle,
       weeks,
@@ -1442,6 +1614,8 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       authMode,
       authError,
       cloudLoading,
+      syncing,
+      todayIso,
       session,
       activeCycle,
       weeks,

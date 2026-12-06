@@ -4,7 +4,7 @@ import { useWattFlow } from '../store/useWattFlowStore';
 
 export function Header() {
   const { lang, setLang, t } = useLanguage();
-  const { data, updateProfile } = useWattFlow();
+  const { data, syncing, updateProfile } = useWattFlow();
 
   const handleSelectLang = (next: 'vi' | 'en') => {
     setLang(next);
@@ -21,6 +21,14 @@ export function Header() {
           <span className="font-display truncate text-[18px] font-bold tracking-tight text-[var(--text-primary)]">
             {t.app.name}
           </span>
+          {syncing && (
+            <span
+              role="status"
+              aria-label={t.app.syncingAria}
+              title={t.app.syncingAria}
+              className="inline-block h-2 w-2 shrink-0 rounded-full bg-[var(--accent-volt)] animate-pulse motion-reduce:animate-none"
+            />
+          )}
         </div>
 
         <div
