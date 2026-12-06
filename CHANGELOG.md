@@ -3,6 +3,12 @@
 Quy chuẩn bắt buộc cho mọi lần nâng cấp, sửa UI/UX hoặc refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 Mandatory standard for every feature update, UI/UX polish, or refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 
+## 2026-12-06 (`fix/google-signin-auth-flow`): Chặn lỗi Google Sign-In & Gia cố luồng OAuth / Google Sign-In Guard & OAuth Flow Hardening
+
+- **Tiếng Việt:** Xác định lỗi gốc do Supabase `bafhczoitnzlvbqcfuju` chưa bật Google provider (`external.google: false`) và vá triệt để phía ứng dụng: thêm kiểm tra trước `/auth/v1/settings` (ẩn nút khi tắt, chặn chuyển trang lỗi `400`), bỏ kẹt `loading` khi bấm Back/đóng sheet iOS PWA (`pageshow`, `visibilitychange`, fallback `12s`), sửa nhãn email và thay icon đám mây bằng Google SVG kèm vạch `hoặc` (`13px`), đọc/xoá lỗi callback `?error=`/`#error=`, hợp nhất `bootstrapCloudUser` 1 luồng kèm dọn sạch `localStorage` khi đăng xuất, và chuẩn hoá `upsert` idempotent ở `api/bootstrap.ts`.
+- **English:** Identified root cause as disabled Google OAuth (`external.google: false`) on Supabase project `bafhczoitnzlvbqcfuju` and hardened the client/API stack: added `/auth/v1/settings` preflight (auto-hides disabled provider, blocks HTTP `400` navigation), fixed `busyAction` freeze across Back/`SFSafariViewController` return (`pageshow`, gated `visibilitychange`, `12s` fallback), fixed orphaned leading label and added 4-color Google `G` SVG + `13px` `or` divider, surfaced/stripped URL auth callback errors, consolidated single-flight `/api/bootstrap` with clean `signOutCloud()` storage reset, and made `api/bootstrap.ts` upserts idempotent with full error checks.
+- **Đối chiếu Before & After / Full Visual Comparison (3 màn hình / 3 screens):** [docs/changelog/2026-12-06-google-signin-auth-flow.md](./docs/changelog/2026-12-06-google-signin-auth-flow.md)
+
 ## 2026-12-06 · PR #4 (`babae3a`): Anti-AI UI, Anti-AI Writing & UX Đạp Xe / Cycling UX Polish
 
 - **Tiếng Việt:** Áp dụng hệ thống thị giác Carbon Graphite (`H1–H7`), chuẩn hoá câu chữ (`A1–A5`) kèm `npm run audit`, bổ sung đồng hồ bấm giờ `SessionTimer` (Wake Lock), bộ lọc Lộ trình, thanh phổ 6 vùng Watt + thu gọn form FTP, tách sub-tab `Tiến độ | Cài đặt` kèm nhịp cân 14 ngày & ngày chạm đích, và sửa lỗi bảo vệ log hoán đổi cùng khôi phục `fatigue`.
