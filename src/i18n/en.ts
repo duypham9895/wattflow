@@ -126,11 +126,23 @@ export const en: TranslationSchema = {
     googleUnavailable:
       'Google sign-in is unavailable right now. Please sign in with email.',
     googleRedirecting: 'Opening Google...',
-    magicLinkLabel: 'Sign in with an email link',
+    magicLinkLabel: 'Sign in with an email code',
     magicLinkPlaceholder: 'you@example.com',
-    magicLinkBtn: 'Send sign-in link',
-    magicLinkSending: 'Sending link...',
-    magicLinkSent: 'Sign-in link sent. Open your email on this device and tap the link.',
+    magicLinkBtn: 'Send sign-in code',
+    magicLinkSending: 'Sending code...',
+    magicLinkSent:
+      'Sent a 6-digit code to {email}. Enter it below (or open the link in the email if using a browser).',
+    otpCodeLabel: '6-digit verification code',
+    otpCodePlaceholder: '000000',
+    otpVerifyBtn: 'Verify and sign in',
+    otpVerifying: 'Verifying...',
+    otpResendBtn: 'Resend code',
+    otpResendWait: 'Resend in {s}s',
+    otpChangeEmailBtn: 'Use another email',
+    otpInvalidError: 'That code is invalid or expired. Check the latest email or request a new code.',
+    iosInstallTitle: 'Using WattFlow on iPhone',
+    iosInstallBody:
+      'Home Screen icons keep a separate login from Safari. Tap Share then Add to Home Screen first, and sign in once inside that icon.',
     guestBtn: 'Try without signing in',
     guestNote: 'Saves on this device and works when offline.',
     supabaseMissingNote:
@@ -571,6 +583,8 @@ export const en: TranslationSchema = {
     accountTitle: 'Account & Cloud Sync',
     signedInAs: 'Signed in as',
     guestModeLabel: 'Saved on this device',
+    iosHomeScreenTip:
+      'Home Screen icons keep a separate login from Safari: sign in once inside that icon to load all saved cloud data.',
     languageLabel: 'Display Language',
     genderLabel: 'Gender',
     birthYearLabel: 'Birth Year',

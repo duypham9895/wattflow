@@ -49,6 +49,16 @@ export interface TranslationSchema {
     magicLinkBtn: string;
     magicLinkSending: string;
     magicLinkSent: string;
+    otpCodeLabel: string;
+    otpCodePlaceholder: string;
+    otpVerifyBtn: string;
+    otpVerifying: string;
+    otpResendBtn: string;
+    otpResendWait: string;
+    otpChangeEmailBtn: string;
+    otpInvalidError: string;
+    iosInstallTitle: string;
+    iosInstallBody: string;
     guestBtn: string;
     guestNote: string;
     supabaseMissingNote: string;
@@ -321,6 +331,7 @@ export interface TranslationSchema {
     accountTitle: string;
     signedInAs: string;
     guestModeLabel: string;
+    iosHomeScreenTip: string;
     languageLabel: string;
     genderLabel: string;
     birthYearLabel: string;
@@ -472,11 +483,23 @@ export const vi: TranslationSchema = {
     googleUnavailable:
       'Đăng nhập bằng Google tạm chưa sẵn sàng. Bạn hãy đăng nhập qua email.',
     googleRedirecting: 'Đang chuyển sang Google...',
-    magicLinkLabel: 'Đăng nhập bằng liên kết qua email',
+    magicLinkLabel: 'Đăng nhập bằng mã qua email',
     magicLinkPlaceholder: 'ban@example.com',
-    magicLinkBtn: 'Gửi liên kết đăng nhập',
-    magicLinkSending: 'Đang gửi liên kết...',
-    magicLinkSent: 'Đã gửi liên kết qua email. Mở hộp thư trên máy này rồi bấm vào để đăng nhập.',
+    magicLinkBtn: 'Gửi mã đăng nhập',
+    magicLinkSending: 'Đang gửi mã...',
+    magicLinkSent:
+      'Đã gửi mã 6 số tới {email}. Nhập mã vào ô bên dưới (hoặc bấm liên kết trong thư nếu đang dùng trình duyệt).',
+    otpCodeLabel: 'Mã xác nhận 6 số',
+    otpCodePlaceholder: '000000',
+    otpVerifyBtn: 'Xác nhận và đăng nhập',
+    otpVerifying: 'Đang xác nhận...',
+    otpResendBtn: 'Gửi lại mã',
+    otpResendWait: 'Gửi lại sau {s}s',
+    otpChangeEmailBtn: 'Đổi email',
+    otpInvalidError: 'Mã chưa đúng hoặc đã hết hạn. Kiểm tra thư mới nhất hoặc bấm gửi lại mã.',
+    iosInstallTitle: 'Mở từ Màn hình chính iPhone',
+    iosInstallBody:
+      'Biểu tượng ngoài Màn hình chính lưu phiên riêng với Safari. Bấm Chia sẻ rồi chọn Thêm vào Màn hình chính trước, sau đó đăng nhập một lần trong biểu tượng đó.',
     guestBtn: 'Dùng thử không cần đăng nhập',
     guestNote: 'Dữ liệu lưu ngay trên máy này và chạy mượt khi mất mạng.',
     supabaseMissingNote:
@@ -917,6 +940,8 @@ export const vi: TranslationSchema = {
     accountTitle: 'Tài khoản & Đồng bộ',
     signedInAs: 'Đang đăng nhập',
     guestModeLabel: 'Lưu trên máy',
+    iosHomeScreenTip:
+      'Mở từ Màn hình chính iPhone chạy phiên riêng với Safari: đăng nhập lại một lần trong biểu tượng đó để tải toàn bộ dữ liệu đã lưu.',
     languageLabel: 'Ngôn ngữ hiển thị',
     genderLabel: 'Giới tính',
     birthYearLabel: 'Năm sinh',

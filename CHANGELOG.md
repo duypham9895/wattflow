@@ -3,6 +3,12 @@
 Quy chuẩn bắt buộc cho mọi lần nâng cấp, sửa UI/UX hoặc refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 Mandatory standard for every feature update, UI/UX polish, or refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 
+## 2026-12-06 (`fix/ios-pwa-auth-flow`): Sửa Lưu Phiên iOS Home Screen, Đăng Nhập OTP 6 Số & Đồng Bộ Strava / iOS Home Screen Auth, 6-Digit Email OTP & Strava Foreground Re-Sync
+
+- **Tiếng Việt:** Thêm `isUntouchedDefaultState()` tự dọn cache rỗng tồn đọng trên iOS Home Screen (giữ nguyên dữ liệu Guest/onboard), chuyển đăng nhập email sang mã OTP 6 số ngay trong app (`verifyOtp` + `autoComplete="one-time-code"`) để không bị văng ra Safari, thêm hướng dẫn iPhone Safari ([platform.ts](./src/utils/platform.ts)), bổ sung tái đồng bộ ngầm khi quay lại app qua `visibilitychange`, và sửa kẹt nút Strava `stravaBusy` khi đóng `SFSafariViewController`.
+- **English:** Added `isUntouchedDefaultState()` self-healing for previously polluted iOS Home Screen storage (preserving real guest and onboarded local users), upgraded email sign-in to an in-app 6-digit OTP verification flow (`verifyOtp` + `autoComplete="one-time-code"`), added iOS Safari Home Screen guidance ([platform.ts](./src/utils/platform.ts)), added silent `visibilitychange` foreground re-bootstrap, and fixed `stravaBusy` button freeze after closing `SFSafariViewController`.
+- **Đối chiếu Before & After / Full Visual Comparison (3 màn hình / 3 screens):** [docs/changelog/2026-12-06-ios-pwa-auth-flow.md](./docs/changelog/2026-12-06-ios-pwa-auth-flow.md)
+
 ## 2026-12-06 · PR #10 (`fix/multi-cycle-clarity-and-dedupe`): Dọn Trùng Mùa 1 & Làm Rõ Lộ Trình Đa Chu Kỳ / Season 1 Dedupe & Multi-Cycle UX Clarity
 
 - **Tiếng Việt:** Tự dọn an toàn các bản sao Mùa 1 rỗng trên máy chủ (`api/bootstrap.ts`), khoá quy tắc chỉ một chu kỳ `Đang chạy` khi tạo mùa mới kèm kiểm lỗi trước khi ghi, biến tên mùa ở tab Hôm nay thành nút mở Lộ trình giữ nguyên nút Chính không bị che, thêm dòng ngày tháng và mục tiêu cân nặng ở danh sách mùa, thêm khối hướng dẫn cuối tuần 16 / chế độ tự lặp 4 tuần, cảnh báo giữ dữ liệu và vá submit `maintenance_4w` trong modal tạo chu kỳ, cùng nhãn `Lặp 4 tuần` ở Onboarding.

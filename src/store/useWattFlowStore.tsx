@@ -329,6 +329,14 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   const bootstrapReqIdRef = useRef<number>(0);
   const bootstrapControllerRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef<boolean>(true);
+  const lastBootstrapAtRef = useRef<number>(0);
+  const pendingStravaReturnRef = useRef<boolean>(false);
+  const stravaConnectedRef = useRef<boolean>(initialLocal.data.stravaConnected);
+  const signingOutRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    stravaConnectedRef.current = data.stravaConnected;
+  }, [data.stravaConnected]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -376,66 +384,95 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const bootstrapCloudUser = useCallback(async (activeSession: Session) => {
-    const userId = activeSession.user.id;
-    if (bootstrapInFlightUserIdRef.current === userId) {
-      return;
-    }
-    if (bootstrappedUserIdRef.current === userId) {
-      setAuthMode('cloud');
-      setCloudLoading(false);
-      return;
-    }
+  const bootstrapCloudUser = useCallback(
+    async (
+      activeSession: Session,
+      options?: { silent?: boolean; force?: boolean },
+    ): Promise<WattFlowDataV2 | null> => {
+      const userId = activeSession.user.id;
+      if (bootstrapInFlightUserIdRef.current === userId) {
+        return null;
+      }
+      if (!options?.force && bootstrappedUserIdRef.current === userId) {
+        setAuthMode('cloud');
+        if (!options?.silent) setCloudLoading(false);
+        return null;
+      }
 
-    const reqId = ++bootstrapReqIdRef.current;
-    bootstrapInFlightUserIdRef.current = userId;
-    setCloudLoading(true);
-    bootstrapControllerRef.current?.abort();
-    const controller = new AbortController();
-    bootstrapControllerRef.current = controller;
-    const timeoutId = globalThis.setTimeout(() => controller.abort(), 15000);
+      const reqId = ++bootstrapReqIdRef.current;
+      bootstrapInFlightUserIdRef.current = userId;
+      if (!options?.silent) setCloudLoading(true);
+      bootstrapControllerRef.current?.abort();
+      const controller = new AbortController();
+      bootstrapControllerRef.current = controller;
+      const timeoutId = globalThis.setTimeout(() => controller.abort(), 15000);
 
-    try {
-      const resp = await fetch('/api/bootstrap', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${activeSession.access_token}`,
-        },
-        body: JSON.stringify({}),
-        signal: controller.signal,
-      });
-      if (!resp.ok) throw new Error('Bootstrap failed');
-      const json = (await resp.json()) as BootstrapResponse;
-      if (!isMountedRef.current || reqId !== bootstrapReqIdRef.current) {
-        return;
+      try {
+        const resp = await fetch('/api/bootstrap', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${activeSession.access_token}`,
+          },
+          body: JSON.stringify({}),
+          signal: controller.signal,
+        });
+        if (!resp.ok) throw new Error('Bootstrap failed');
+        const json = (await resp.json()) as BootstrapResponse;
+        if (
+          signingOutRef.current ||
+          !isMountedRef.current ||
+          reqId !== bootstrapReqIdRef.current
+        ) {
+          return null;
+        }
+        const mapped = mapBootstrapToV2(json, activeSession.user.email);
+        setData((prev) => {
+          const mergedLogs: Record<string, WorkoutLog> = {};
+          for (const [k, log] of Object.entries(mapped.logs)) {
+            const prevChecklist = prev.logs[k]?.checklist;
+            mergedLogs[k] = prevChecklist ? { ...log, checklist: prevChecklist } : log;
+          }
+          const keepActiveCycle = mapped.cycles.some((c) => c.id === prev.activeCycleId);
+          return {
+            ...mapped,
+            activeCycleId: keepActiveCycle ? prev.activeCycleId : mapped.activeCycleId,
+            logs: mergedLogs,
+          };
+        });
+        bootstrappedUserIdRef.current = userId;
+        lastBootstrapAtRef.current = Date.now();
+        setAuthMode('cloud');
+        return mapped;
+      } catch {
+        if (
+          signingOutRef.current ||
+          !isMountedRef.current ||
+          reqId !== bootstrapReqIdRef.current
+        ) {
+          return null;
+        }
+        // Fallback safely without dropping user session
+        setAuthMode('cloud');
+        return null;
+      } finally {
+        globalThis.clearTimeout(timeoutId);
+        if (bootstrapControllerRef.current === controller) {
+          bootstrapControllerRef.current = null;
+        }
+        if (
+          reqId === bootstrapReqIdRef.current &&
+          bootstrapInFlightUserIdRef.current === userId
+        ) {
+          bootstrapInFlightUserIdRef.current = null;
+        }
+        if (isMountedRef.current && reqId === bootstrapReqIdRef.current && !options?.silent) {
+          setCloudLoading(false);
+        }
       }
-      const mapped = mapBootstrapToV2(json, activeSession.user.email);
-      setData(mapped);
-      bootstrappedUserIdRef.current = userId;
-      setAuthMode('cloud');
-    } catch {
-      if (!isMountedRef.current || reqId !== bootstrapReqIdRef.current) {
-        return;
-      }
-      // Fallback safely without dropping user session
-      setAuthMode('cloud');
-    } finally {
-      globalThis.clearTimeout(timeoutId);
-      if (bootstrapControllerRef.current === controller) {
-        bootstrapControllerRef.current = null;
-      }
-      if (
-        reqId === bootstrapReqIdRef.current &&
-        bootstrapInFlightUserIdRef.current === userId
-      ) {
-        bootstrapInFlightUserIdRef.current = null;
-      }
-      if (isMountedRef.current && reqId === bootstrapReqIdRef.current) {
-        setCloudLoading(false);
-      }
-    }
-  }, []);
+    },
+    [],
+  );
 
   // Listen to Supabase Auth state when configured
   useEffect(() => {
@@ -462,13 +499,17 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         }
         setSession(nextSession);
         setAuthError(null);
-        void bootstrapCloudUser(nextSession);
+        if (event !== 'TOKEN_REFRESHED') {
+          void bootstrapCloudUser(nextSession);
+        }
       } else {
         bootstrapReqIdRef.current += 1;
         bootstrapControllerRef.current?.abort();
         bootstrapControllerRef.current = null;
         bootstrappedUserIdRef.current = null;
         bootstrapInFlightUserIdRef.current = null;
+        lastBootstrapAtRef.current = 0;
+        pendingStravaReturnRef.current = false;
         setSession(null);
         setCloudLoading(false);
         if (event === 'SIGNED_OUT') {
@@ -499,6 +540,50 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       listener.subscription.unsubscribe();
     };
   }, [bootstrapCloudUser, initialAuthUrl.errorCode, initialAuthUrl.hasCallbackToken]);
+
+  // Re-bootstrap silently when returning to foreground (e.g. after Strava OAuth or app resume)
+  useEffect(() => {
+    const handleVisibilityChange = async () => {
+      if (document.visibilityState !== 'visible' || signingOutRef.current) return;
+      const client = getSupabaseClient();
+      if (!client || !isSupabaseConfigured) return;
+
+      const forceForStrava = pendingStravaReturnRef.current;
+      const isStale = Date.now() - lastBootstrapAtRef.current >= 15_000;
+      if (!forceForStrava && !isStale) return;
+
+      const reqIdBefore = bootstrapReqIdRef.current;
+      try {
+        const { data: sessionData } = await client.auth.getSession();
+        const activeSession = sessionData.session;
+        if (
+          !activeSession ||
+          signingOutRef.current ||
+          reqIdBefore !== bootstrapReqIdRef.current ||
+          !isMountedRef.current
+        ) {
+          return;
+        }
+        setSession(activeSession);
+
+        const wasConnected = stravaConnectedRef.current;
+        const hydrated = await bootstrapCloudUser(activeSession, { silent: true, force: true });
+        if (forceForStrava && !signingOutRef.current && isMountedRef.current) {
+          pendingStravaReturnRef.current = false;
+          if (!wasConnected && hydrated?.stravaConnected) {
+            setStravaToast('connected');
+          }
+        }
+      } catch {
+        // Ignore transient session lookup errors on foreground resume
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [bootstrapCloudUser]);
 
   const activeCycle = useMemo<CycleRecord>(() => {
     return (
@@ -599,17 +684,34 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOutCloud = useCallback(async () => {
+    signingOutRef.current = true;
     bootstrapReqIdRef.current += 1;
     bootstrapControllerRef.current?.abort();
     bootstrapControllerRef.current = null;
     bootstrappedUserIdRef.current = null;
     bootstrapInFlightUserIdRef.current = null;
+    lastBootstrapAtRef.current = 0;
+    pendingStravaReturnRef.current = false;
+    setCloudLoading(false);
+    try {
+      localStorage.removeItem(GUEST_FLAG_KEY);
+    } catch {
+      // ignore
+    }
     const client = getSupabaseClient();
     try {
       if (client) {
-        await client.auth.signOut().catch(() => {});
+        try {
+          const { error } = await client.auth.signOut();
+          if (error) {
+            await client.auth.signOut({ scope: 'local' }).catch(() => {});
+          }
+        } catch {
+          await client.auth.signOut({ scope: 'local' }).catch(() => {});
+        }
       }
     } finally {
+      signingOutRef.current = false;
       try {
         localStorage.removeItem(GUEST_FLAG_KEY);
         localStorage.removeItem(V2_STORAGE_KEY);
@@ -1109,6 +1211,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       if (!resp.ok) return { ok: false, error: 'connect_failed' };
       const json = (await resp.json()) as { url?: string };
       if (!json.url) return { ok: false, error: 'missing_url' };
+      pendingStravaReturnRef.current = true;
       window.location.href = json.url;
       return { ok: true };
     } catch {
