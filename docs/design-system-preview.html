@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="icon" type="image/svg+xml" href="../public/favicon.svg" />
+  <title>WattFlow Design System &amp; Email Studio</title>
+  <style>
+    :root {
+      --bg-app: #0C0D0F;
+      --bg-chrome: rgba(12, 13, 15, 0.94);
+      --bg-surface: #15171A;
+      --bg-elevated: #1E2126;
+      --bg-hover: #262A31;
+      --rule: #252930;
+      --rule-ui: #6B7585;
+      --text-primary: #F4F5F7;
+      --text-secondary: #A4ABB6;
+      --text-muted: #8C95A3;
+      --accent-volt: #D4F34A;
+      --accent-volt-ink: #0C0D0F;
+      --indoor: #38BDF8;
+      --indoor-text: #7DD3FC;
+      --outdoor: #34D399;
+      --outdoor-text: #6EE7B7;
+      --font-display: ui-rounded, -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --text-heading: 20px;
+      --text-body: 15px;
+      --text-meta: 13px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+      background: var(--bg-app);
+      color: var(--text-primary);
+      scroll-behavior: smooth;
+      overflow-x: clip;
+    }
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: var(--text-body);
+      line-height: 1.5;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums lining-nums;
+      font-feature-settings: "tnum" 1, "lnum" 1;
+    }
+    code {
+      font-family: var(--font-body);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .masthead {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      border-bottom: 1px solid var(--rule);
+      background: var(--bg-chrome);
+      backdrop-filter: blur(10px);
+    }
+    .masthead-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-primary);
+      min-width: 0;
+    }
+    .brand-wordmark {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: var(--text-meta);
+      font-weight: 600;
+      padding: 10px 10px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 8px;
+      transition: color 150ms ease-out, background-color 150ms ease-out;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+      display: grid;
+      gap: 40px;
+    }
+
+    .intro {
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--rule);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-size: 30px;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+    }
+    .intro p {
+      margin: 0;
+      max-width: 65ch;
+      color: var(--text-secondary);
+      font-size: var(--text-body);
+    }
+
+    section {
+      display: grid;
+      gap: 16px;
+      scroll-margin-top: 96px;
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--rule);
+    }
+    section:last-of-type {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+    h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: var(--text-heading);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    h3 {
+      margin: 0 0 10px;
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .section-desc {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: var(--text-body);
+      max-width: 65ch;
+    }
+
+    .mark-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .mark-stage {
+      border: 1px solid var(--rule);
+      border-radius: 16px;
+      padding: 20px;
+      display: grid;
+      gap: 14px;
+      align-content: space-between;
+    }
+    .mark-stage.dark-app { background: var(--bg-app); }
+    .mark-stage.dark-card { background: var(--bg-surface); }
+    .mark-stage.light-mail { background: #FFFFFF; color: #111317; border-color: #DDE1E7; }
+    .mark-lockup {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .mark-title {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .mark-caption {
+      font-size: var(--text-meta);
+      color: var(--text-muted);
+    }
+    .mark-stage.light-mail .mark-caption { color: #5E6675; }
+
+    .swatch-groups {
+      display: grid;
+      gap: 20px;
+    }
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .swatch-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      min-width: 0;
+    }
+    .swatch-tile {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      flex-shrink: 0;
+    }
+    .swatch-meta { min-width: 0; flex: 1; }
+    .swatch-name {
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .swatch-usage {
+      font-size: var(--text-meta);
+      color: var(--text-muted);
+    }
+    .swatch-hex {
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .zone-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .zone-chip {
+      background: var(--bg-surface);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      padding: 10px;
+      display: grid;
+      gap: 6px;
+    }
+    .zone-bar {
+      height: 6px;
+      border-radius: 9999px;
+      display: block;
+    }
+    .zone-label { font-size: var(--text-body); font-weight: 700; }
+    .zone-hex { font-size: var(--text-meta); color: var(--text-muted); }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--rule);
+      border-radius: 16px;
+      padding: 20px;
+      display: grid;
+      gap: 14px;
+      align-content: start;
+      min-width: 0;
+    }
+    .type-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .type-row:last-child { padding-bottom: 0; border-bottom: 0; }
+    .type-meta {
+      font-size: var(--text-meta);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .demo-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .btn {
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 12px;
+      font-family: var(--font-body);
+      font-size: var(--text-body);
+      font-weight: 700;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, transform 120ms ease-out;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-volt {
+      background: var(--accent-volt);
+      color: var(--accent-volt-ink);
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-primary);
+      border-color: var(--rule-ui);
+    }
+    .btn-surface {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border-color: var(--rule);
+    }
+    .demo-input {
+      width: 100%;
+      min-height: 46px;
+      padding: 0 14px;
+      font-family: var(--font-body);
+      font-size: 16px;
+      color: var(--text-primary);
+      background: var(--bg-app);
+      border: 1px solid var(--rule-ui);
+      border-radius: 12px;
+    }
+    .demo-callout {
+      background: var(--bg-elevated);
+      border-left: 3px solid var(--indoor);
+      border-radius: 0 10px 10px 0;
+      padding: 12px 14px;
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .seg-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      background: var(--bg-surface);
+      border: 1px solid var(--rule);
+      padding: 4px;
+      border-radius: 12px;
+    }
+    .seg-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: var(--text-meta);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 150ms ease-out, color 150ms ease-out;
+    }
+    .seg-btn[aria-pressed="true"] {
+      background: var(--accent-volt);
+      color: var(--accent-volt-ink);
+    }
+
+    .inbox-meta {
+      background: var(--bg-surface);
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: grid;
+      gap: 6px;
+      font-size: var(--text-meta);
+    }
+    .inbox-meta-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .inbox-meta-label {
+      color: var(--text-muted);
+      min-width: 78px;
+      font-weight: 600;
+    }
+    .inbox-meta-val {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .stage-frame-wrap {
+      border: 1px solid var(--rule);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      background: #08090B;
+      overflow-x: auto;
+    }
+    .stage-frame-wrap.light-bg {
+      background: #EEF1F4;
+    }
+    #email-iframe {
+      width: 600px;
+      max-width: 100%;
+      height: 760px;
+      border: 0;
+      border-radius: 14px;
+      background: transparent;
+      display: block;
+    }
+
+    .sig-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .sig-card {
+      border-radius: 16px;
+      padding: 20px;
+      display: grid;
+      gap: 14px;
+    }
+    .sig-card.light {
+      background: #FFFFFF;
+      color: #111317;
+      border: 1px solid #DDE1E7;
+    }
+    .sig-card.dark {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--rule);
+    }
+    .sig-card-label {
+      font-size: var(--text-meta);
+      font-weight: 600;
+    }
+    .sig-card.light .sig-card-label { color: #5E6675; }
+    .sig-card.dark .sig-card-label { color: var(--text-muted); }
+
+    .copy-feedback {
+      font-size: var(--text-meta);
+      color: var(--outdoor-text);
+      min-height: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .mark-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .swatch-grid, .two-col, .sig-pair { grid-template-columns: minmax(0, 1fr); }
+      .zone-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .mark-grid { grid-template-columns: minmax(0, 1fr); }
+      .zone-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stage-frame-wrap { padding: 10px; }
+    }
+
+    /* Interactive hover & focus rules placed after layout breakpoints */
+    :where(button, a, input, select, [tabindex]):focus-visible {
+      outline: 2px solid var(--accent-volt);
+      outline-offset: 2px;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .nav-links a:hover {
+        color: var(--text-primary);
+        background: var(--bg-surface);
+      }
+      .btn-ghost:hover, .btn-surface:hover {
+        background: var(--bg-hover);
+      }
+      .seg-btn:not([aria-pressed="true"]):hover {
+        color: var(--text-primary);
+        background: var(--bg-elevated);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn, .seg-btn, .nav-links a { transition: none; }
+      .btn:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand-lockup" href="#mark">
+        <svg width="28" height="28" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+    <rect width="512" height="512" rx="112" fill="#0C0D0F"/>
+    <rect x="20" y="20" width="472" height="472" rx="96" stroke="#252930" stroke-width="8"/>
+    <path d="M126 328C96 270 104 196 150 148C198 98 274 92 332 132" stroke="#38BDF8" stroke-width="28" stroke-linecap="round"/>
+    <path d="M386 184C416 242 408 316 362 364C314 414 238 420 180 380" stroke="#262A31" stroke-width="28" stroke-linecap="round"/>
+    <path d="M278 134L198 266H262L234 378L318 242H252L278 134Z" fill="#D4F34A" stroke="#D4F34A" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  </svg>
+        <span class="brand-wordmark">WattFlow Design System</span>
+      </a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#mark">Mark</a>
+        <a href="#colors">Colors</a>
+        <a href="#typography">Typography</a>
+        <a href="#components">Components</a>
+        <a href="#emails">Auth Emails</a>
+        <a href="#signature">Signature</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="intro">
+      <h1>WattFlow Visual &amp; Email System</h1>
+      <p>Single-source Carbon Obsidian palette, cadence mark, typography, authentication email templates, and reusable mail signatures driven by <code>src/design/tokens.json</code>.</p>
+    </div>
+
+    <section id="mark">
+      <h2>Canonical Brand Mark</h2>
+      <p class="section-desc">Squircle cadence ring and Volt bolt rendered in React SVG across the web app, PNG raster for email clients, and Canvas share card. Keep clearspace at least 25% of mark width.</p>
+      <div class="mark-grid">
+        <div class="mark-stage dark-app">
+          <div class="mark-lockup">
+            <svg width="44" height="44" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+    <rect width="512" height="512" rx="112" fill="#0C0D0F"/>
+    <rect x="20" y="20" width="472" height="472" rx="96" stroke="#252930" stroke-width="8"/>
+    <path d="M126 328C96 270 104 196 150 148C198 98 274 92 332 132" stroke="#38BDF8" stroke-width="28" stroke-linecap="round"/>
+    <path d="M386 184C416 242 408 316 362 364C314 414 238 420 180 380" stroke="#262A31" stroke-width="28" stroke-linecap="round"/>
+    <path d="M278 134L198 266H262L234 378L318 242H252L278 134Z" fill="#D4F34A" stroke="#D4F34A" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  </svg>
+            <span class="mark-title">WattFlow</span>
+          </div>
+          <span class="mark-caption">App Header · #0C0D0F</span>
+        </div>
+        <div class="mark-stage dark-card">
+          <div class="mark-lockup">
+            <svg width="44" height="44" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+    <rect width="512" height="512" rx="112" fill="#0C0D0F"/>
+    <rect x="20" y="20" width="472" height="472" rx="96" stroke="#252930" stroke-width="8"/>
+    <path d="M126 328C96 270 104 196 150 148C198 98 274 92 332 132" stroke="#38BDF8" stroke-width="28" stroke-linecap="round"/>
+    <path d="M386 184C416 242 408 316 362 364C314 414 238 420 180 380" stroke="#262A31" stroke-width="28" stroke-linecap="round"/>
+    <path d="M278 134L198 266H262L234 378L318 242H252L278 134Z" fill="#D4F34A" stroke="#D4F34A" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  </svg>
+            <span class="mark-title">WattFlow</span>
+          </div>
+          <span class="mark-caption">Auth Email Card · #15171A</span>
+        </div>
+        <div class="mark-stage light-mail">
+          <div class="mark-lockup">
+            <svg width="44" height="44" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+    <rect width="512" height="512" rx="112" fill="#0C0D0F"/>
+    <rect x="20" y="20" width="472" height="472" rx="96" stroke="#252930" stroke-width="8"/>
+    <path d="M126 328C96 270 104 196 150 148C198 98 274 92 332 132" stroke="#38BDF8" stroke-width="28" stroke-linecap="round"/>
+    <path d="M386 184C416 242 408 316 362 364C314 414 238 420 180 380" stroke="#262A31" stroke-width="28" stroke-linecap="round"/>
+    <path d="M278 134L198 266H262L234 378L318 242H252L278 134Z" fill="#D4F34A" stroke="#D4F34A" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  </svg>
+            <span class="mark-title">WattFlow</span>
+          </div>
+          <span class="mark-caption">Light Inbox · #FFFFFF</span>
+        </div>
+        <div class="mark-stage dark-card">
+          <div class="mark-lockup">
+            <img src="../public/email/wattflow-mark-96.png" width="44" height="44" alt="WattFlow PNG" style="border-radius:11px;display:block;" />
+            <div>
+              <div class="mark-title" style="font-size:16px;">96px Email PNG</div>
+              <div class="mark-caption">/email/wattflow-mark-96.png</div>
+            </div>
+          </div>
+          <span class="mark-caption">Gmail &amp; Apple Mail safe</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="colors">
+      <h2>Color &amp; Contrast Tokens</h2>
+      <p class="section-desc">Every UI surface, semantic border, training zone, and adaptive light signature ink derives from one token manifest meeting WCAG AA contrast.</p>
+      <div class="swatch-groups">
+        <div class="swatch-group">
+        <h3>Dark Surfaces & Rules</h3>
+        <div class="swatch-grid">
+          <div class="swatch-row">
+                <span class="swatch-tile" style="background:#0C0D0F"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--bg-app</div>
+                  <div class="swatch-usage">App canvas & email outer frame</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#0C0D0F</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#15171A"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--bg-surface</div>
+                  <div class="swatch-usage">Primary card & auth card body</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#15171A</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#1E2126"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--bg-elevated</div>
+                  <div class="swatch-usage">OTP box & callout surface</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#1E2126</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#262A31"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--bg-hover</div>
+                  <div class="swatch-usage">Hover state & lower track arc</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#262A31</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#252930"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--rule</div>
+                  <div class="swatch-usage">Hairline dividers (1px)</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#252930</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#6B7585"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--rule-ui</div>
+                  <div class="swatch-usage">Input & control borders (>=3:1)</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#6B7585</span>
+              </div>
+        </div>
+      </div><div class="swatch-group">
+        <h3>Ink Hierarchy & Brand Accents</h3>
+        <div class="swatch-grid">
+          <div class="swatch-row">
+                <span class="swatch-tile" style="background:#F4F5F7"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--text-primary</div>
+                  <div class="swatch-usage">Headlines & values (16.5:1 on card)</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#F4F5F7</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#A4ABB6"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--text-secondary</div>
+                  <div class="swatch-usage">Body copy & descriptions (7.8:1)</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#A4ABB6</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#8C95A3"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--text-muted</div>
+                  <div class="swatch-usage">Meta labels & timestamps (5.9:1)</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#8C95A3</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#D4F34A"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--accent-volt</div>
+                  <div class="swatch-usage">Primary CTA, bolt & active focus</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#D4F34A</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#38BDF8"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--indoor</div>
+                  <div class="swatch-usage">Indoor cadence arc & callout rule</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#38BDF8</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#34D399"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--outdoor</div>
+                  <div class="swatch-usage">Outdoor & positive weight trend</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#34D399</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#A78BFA"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--recovery</div>
+                  <div class="swatch-usage">Deload & recovery sessions</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#A78BFA</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#FBBF24"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--amber</div>
+                  <div class="swatch-usage">Sweet Spot & warnings</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#FBBF24</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#F87171"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--danger</div>
+                  <div class="swatch-usage">Validation errors & VO2max</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#F87171</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#FC4C02"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">--strava</div>
+                  <div class="swatch-usage">Partner sync CTA</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#FC4C02</span>
+              </div>
+        </div>
+      </div><div class="swatch-group">
+        <h3>Adaptive Light Signature Palette</h3>
+        <div class="swatch-grid">
+          <div class="swatch-row">
+                <span class="swatch-tile" style="background:#FFFFFF"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">light.surface</div>
+                  <div class="swatch-usage">Light inbox signature backdrop</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#FFFFFF</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#111317"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">light.inkPrimary</div>
+                  <div class="swatch-usage">Wordmark & name (18.6:1 on white)</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#111317</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#4B5260"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">light.inkSecondary</div>
+                  <div class="swatch-usage">Tagline & role (7.9:1 on white)</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#4B5260</span>
+              </div><div class="swatch-row">
+                <span class="swatch-tile" style="background:#0369A1"></span>
+                <div class="swatch-meta">
+                  <div class="swatch-name">light.link</div>
+                  <div class="swatch-usage">Domain & email link (5.9:1 on white)</div>
+                </div>
+                <span class="swatch-hex tabular-nums">#0369A1</span>
+              </div>
+        </div>
+      </div>
+        <div>
+          <h3>Power &amp; Heart-Rate Zone Ramp</h3>
+          <div class="zone-strip"><div class="zone-chip">
+        <span class="zone-bar" style="background:#94A3B8"></span>
+        <span class="zone-label tabular-nums">Z1</span>
+        <span class="zone-hex tabular-nums">#94A3B8</span>
+      </div><div class="zone-chip">
+        <span class="zone-bar" style="background:#38BDF8"></span>
+        <span class="zone-label tabular-nums">Z2</span>
+        <span class="zone-hex tabular-nums">#38BDF8</span>
+      </div><div class="zone-chip">
+        <span class="zone-bar" style="background:#34D399"></span>
+        <span class="zone-label tabular-nums">Z3</span>
+        <span class="zone-hex tabular-nums">#34D399</span>
+      </div><div class="zone-chip">
+        <span class="zone-bar" style="background:#FBBF24"></span>
+        <span class="zone-label tabular-nums">SS</span>
+        <span class="zone-hex tabular-nums">#FBBF24</span>
+      </div><div class="zone-chip">
+        <span class="zone-bar" style="background:#FB923C"></span>
+        <span class="zone-label tabular-nums">Z4</span>
+        <span class="zone-hex tabular-nums">#FB923C</span>
+      </div><div class="zone-chip">
+        <span class="zone-bar" style="background:#F87171"></span>
+        <span class="zone-label tabular-nums">Z5</span>
+        <span class="zone-hex tabular-nums">#F87171</span>
+      </div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="typography">
+      <h2>Typography &amp; Telemetry Scale</h2>
+      <p class="section-desc">Native Apple and system sans families with rounded display accents, three disciplined body scale steps, and lining tabular figures for Watts, weight, and 6-digit OTP codes.</p>
+      <div class="two-col">
+        <div class="panel">
+          <div class="type-row">
+            <span style="font-family:var(--font-display);font-size:30px;font-weight:700;letter-spacing:-0.025em;">Hero Display</span>
+            <span class="type-meta tabular-nums">30px · 700 · ui-rounded</span>
+          </div>
+          <div class="type-row">
+            <span style="font-family:var(--font-display);font-size:20px;font-weight:700;letter-spacing:-0.02em;">Section Heading</span>
+            <span class="type-meta tabular-nums">20px · 700 · ui-rounded</span>
+          </div>
+          <div class="type-row">
+            <span style="font-size:15px;">Primary body copy &amp; email paragraphs</span>
+            <span class="type-meta tabular-nums">15px · 400 · 1.5</span>
+          </div>
+          <div class="type-row">
+            <span style="font-size:13px;color:var(--text-secondary);">Helper labels, expiry callouts &amp; table captions</span>
+            <span class="type-meta tabular-nums">13px · 600 · 1.4</span>
+          </div>
+        </div>
+        <div class="panel">
+          <div style="font-size:var(--text-meta);color:var(--text-secondary);font-weight:600;">Tabular Numerals</div>
+          <div class="tabular-nums" style="font-size:32px;font-weight:800;letter-spacing:4px;color:var(--accent-volt);">482910</div>
+          <div class="tabular-nums" style="font-size:18px;font-weight:700;color:var(--text-primary);">245 W · 3.27 W/kg · 74.8 kg</div>
+          <p style="margin:0;font-size:var(--text-meta);color:var(--text-muted);">Consistent glyph widths prevent jitter in timers, workout tables, and verification codes.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="components">
+      <h2>Core Interactive Primitives</h2>
+      <p class="section-desc">Minimum 44px touch targets, 16px input sizing to block iOS auto-zoom, and left-accent status callouts without nested card borders.</p>
+      <div class="two-col">
+        <div class="panel">
+          <div class="demo-actions">
+            <button type="button" class="btn btn-volt">Send sign-in code</button>
+            <button type="button" class="btn btn-ghost">Continue with Google</button>
+          </div>
+          <input class="demo-input" type="email" value="duy@wattflow.duypham.me" aria-label="Email input sample" />
+        </div>
+        <div class="panel">
+          <div class="demo-callout">Single-use verification codes and links expire after 1 hour.</div>
+          <div style="background:var(--bg-elevated);border:1px solid var(--rule-ui);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:600;">Sweet Spot 45m</span>
+            <span class="tabular-nums" style="color:var(--indoor-text);font-weight:700;">190–215 W</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="emails">
+      <h2>Auth Email Templates Studio</h2>
+      <p class="section-desc">Branded transactional templates replacing the default mailer screen. Both sign-in and signup confirmation carry the 6-digit app code and 1-tap browser link.</p>
+
+      <div class="toolbar">
+        <div class="seg-group" id="tpl-tabs" role="group" aria-label="Email template selector"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <div class="seg-group" role="group" aria-label="Email language">
+            <button type="button" class="seg-btn" data-email-lang="vi" aria-pressed="true">VI</button>
+            <button type="button" class="seg-btn" data-email-lang="en" aria-pressed="false">EN</button>
+          </div>
+          <div class="seg-group" role="group" aria-label="Preview width">
+            <button type="button" class="seg-btn" data-email-width="600px" aria-pressed="true">Desktop</button>
+            <button type="button" class="seg-btn" data-email-width="390px" aria-pressed="false">Mobile 390px</button>
+          </div>
+          <div class="seg-group" role="group" aria-label="Inbox backdrop">
+            <button type="button" class="seg-btn" data-email-bg="dark" aria-pressed="true">Dark Inbox</button>
+            <button type="button" class="seg-btn" data-email-bg="light" aria-pressed="false">Light Inbox</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="inbox-meta">
+        <div class="inbox-meta-row">
+          <span class="inbox-meta-label">From</span>
+          <span class="inbox-meta-val" id="meta-from"></span>
+        </div>
+        <div class="inbox-meta-row">
+          <span class="inbox-meta-label">Subject</span>
+          <span class="inbox-meta-val" id="meta-subject"></span>
+        </div>
+        <div class="inbox-meta-row">
+          <span class="inbox-meta-label">Preheader</span>
+          <span class="inbox-meta-val" id="meta-preheader" style="color:var(--text-secondary);font-weight:500;"></span>
+        </div>
+      </div>
+
+      <div class="demo-actions">
+        <button type="button" class="btn btn-volt" id="copy-template-html">Copy Go Template HTML</button>
+        <button type="button" class="btn btn-surface" id="copy-template-subject">Copy Subject Expression</button>
+        <span class="copy-feedback" id="email-copy-status" role="status" aria-live="polite"></span>
+      </div>
+
+      <div class="stage-frame-wrap" id="email-stage-wrap">
+        <iframe id="email-iframe" title="WattFlow email preview"></iframe>
+      </div>
+    </section>
+
+    <section id="signature">
+      <h2>Reusable Email Signature</h2>
+      <p class="section-desc">Table-based WattFlow signature with hosted PNG mark and 3px Volt accent bar, engineered for both light and dark mail clients.</p>
+
+      <div class="toolbar">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <div class="seg-group" role="group" aria-label="Signature variant">
+            <button type="button" class="seg-btn" data-sig-variant="brand" aria-pressed="true">Brand</button>
+            <button type="button" class="seg-btn" data-sig-variant="personal" aria-pressed="false">Personal</button>
+          </div>
+          <div class="seg-group" role="group" aria-label="Signature language">
+            <button type="button" class="seg-btn" data-sig-lang="vi" aria-pressed="true">VI</button>
+            <button type="button" class="seg-btn" data-sig-lang="en" aria-pressed="false">EN</button>
+          </div>
+        </div>
+        <div class="demo-actions">
+          <button type="button" class="btn btn-volt" id="copy-sig-rich">Copy Rich Signature</button>
+          <button type="button" class="btn btn-surface" id="copy-sig-html">Copy Raw HTML</button>
+          <span class="copy-feedback" id="sig-copy-status" role="status" aria-live="polite"></span>
+        </div>
+      </div>
+
+      <div class="sig-pair">
+        <div class="sig-card light">
+          <div class="sig-card-label">Light Mail Client (#FFFFFF)</div>
+          <div id="sig-preview-light"></div>
+        </div>
+        <div class="sig-card dark">
+          <div class="sig-card-label">Dark Mail Client (#15171A)</div>
+          <div id="sig-preview-dark"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DATA = {"templates":[{"key":"magic_link","label":"Magic Link (Sign In)","subjectVi":"Mã & liên kết đăng nhập WattFlow","subjectEn":"Your WattFlow sign-in code & link","preheaderVi":"Đăng nhập tài khoản {{ .Email }} trên WattFlow bằng nút hoặc mã 6 số.","preheaderEn":"Sign in to {{ .Email }} on WattFlow using the button or 6-digit code.","rawHtml":"\u003c!doctype html>\n\u003chtml lang=\"{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}en{{ else }}vi{{ end }}{{ else }}vi{{ end }}\" xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\" />\n  \u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />\n  \u003cmeta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\" />\n  \u003cmeta name=\"color-scheme\" content=\"dark light\" />\n  \u003cmeta name=\"supported-color-schemes\" content=\"dark light\" />\n  \u003ctitle>{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Your WattFlow sign-in code & link{{ else }}Mã & liên kết đăng nhập WattFlow{{ end }}{{ else }}Mã & liên kết đăng nhập WattFlow{{ end }}\u003c/title>\n  \u003c!--[if gte mso 9]>\n  \u003cxml>\n    \u003co:OfficeDocumentSettings>\n      \u003co:AllowPNG/>\n      \u003co:PixelsPerInch>96\u003c/o:PixelsPerInch>\n    \u003c/o:OfficeDocumentSettings>\n  \u003c/xml>\n  \u003c![endif]-->\n  \u003cstyle>\n    :root { color-scheme: dark light; supported-color-schemes: dark light; }\n    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }\n    img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }\n    @media only screen and (max-width: 600px) {\n      .wf-shell { padding: 16px 10px !important; }\n      .wf-pad { padding-left: 20px !important; padding-right: 20px !important; }\n    }\n  \u003c/style>\n\u003c/head>\n\u003cbody style=\"margin:0;padding:0;background-color:#0C0D0F;color:#F4F5F7;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n  \u003cdiv style=\"display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#0C0D0F;\">\n    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Sign in to {{ .Email }} on WattFlow using the button or 6-digit code.{{ else }}Đăng nhập tài khoản {{ .Email }} trên WattFlow bằng nút hoặc mã 6 số.{{ end }}{{ else }}Đăng nhập tài khoản {{ .Email }} trên WattFlow bằng nút hoặc mã 6 số.{{ end }}\n    &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;\n  \u003c/div>\n  \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#0C0D0F;\">\n    \u003ctr>\n      \u003ctd align=\"center\" class=\"wf-shell\" style=\"padding:28px 16px;\">\n        \u003ctable role=\"presentation\" width=\"540\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:540px;border-collapse:collapse;background-color:#15171A;border:1px solid #252930;border-radius:16px;overflow:hidden;\">\n          \u003c!-- Brand telemetry accent stripe -->\n          \u003ctr>\n            \u003ctd style=\"padding:0;font-size:0;line-height:0;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd width=\"30%\" height=\"3\" style=\"width:30%;height:3px;background-color:#38BDF8;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n                  \u003ctd width=\"70%\" height=\"3\" style=\"width:70%;height:3px;background-color:#D4F34A;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n                \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Header lockup -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:18px 24px;border-bottom:1px solid #252930;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd valign=\"middle\" style=\"vertical-align:middle;\">\n                    \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration:none;color:#F4F5F7;\">\n                      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n                        \u003ctr>\n                          \u003ctd valign=\"middle\" style=\"padding:0 10px 0 0;vertical-align:middle;\">\n                            \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"34\" height=\"34\" alt=\"WattFlow\" style=\"display:block;width:34px;height:34px;border:0;border-radius:9px;\" />\n                          \u003c/td>\n                          \u003ctd valign=\"middle\" style=\"vertical-align:middle;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:20px;line-height:24px;font-weight:800;letter-spacing:-0.02em;color:#F4F5F7;\">\n                            WattFlow\n                          \u003c/td>\n                        \u003c/tr>\n                      \u003c/table>\n                    \u003c/a>\n                  \u003c/td>\n                  \u003ctd align=\"right\" valign=\"middle\" style=\"vertical-align:middle;text-align:right;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#8C95A3;\">\n                    \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#8C95A3;text-decoration:none;\">\n                      wattflow.duypham.me\n                    \u003c/a>\n                  \u003c/td>\n                \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Main content -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:26px 24px 24px 24px;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd style=\"padding:0 0 10px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:22px;line-height:29px;font-weight:700;letter-spacing:-0.02em;color:#F4F5F7;\">\n                    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Sign in to WattFlow{{ else }}Đăng nhập vào WattFlow{{ end }}{{ else }}Đăng nhập vào WattFlow{{ end }}\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n                  \u003ctd style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:23px;color:#A4ABB6;\">\n                    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}You requested access for \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> on \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> (your cycling and weight tracker at wattflow.duypham.me). Enter the 6-digit code inside the WattFlow app (recommended on iPhone Home Screen) or tap the button below in your browser.{{ else }}Bạn vừa yêu cầu đăng nhập tài khoản \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> trên \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> (lịch đạp xe và theo dõi cân nặng tại wattflow.duypham.me). Nhập mã 6 số bên dưới vào ứng dụng WattFlow (nhất là khi mở từ Màn hình chính iPhone) hoặc bấm nút để đăng nhập ngay trên trình duyệt.{{ end }}{{ else }}Bạn vừa yêu cầu đăng nhập tài khoản \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> trên \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> (lịch đạp xe và theo dõi cân nặng tại wattflow.duypham.me). Nhập mã 6 số bên dưới vào ứng dụng WattFlow (nhất là khi mở từ Màn hình chính iPhone) hoặc bấm nút để đăng nhập ngay trên trình duyệt.{{ end }}\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n        \u003ctd style=\"padding:20px 0 0 0;\">\n          \u003c!--[if mso]>\n          \u003cv:roundrect xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:w=\"urn:schemas-microsoft-com:office:word\" href=\"{{ .ConfirmationURL }}\" style=\"height:48px;v-text-anchor:middle;width:248px;\" arcsize=\"25%\" stroke=\"f\" fillcolor=\"#D4F34A\">\n            \u003cw:anchorlock/>\n            \u003ccenter style=\"color:#0C0D0F;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;font-weight:700;\">{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Sign in to WattFlow{{ else }}Đăng nhập WattFlow{{ end }}{{ else }}Đăng nhập WattFlow{{ end }}\u003c/center>\n          \u003c/v:roundrect>\n          \u003c![endif]-->\n          \u003c!--[if !mso]>\u003c!-- -->\n          \u003ca href=\"{{ .ConfirmationURL }}\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:inline-block;background-color:#D4F34A;background-image:linear-gradient(#D4F34A,#D4F34A);color:#0C0D0F;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:12px;mso-hide:all;\">\n            {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Sign in to WattFlow{{ else }}Đăng nhập WattFlow{{ end }}{{ else }}Đăng nhập WattFlow{{ end }}\n          \u003c/a>\n          \u003c!--\u003c![endif]-->\n        \u003c/td>\n      \u003c/tr>\n                \u003ctr>\n        \u003ctd style=\"padding:18px 0 0 0;\">\n          \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#1E2126;border:1px solid #6B7585;border-radius:12px;\">\n            \u003ctr>\n              \u003ctd style=\"padding:14px 16px;\">\n                \u003cdiv style=\"font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;font-weight:600;color:#A4ABB6;padding:0 0 6px 0;\">\n                  {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}6-digit code (enter inside the WattFlow app){{ else }}Mã xác nhận 6 số (nhập trong ứng dụng WattFlow){{ end }}{{ else }}Mã xác nhận 6 số (nhập trong ứng dụng WattFlow){{ end }}\n                \u003c/div>\n                \u003cdiv style=\"font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:30px;line-height:36px;font-weight:800;letter-spacing:6px;font-variant-numeric:tabular-nums;color:#D4F34A;\">\n                  {{ .Token }}\n                \u003c/div>\n              \u003c/td>\n            \u003c/tr>\n          \u003c/table>\n        \u003c/td>\n      \u003c/tr>\n                \u003ctr>\n                  \u003ctd style=\"padding:20px 0 0 0;\">\n                    \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#1E2126;border-left:3px solid #38BDF8;border-radius:0 10px 10px 0;\">\n                      \u003ctr>\n                        \u003ctd style=\"padding:12px 14px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:20px;color:#A4ABB6;\">\n                          {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}This link and code work once and expire after 1 hour. If you did not request WattFlow access, you can safely ignore this email.{{ else }}Liên kết và mã xác nhận này chỉ dùng một lần và tự hết hạn sau 1 giờ. Nếu bạn không yêu cầu đăng nhập WattFlow, hãy bỏ qua thư này.{{ end }}{{ else }}Liên kết và mã xác nhận này chỉ dùng một lần và tự hết hạn sau 1 giờ. Nếu bạn không yêu cầu đăng nhập WattFlow, hãy bỏ qua thư này.{{ end }}\n                        \u003c/td>\n                      \u003c/tr>\n                    \u003c/table>\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n        \u003ctd style=\"padding:18px 0 0 0;\">\n          \u003cp style=\"margin:0 0 8px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:19px;color:#8C95A3;\">\n            {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}If the button does not open, copy this link into your browser:{{ else }}Nếu nút không bấm được, sao chép đường dẫn dưới đây vào trình duyệt:{{ end }}{{ else }}Nếu nút không bấm được, sao chép đường dẫn dưới đây vào trình duyệt:{{ end }}\n          \u003c/p>\n          \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#0C0D0F;border:1px solid #252930;border-radius:10px;\">\n            \u003ctr>\n              \u003ctd style=\"padding:10px 12px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;word-break:break-all;color:#7DD3FC;\">\n                \u003ca href=\"{{ .ConfirmationURL }}\" style=\"color:#7DD3FC;text-decoration:none;word-break:break-all;\">{{ .ConfirmationURL }}\u003c/a>\n              \u003c/td>\n            \u003c/tr>\n          \u003c/table>\n        \u003c/td>\n      \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Embedded reusable WattFlow signature -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:18px 24px 22px 24px;border-top:1px solid #252930;\">\n              \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"34\" height=\"34\" alt=\"WattFlow\" style=\"display:block;width:34px;height:34px;border:0;border-radius:9px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#F4F5F7;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#F4F5F7;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#A4ABB6;\">\n          {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Indoor + outdoor cycling & weight tracker{{ else }}Lịch đạp xe & theo dõi cân nặng{{ end }}{{ else }}Lịch đạp xe & theo dõi cân nặng{{ end }}\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#7DD3FC;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>\n            \u003c/td>\n          \u003c/tr>\n        \u003c/table>\n        \u003ctable role=\"presentation\" width=\"540\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:540px;border-collapse:collapse;\">\n          \u003ctr>\n            \u003ctd align=\"center\" style=\"padding:16px 12px 6px 12px;text-align:center;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#8C95A3;\">\n              {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Automated security email from WattFlow (wattflow.duypham.me). No reply needed.{{ else }}Thư xác thực tự động từ WattFlow (wattflow.duypham.me). Bạn không cần trả lời thư này.{{ end }}{{ else }}Thư xác thực tự động từ WattFlow (wattflow.duypham.me). Bạn không cần trả lời thư này.{{ end }}\n            \u003c/td>\n          \u003c/tr>\n        \u003c/table>\n      \u003c/td>\n    \u003c/tr>\n  \u003c/table>\n\u003c/body>\n\u003c/html>\n"},{"key":"confirmation","label":"Confirm Signup (New User)","subjectVi":"Xác nhận email cho WattFlow","subjectEn":"Confirm your email for WattFlow","preheaderVi":"Xác nhận địa chỉ {{ .Email }} để bắt đầu lịch đạp xe trên WattFlow.","preheaderEn":"Confirm {{ .Email }} to start tracking your rides on WattFlow.","rawHtml":"\u003c!doctype html>\n\u003chtml lang=\"{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}en{{ else }}vi{{ end }}{{ else }}vi{{ end }}\" xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\" />\n  \u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />\n  \u003cmeta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\" />\n  \u003cmeta name=\"color-scheme\" content=\"dark light\" />\n  \u003cmeta name=\"supported-color-schemes\" content=\"dark light\" />\n  \u003ctitle>{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Confirm your email for WattFlow{{ else }}Xác nhận email cho WattFlow{{ end }}{{ else }}Xác nhận email cho WattFlow{{ end }}\u003c/title>\n  \u003c!--[if gte mso 9]>\n  \u003cxml>\n    \u003co:OfficeDocumentSettings>\n      \u003co:AllowPNG/>\n      \u003co:PixelsPerInch>96\u003c/o:PixelsPerInch>\n    \u003c/o:OfficeDocumentSettings>\n  \u003c/xml>\n  \u003c![endif]-->\n  \u003cstyle>\n    :root { color-scheme: dark light; supported-color-schemes: dark light; }\n    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }\n    img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }\n    @media only screen and (max-width: 600px) {\n      .wf-shell { padding: 16px 10px !important; }\n      .wf-pad { padding-left: 20px !important; padding-right: 20px !important; }\n    }\n  \u003c/style>\n\u003c/head>\n\u003cbody style=\"margin:0;padding:0;background-color:#0C0D0F;color:#F4F5F7;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n  \u003cdiv style=\"display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#0C0D0F;\">\n    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Confirm {{ .Email }} to start tracking your rides on WattFlow.{{ else }}Xác nhận địa chỉ {{ .Email }} để bắt đầu lịch đạp xe trên WattFlow.{{ end }}{{ else }}Xác nhận địa chỉ {{ .Email }} để bắt đầu lịch đạp xe trên WattFlow.{{ end }}\n    &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;\n  \u003c/div>\n  \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#0C0D0F;\">\n    \u003ctr>\n      \u003ctd align=\"center\" class=\"wf-shell\" style=\"padding:28px 16px;\">\n        \u003ctable role=\"presentation\" width=\"540\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:540px;border-collapse:collapse;background-color:#15171A;border:1px solid #252930;border-radius:16px;overflow:hidden;\">\n          \u003c!-- Brand telemetry accent stripe -->\n          \u003ctr>\n            \u003ctd style=\"padding:0;font-size:0;line-height:0;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd width=\"30%\" height=\"3\" style=\"width:30%;height:3px;background-color:#38BDF8;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n                  \u003ctd width=\"70%\" height=\"3\" style=\"width:70%;height:3px;background-color:#D4F34A;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n                \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Header lockup -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:18px 24px;border-bottom:1px solid #252930;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd valign=\"middle\" style=\"vertical-align:middle;\">\n                    \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration:none;color:#F4F5F7;\">\n                      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n                        \u003ctr>\n                          \u003ctd valign=\"middle\" style=\"padding:0 10px 0 0;vertical-align:middle;\">\n                            \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"34\" height=\"34\" alt=\"WattFlow\" style=\"display:block;width:34px;height:34px;border:0;border-radius:9px;\" />\n                          \u003c/td>\n                          \u003ctd valign=\"middle\" style=\"vertical-align:middle;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:20px;line-height:24px;font-weight:800;letter-spacing:-0.02em;color:#F4F5F7;\">\n                            WattFlow\n                          \u003c/td>\n                        \u003c/tr>\n                      \u003c/table>\n                    \u003c/a>\n                  \u003c/td>\n                  \u003ctd align=\"right\" valign=\"middle\" style=\"vertical-align:middle;text-align:right;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#8C95A3;\">\n                    \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#8C95A3;text-decoration:none;\">\n                      wattflow.duypham.me\n                    \u003c/a>\n                  \u003c/td>\n                \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Main content -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:26px 24px 24px 24px;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd style=\"padding:0 0 10px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:22px;line-height:29px;font-weight:700;letter-spacing:-0.02em;color:#F4F5F7;\">\n                    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Confirm your email for WattFlow{{ else }}Xác nhận email cho WattFlow{{ end }}{{ else }}Xác nhận email cho WattFlow{{ end }}\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n                  \u003ctd style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:23px;color:#A4ABB6;\">\n                    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}You are setting up a \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> account for \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> to sync indoor and outdoor rides, power zones, and weight progress. Enter the 6-digit code in the WattFlow app or tap the button below to finish.{{ else }}Bạn đang tạo tài khoản \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> với email \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> để lưu lịch tập trong nhà, ngoài trời, vùng công suất Watt và cân nặng. Nhập mã 6 số trong ứng dụng WattFlow hoặc bấm nút bên dưới để hoàn tất.{{ end }}{{ else }}Bạn đang tạo tài khoản \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> với email \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> để lưu lịch tập trong nhà, ngoài trời, vùng công suất Watt và cân nặng. Nhập mã 6 số trong ứng dụng WattFlow hoặc bấm nút bên dưới để hoàn tất.{{ end }}\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n        \u003ctd style=\"padding:20px 0 0 0;\">\n          \u003c!--[if mso]>\n          \u003cv:roundrect xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:w=\"urn:schemas-microsoft-com:office:word\" href=\"{{ .ConfirmationURL }}\" style=\"height:48px;v-text-anchor:middle;width:248px;\" arcsize=\"25%\" stroke=\"f\" fillcolor=\"#D4F34A\">\n            \u003cw:anchorlock/>\n            \u003ccenter style=\"color:#0C0D0F;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;font-weight:700;\">{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Confirm & open WattFlow{{ else }}Xác nhận & mở WattFlow{{ end }}{{ else }}Xác nhận & mở WattFlow{{ end }}\u003c/center>\n          \u003c/v:roundrect>\n          \u003c![endif]-->\n          \u003c!--[if !mso]>\u003c!-- -->\n          \u003ca href=\"{{ .ConfirmationURL }}\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:inline-block;background-color:#D4F34A;background-image:linear-gradient(#D4F34A,#D4F34A);color:#0C0D0F;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:12px;mso-hide:all;\">\n            {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Confirm & open WattFlow{{ else }}Xác nhận & mở WattFlow{{ end }}{{ else }}Xác nhận & mở WattFlow{{ end }}\n          \u003c/a>\n          \u003c!--\u003c![endif]-->\n        \u003c/td>\n      \u003c/tr>\n                \u003ctr>\n        \u003ctd style=\"padding:18px 0 0 0;\">\n          \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#1E2126;border:1px solid #6B7585;border-radius:12px;\">\n            \u003ctr>\n              \u003ctd style=\"padding:14px 16px;\">\n                \u003cdiv style=\"font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;font-weight:600;color:#A4ABB6;padding:0 0 6px 0;\">\n                  {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}6-digit code (enter inside the WattFlow app){{ else }}Mã xác nhận 6 số (nhập trong ứng dụng WattFlow){{ end }}{{ else }}Mã xác nhận 6 số (nhập trong ứng dụng WattFlow){{ end }}\n                \u003c/div>\n                \u003cdiv style=\"font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:30px;line-height:36px;font-weight:800;letter-spacing:6px;font-variant-numeric:tabular-nums;color:#D4F34A;\">\n                  {{ .Token }}\n                \u003c/div>\n              \u003c/td>\n            \u003c/tr>\n          \u003c/table>\n        \u003c/td>\n      \u003c/tr>\n                \u003ctr>\n                  \u003ctd style=\"padding:20px 0 0 0;\">\n                    \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#1E2126;border-left:3px solid #38BDF8;border-radius:0 10px 10px 0;\">\n                      \u003ctr>\n                        \u003ctd style=\"padding:12px 14px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:20px;color:#A4ABB6;\">\n                          {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}This confirmation works once. If you never signed up on WattFlow (wattflow.duypham.me), ignore this message without clicking the link.{{ else }}Mã và liên kết xác nhận chỉ dùng một lần. Nếu bạn chưa từng mở WattFlow (wattflow.duypham.me), đừng bấm liên kết và hãy bỏ qua thư này.{{ end }}{{ else }}Mã và liên kết xác nhận chỉ dùng một lần. Nếu bạn chưa từng mở WattFlow (wattflow.duypham.me), đừng bấm liên kết và hãy bỏ qua thư này.{{ end }}\n                        \u003c/td>\n                      \u003c/tr>\n                    \u003c/table>\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n        \u003ctd style=\"padding:18px 0 0 0;\">\n          \u003cp style=\"margin:0 0 8px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:19px;color:#8C95A3;\">\n            {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}If the button does not open, copy this link into your browser:{{ else }}Nếu nút không bấm được, sao chép đường dẫn dưới đây vào trình duyệt:{{ end }}{{ else }}Nếu nút không bấm được, sao chép đường dẫn dưới đây vào trình duyệt:{{ end }}\n          \u003c/p>\n          \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#0C0D0F;border:1px solid #252930;border-radius:10px;\">\n            \u003ctr>\n              \u003ctd style=\"padding:10px 12px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;word-break:break-all;color:#7DD3FC;\">\n                \u003ca href=\"{{ .ConfirmationURL }}\" style=\"color:#7DD3FC;text-decoration:none;word-break:break-all;\">{{ .ConfirmationURL }}\u003c/a>\n              \u003c/td>\n            \u003c/tr>\n          \u003c/table>\n        \u003c/td>\n      \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Embedded reusable WattFlow signature -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:18px 24px 22px 24px;border-top:1px solid #252930;\">\n              \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"34\" height=\"34\" alt=\"WattFlow\" style=\"display:block;width:34px;height:34px;border:0;border-radius:9px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#F4F5F7;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#F4F5F7;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#A4ABB6;\">\n          {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Indoor + outdoor cycling & weight tracker{{ else }}Lịch đạp xe & theo dõi cân nặng{{ end }}{{ else }}Lịch đạp xe & theo dõi cân nặng{{ end }}\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#7DD3FC;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>\n            \u003c/td>\n          \u003c/tr>\n        \u003c/table>\n        \u003ctable role=\"presentation\" width=\"540\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:540px;border-collapse:collapse;\">\n          \u003ctr>\n            \u003ctd align=\"center\" style=\"padding:16px 12px 6px 12px;text-align:center;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#8C95A3;\">\n              {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Automated security email from WattFlow (wattflow.duypham.me). No reply needed.{{ else }}Thư xác thực tự động từ WattFlow (wattflow.duypham.me). Bạn không cần trả lời thư này.{{ end }}{{ else }}Thư xác thực tự động từ WattFlow (wattflow.duypham.me). Bạn không cần trả lời thư này.{{ end }}\n            \u003c/td>\n          \u003c/tr>\n        \u003c/table>\n      \u003c/td>\n    \u003c/tr>\n  \u003c/table>\n\u003c/body>\n\u003c/html>\n"},{"key":"email_change","label":"Email Change","subjectVi":"Xác nhận đổi email WattFlow","subjectEn":"Confirm your new WattFlow email","preheaderVi":"Xác nhận đổi email WattFlow sang {{ .NewEmail }}.","preheaderEn":"Confirm changing your WattFlow email to {{ .NewEmail }}.","rawHtml":"\u003c!doctype html>\n\u003chtml lang=\"{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}en{{ else }}vi{{ end }}{{ else }}vi{{ end }}\" xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\" />\n  \u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />\n  \u003cmeta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\" />\n  \u003cmeta name=\"color-scheme\" content=\"dark light\" />\n  \u003cmeta name=\"supported-color-schemes\" content=\"dark light\" />\n  \u003ctitle>{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Confirm your new WattFlow email{{ else }}Xác nhận đổi email WattFlow{{ end }}{{ else }}Xác nhận đổi email WattFlow{{ end }}\u003c/title>\n  \u003c!--[if gte mso 9]>\n  \u003cxml>\n    \u003co:OfficeDocumentSettings>\n      \u003co:AllowPNG/>\n      \u003co:PixelsPerInch>96\u003c/o:PixelsPerInch>\n    \u003c/o:OfficeDocumentSettings>\n  \u003c/xml>\n  \u003c![endif]-->\n  \u003cstyle>\n    :root { color-scheme: dark light; supported-color-schemes: dark light; }\n    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }\n    img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }\n    @media only screen and (max-width: 600px) {\n      .wf-shell { padding: 16px 10px !important; }\n      .wf-pad { padding-left: 20px !important; padding-right: 20px !important; }\n    }\n  \u003c/style>\n\u003c/head>\n\u003cbody style=\"margin:0;padding:0;background-color:#0C0D0F;color:#F4F5F7;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n  \u003cdiv style=\"display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#0C0D0F;\">\n    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Confirm changing your WattFlow email to {{ .NewEmail }}.{{ else }}Xác nhận đổi email WattFlow sang {{ .NewEmail }}.{{ end }}{{ else }}Xác nhận đổi email WattFlow sang {{ .NewEmail }}.{{ end }}\n    &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;\n  \u003c/div>\n  \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#0C0D0F;\">\n    \u003ctr>\n      \u003ctd align=\"center\" class=\"wf-shell\" style=\"padding:28px 16px;\">\n        \u003ctable role=\"presentation\" width=\"540\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:540px;border-collapse:collapse;background-color:#15171A;border:1px solid #252930;border-radius:16px;overflow:hidden;\">\n          \u003c!-- Brand telemetry accent stripe -->\n          \u003ctr>\n            \u003ctd style=\"padding:0;font-size:0;line-height:0;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd width=\"30%\" height=\"3\" style=\"width:30%;height:3px;background-color:#38BDF8;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n                  \u003ctd width=\"70%\" height=\"3\" style=\"width:70%;height:3px;background-color:#D4F34A;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n                \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Header lockup -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:18px 24px;border-bottom:1px solid #252930;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd valign=\"middle\" style=\"vertical-align:middle;\">\n                    \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration:none;color:#F4F5F7;\">\n                      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n                        \u003ctr>\n                          \u003ctd valign=\"middle\" style=\"padding:0 10px 0 0;vertical-align:middle;\">\n                            \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"34\" height=\"34\" alt=\"WattFlow\" style=\"display:block;width:34px;height:34px;border:0;border-radius:9px;\" />\n                          \u003c/td>\n                          \u003ctd valign=\"middle\" style=\"vertical-align:middle;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:20px;line-height:24px;font-weight:800;letter-spacing:-0.02em;color:#F4F5F7;\">\n                            WattFlow\n                          \u003c/td>\n                        \u003c/tr>\n                      \u003c/table>\n                    \u003c/a>\n                  \u003c/td>\n                  \u003ctd align=\"right\" valign=\"middle\" style=\"vertical-align:middle;text-align:right;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#8C95A3;\">\n                    \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#8C95A3;text-decoration:none;\">\n                      wattflow.duypham.me\n                    \u003c/a>\n                  \u003c/td>\n                \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Main content -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:26px 24px 24px 24px;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd style=\"padding:0 0 10px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:22px;line-height:29px;font-weight:700;letter-spacing:-0.02em;color:#F4F5F7;\">\n                    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Confirm your new WattFlow email{{ else }}Xác nhận địa chỉ email mới trên WattFlow{{ end }}{{ else }}Xác nhận địa chỉ email mới trên WattFlow{{ end }}\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n                  \u003ctd style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:23px;color:#A4ABB6;\">\n                    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Your \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> account requested an email update from \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> to \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .NewEmail }}\u003c/strong>. Tap below to confirm.{{ else }}Tài khoản \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> của bạn đang yêu cầu đổi địa chỉ đăng nhập từ \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> sang \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .NewEmail }}\u003c/strong>. Bấm nút bên dưới để xác nhận.{{ end }}{{ else }}Tài khoản \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> của bạn đang yêu cầu đổi địa chỉ đăng nhập từ \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> sang \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .NewEmail }}\u003c/strong>. Bấm nút bên dưới để xác nhận.{{ end }}\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n        \u003ctd style=\"padding:20px 0 0 0;\">\n          \u003c!--[if mso]>\n          \u003cv:roundrect xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:w=\"urn:schemas-microsoft-com:office:word\" href=\"{{ .ConfirmationURL }}\" style=\"height:48px;v-text-anchor:middle;width:248px;\" arcsize=\"25%\" stroke=\"f\" fillcolor=\"#D4F34A\">\n            \u003cw:anchorlock/>\n            \u003ccenter style=\"color:#0C0D0F;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;font-weight:700;\">{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Confirm new email{{ else }}Xác nhận đổi email{{ end }}{{ else }}Xác nhận đổi email{{ end }}\u003c/center>\n          \u003c/v:roundrect>\n          \u003c![endif]-->\n          \u003c!--[if !mso]>\u003c!-- -->\n          \u003ca href=\"{{ .ConfirmationURL }}\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:inline-block;background-color:#D4F34A;background-image:linear-gradient(#D4F34A,#D4F34A);color:#0C0D0F;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:12px;mso-hide:all;\">\n            {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Confirm new email{{ else }}Xác nhận đổi email{{ end }}{{ else }}Xác nhận đổi email{{ end }}\n          \u003c/a>\n          \u003c!--\u003c![endif]-->\n        \u003c/td>\n      \u003c/tr>\n                \n                \u003ctr>\n                  \u003ctd style=\"padding:20px 0 0 0;\">\n                    \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#1E2126;border-left:3px solid #38BDF8;border-radius:0 10px 10px 0;\">\n                      \u003ctr>\n                        \u003ctd style=\"padding:12px 14px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:20px;color:#A4ABB6;\">\n                          {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Your sign-in email stays unchanged until you confirm. If you did not ask for this update, ignore this email.{{ else }}Địa chỉ cũ chỉ thay đổi sau khi bạn bấm xác nhận. Nếu bạn không gửi yêu cầu này, hãy bỏ qua thư và giữ nguyên mật khẩu.{{ end }}{{ else }}Địa chỉ cũ chỉ thay đổi sau khi bạn bấm xác nhận. Nếu bạn không gửi yêu cầu này, hãy bỏ qua thư và giữ nguyên mật khẩu.{{ end }}\n                        \u003c/td>\n                      \u003c/tr>\n                    \u003c/table>\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n        \u003ctd style=\"padding:18px 0 0 0;\">\n          \u003cp style=\"margin:0 0 8px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:19px;color:#8C95A3;\">\n            {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}If the button does not open, copy this link into your browser:{{ else }}Nếu nút không bấm được, sao chép đường dẫn dưới đây vào trình duyệt:{{ end }}{{ else }}Nếu nút không bấm được, sao chép đường dẫn dưới đây vào trình duyệt:{{ end }}\n          \u003c/p>\n          \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#0C0D0F;border:1px solid #252930;border-radius:10px;\">\n            \u003ctr>\n              \u003ctd style=\"padding:10px 12px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;word-break:break-all;color:#7DD3FC;\">\n                \u003ca href=\"{{ .ConfirmationURL }}\" style=\"color:#7DD3FC;text-decoration:none;word-break:break-all;\">{{ .ConfirmationURL }}\u003c/a>\n              \u003c/td>\n            \u003c/tr>\n          \u003c/table>\n        \u003c/td>\n      \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Embedded reusable WattFlow signature -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:18px 24px 22px 24px;border-top:1px solid #252930;\">\n              \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"34\" height=\"34\" alt=\"WattFlow\" style=\"display:block;width:34px;height:34px;border:0;border-radius:9px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#F4F5F7;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#F4F5F7;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#A4ABB6;\">\n          {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Indoor + outdoor cycling & weight tracker{{ else }}Lịch đạp xe & theo dõi cân nặng{{ end }}{{ else }}Lịch đạp xe & theo dõi cân nặng{{ end }}\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#7DD3FC;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>\n            \u003c/td>\n          \u003c/tr>\n        \u003c/table>\n        \u003ctable role=\"presentation\" width=\"540\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:540px;border-collapse:collapse;\">\n          \u003ctr>\n            \u003ctd align=\"center\" style=\"padding:16px 12px 6px 12px;text-align:center;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#8C95A3;\">\n              {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Automated security email from WattFlow (wattflow.duypham.me). No reply needed.{{ else }}Thư xác thực tự động từ WattFlow (wattflow.duypham.me). Bạn không cần trả lời thư này.{{ end }}{{ else }}Thư xác thực tự động từ WattFlow (wattflow.duypham.me). Bạn không cần trả lời thư này.{{ end }}\n            \u003c/td>\n          \u003c/tr>\n        \u003c/table>\n      \u003c/td>\n    \u003c/tr>\n  \u003c/table>\n\u003c/body>\n\u003c/html>\n"},{"key":"recovery","label":"Reset Password","subjectVi":"Đặt lại mật khẩu WattFlow","subjectEn":"Reset your WattFlow password","preheaderVi":"Liên kết đặt lại mật khẩu cho {{ .Email }} trên WattFlow.","preheaderEn":"Password reset link for {{ .Email }} on WattFlow.","rawHtml":"\u003c!doctype html>\n\u003chtml lang=\"{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}en{{ else }}vi{{ end }}{{ else }}vi{{ end }}\" xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\" />\n  \u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />\n  \u003cmeta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\" />\n  \u003cmeta name=\"color-scheme\" content=\"dark light\" />\n  \u003cmeta name=\"supported-color-schemes\" content=\"dark light\" />\n  \u003ctitle>{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Reset your WattFlow password{{ else }}Đặt lại mật khẩu WattFlow{{ end }}{{ else }}Đặt lại mật khẩu WattFlow{{ end }}\u003c/title>\n  \u003c!--[if gte mso 9]>\n  \u003cxml>\n    \u003co:OfficeDocumentSettings>\n      \u003co:AllowPNG/>\n      \u003co:PixelsPerInch>96\u003c/o:PixelsPerInch>\n    \u003c/o:OfficeDocumentSettings>\n  \u003c/xml>\n  \u003c![endif]-->\n  \u003cstyle>\n    :root { color-scheme: dark light; supported-color-schemes: dark light; }\n    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }\n    img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }\n    @media only screen and (max-width: 600px) {\n      .wf-shell { padding: 16px 10px !important; }\n      .wf-pad { padding-left: 20px !important; padding-right: 20px !important; }\n    }\n  \u003c/style>\n\u003c/head>\n\u003cbody style=\"margin:0;padding:0;background-color:#0C0D0F;color:#F4F5F7;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n  \u003cdiv style=\"display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#0C0D0F;\">\n    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Password reset link for {{ .Email }} on WattFlow.{{ else }}Liên kết đặt lại mật khẩu cho {{ .Email }} trên WattFlow.{{ end }}{{ else }}Liên kết đặt lại mật khẩu cho {{ .Email }} trên WattFlow.{{ end }}\n    &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;\n  \u003c/div>\n  \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#0C0D0F;\">\n    \u003ctr>\n      \u003ctd align=\"center\" class=\"wf-shell\" style=\"padding:28px 16px;\">\n        \u003ctable role=\"presentation\" width=\"540\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:540px;border-collapse:collapse;background-color:#15171A;border:1px solid #252930;border-radius:16px;overflow:hidden;\">\n          \u003c!-- Brand telemetry accent stripe -->\n          \u003ctr>\n            \u003ctd style=\"padding:0;font-size:0;line-height:0;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd width=\"30%\" height=\"3\" style=\"width:30%;height:3px;background-color:#38BDF8;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n                  \u003ctd width=\"70%\" height=\"3\" style=\"width:70%;height:3px;background-color:#D4F34A;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n                \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Header lockup -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:18px 24px;border-bottom:1px solid #252930;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd valign=\"middle\" style=\"vertical-align:middle;\">\n                    \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration:none;color:#F4F5F7;\">\n                      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n                        \u003ctr>\n                          \u003ctd valign=\"middle\" style=\"padding:0 10px 0 0;vertical-align:middle;\">\n                            \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"34\" height=\"34\" alt=\"WattFlow\" style=\"display:block;width:34px;height:34px;border:0;border-radius:9px;\" />\n                          \u003c/td>\n                          \u003ctd valign=\"middle\" style=\"vertical-align:middle;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:20px;line-height:24px;font-weight:800;letter-spacing:-0.02em;color:#F4F5F7;\">\n                            WattFlow\n                          \u003c/td>\n                        \u003c/tr>\n                      \u003c/table>\n                    \u003c/a>\n                  \u003c/td>\n                  \u003ctd align=\"right\" valign=\"middle\" style=\"vertical-align:middle;text-align:right;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#8C95A3;\">\n                    \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#8C95A3;text-decoration:none;\">\n                      wattflow.duypham.me\n                    \u003c/a>\n                  \u003c/td>\n                \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Main content -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:26px 24px 24px 24px;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd style=\"padding:0 0 10px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:22px;line-height:29px;font-weight:700;letter-spacing:-0.02em;color:#F4F5F7;\">\n                    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Reset your WattFlow password{{ else }}Đặt lại mật khẩu WattFlow{{ end }}{{ else }}Đặt lại mật khẩu WattFlow{{ end }}\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n                  \u003ctd style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:23px;color:#A4ABB6;\">\n                    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}We received a request to reset the password for \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> on \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong>. Tap below to choose a new password.{{ else }}Hệ thống nhận được yêu cầu đặt lại mật khẩu cho tài khoản \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> trên \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong>. Bấm nút bên dưới để tạo mật khẩu mới.{{ end }}{{ else }}Hệ thống nhận được yêu cầu đặt lại mật khẩu cho tài khoản \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> trên \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong>. Bấm nút bên dưới để tạo mật khẩu mới.{{ end }}\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n        \u003ctd style=\"padding:20px 0 0 0;\">\n          \u003c!--[if mso]>\n          \u003cv:roundrect xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:w=\"urn:schemas-microsoft-com:office:word\" href=\"{{ .ConfirmationURL }}\" style=\"height:48px;v-text-anchor:middle;width:248px;\" arcsize=\"25%\" stroke=\"f\" fillcolor=\"#D4F34A\">\n            \u003cw:anchorlock/>\n            \u003ccenter style=\"color:#0C0D0F;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;font-weight:700;\">{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Reset password{{ else }}Đặt lại mật khẩu{{ end }}{{ else }}Đặt lại mật khẩu{{ end }}\u003c/center>\n          \u003c/v:roundrect>\n          \u003c![endif]-->\n          \u003c!--[if !mso]>\u003c!-- -->\n          \u003ca href=\"{{ .ConfirmationURL }}\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:inline-block;background-color:#D4F34A;background-image:linear-gradient(#D4F34A,#D4F34A);color:#0C0D0F;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:12px;mso-hide:all;\">\n            {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Reset password{{ else }}Đặt lại mật khẩu{{ end }}{{ else }}Đặt lại mật khẩu{{ end }}\n          \u003c/a>\n          \u003c!--\u003c![endif]-->\n        \u003c/td>\n      \u003c/tr>\n                \n                \u003ctr>\n                  \u003ctd style=\"padding:20px 0 0 0;\">\n                    \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#1E2126;border-left:3px solid #38BDF8;border-radius:0 10px 10px 0;\">\n                      \u003ctr>\n                        \u003ctd style=\"padding:12px 14px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:20px;color:#A4ABB6;\">\n                          {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}This reset link expires after one use and 1 hour. If you did not request a reset, your account remains safe and you can ignore this email.{{ else }}Liên kết đặt lại chỉ dùng một lần và tự hết hạn sau 1 giờ. Nếu bạn không yêu cầu đổi mật khẩu, tài khoản vẫn an toàn khi bỏ qua thư này.{{ end }}{{ else }}Liên kết đặt lại chỉ dùng một lần và tự hết hạn sau 1 giờ. Nếu bạn không yêu cầu đổi mật khẩu, tài khoản vẫn an toàn khi bỏ qua thư này.{{ end }}\n                        \u003c/td>\n                      \u003c/tr>\n                    \u003c/table>\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n        \u003ctd style=\"padding:18px 0 0 0;\">\n          \u003cp style=\"margin:0 0 8px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:19px;color:#8C95A3;\">\n            {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}If the button does not open, copy this link into your browser:{{ else }}Nếu nút không bấm được, sao chép đường dẫn dưới đây vào trình duyệt:{{ end }}{{ else }}Nếu nút không bấm được, sao chép đường dẫn dưới đây vào trình duyệt:{{ end }}\n          \u003c/p>\n          \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#0C0D0F;border:1px solid #252930;border-radius:10px;\">\n            \u003ctr>\n              \u003ctd style=\"padding:10px 12px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;word-break:break-all;color:#7DD3FC;\">\n                \u003ca href=\"{{ .ConfirmationURL }}\" style=\"color:#7DD3FC;text-decoration:none;word-break:break-all;\">{{ .ConfirmationURL }}\u003c/a>\n              \u003c/td>\n            \u003c/tr>\n          \u003c/table>\n        \u003c/td>\n      \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Embedded reusable WattFlow signature -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:18px 24px 22px 24px;border-top:1px solid #252930;\">\n              \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"34\" height=\"34\" alt=\"WattFlow\" style=\"display:block;width:34px;height:34px;border:0;border-radius:9px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#F4F5F7;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#F4F5F7;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#A4ABB6;\">\n          {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Indoor + outdoor cycling & weight tracker{{ else }}Lịch đạp xe & theo dõi cân nặng{{ end }}{{ else }}Lịch đạp xe & theo dõi cân nặng{{ end }}\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#7DD3FC;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>\n            \u003c/td>\n          \u003c/tr>\n        \u003c/table>\n        \u003ctable role=\"presentation\" width=\"540\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:540px;border-collapse:collapse;\">\n          \u003ctr>\n            \u003ctd align=\"center\" style=\"padding:16px 12px 6px 12px;text-align:center;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#8C95A3;\">\n              {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Automated security email from WattFlow (wattflow.duypham.me). No reply needed.{{ else }}Thư xác thực tự động từ WattFlow (wattflow.duypham.me). Bạn không cần trả lời thư này.{{ end }}{{ else }}Thư xác thực tự động từ WattFlow (wattflow.duypham.me). Bạn không cần trả lời thư này.{{ end }}\n            \u003c/td>\n          \u003c/tr>\n        \u003c/table>\n      \u003c/td>\n    \u003c/tr>\n  \u003c/table>\n\u003c/body>\n\u003c/html>\n"},{"key":"invite","label":"Invite User","subjectVi":"Lời mời tham gia WattFlow","subjectEn":"You are invited to WattFlow","preheaderVi":"Mở tài khoản WattFlow cho {{ .Email }} để theo dõi lịch đạp xe.","preheaderEn":"Accept your WattFlow invite for {{ .Email }}.","rawHtml":"\u003c!doctype html>\n\u003chtml lang=\"{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}en{{ else }}vi{{ end }}{{ else }}vi{{ end }}\" xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\" />\n  \u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />\n  \u003cmeta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\" />\n  \u003cmeta name=\"color-scheme\" content=\"dark light\" />\n  \u003cmeta name=\"supported-color-schemes\" content=\"dark light\" />\n  \u003ctitle>{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}You are invited to WattFlow{{ else }}Lời mời tham gia WattFlow{{ end }}{{ else }}Lời mời tham gia WattFlow{{ end }}\u003c/title>\n  \u003c!--[if gte mso 9]>\n  \u003cxml>\n    \u003co:OfficeDocumentSettings>\n      \u003co:AllowPNG/>\n      \u003co:PixelsPerInch>96\u003c/o:PixelsPerInch>\n    \u003c/o:OfficeDocumentSettings>\n  \u003c/xml>\n  \u003c![endif]-->\n  \u003cstyle>\n    :root { color-scheme: dark light; supported-color-schemes: dark light; }\n    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }\n    img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }\n    @media only screen and (max-width: 600px) {\n      .wf-shell { padding: 16px 10px !important; }\n      .wf-pad { padding-left: 20px !important; padding-right: 20px !important; }\n    }\n  \u003c/style>\n\u003c/head>\n\u003cbody style=\"margin:0;padding:0;background-color:#0C0D0F;color:#F4F5F7;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n  \u003cdiv style=\"display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#0C0D0F;\">\n    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Accept your WattFlow invite for {{ .Email }}.{{ else }}Mở tài khoản WattFlow cho {{ .Email }} để theo dõi lịch đạp xe.{{ end }}{{ else }}Mở tài khoản WattFlow cho {{ .Email }} để theo dõi lịch đạp xe.{{ end }}\n    &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;\n  \u003c/div>\n  \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#0C0D0F;\">\n    \u003ctr>\n      \u003ctd align=\"center\" class=\"wf-shell\" style=\"padding:28px 16px;\">\n        \u003ctable role=\"presentation\" width=\"540\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:540px;border-collapse:collapse;background-color:#15171A;border:1px solid #252930;border-radius:16px;overflow:hidden;\">\n          \u003c!-- Brand telemetry accent stripe -->\n          \u003ctr>\n            \u003ctd style=\"padding:0;font-size:0;line-height:0;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd width=\"30%\" height=\"3\" style=\"width:30%;height:3px;background-color:#38BDF8;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n                  \u003ctd width=\"70%\" height=\"3\" style=\"width:70%;height:3px;background-color:#D4F34A;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n                \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Header lockup -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:18px 24px;border-bottom:1px solid #252930;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd valign=\"middle\" style=\"vertical-align:middle;\">\n                    \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration:none;color:#F4F5F7;\">\n                      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n                        \u003ctr>\n                          \u003ctd valign=\"middle\" style=\"padding:0 10px 0 0;vertical-align:middle;\">\n                            \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"34\" height=\"34\" alt=\"WattFlow\" style=\"display:block;width:34px;height:34px;border:0;border-radius:9px;\" />\n                          \u003c/td>\n                          \u003ctd valign=\"middle\" style=\"vertical-align:middle;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:20px;line-height:24px;font-weight:800;letter-spacing:-0.02em;color:#F4F5F7;\">\n                            WattFlow\n                          \u003c/td>\n                        \u003c/tr>\n                      \u003c/table>\n                    \u003c/a>\n                  \u003c/td>\n                  \u003ctd align=\"right\" valign=\"middle\" style=\"vertical-align:middle;text-align:right;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#8C95A3;\">\n                    \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#8C95A3;text-decoration:none;\">\n                      wattflow.duypham.me\n                    \u003c/a>\n                  \u003c/td>\n                \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Main content -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:26px 24px 24px 24px;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd style=\"padding:0 0 10px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:22px;line-height:29px;font-weight:700;letter-spacing:-0.02em;color:#F4F5F7;\">\n                    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}You are invited to WattFlow{{ else }}Bạn được mời tham gia WattFlow{{ end }}{{ else }}Bạn được mời tham gia WattFlow{{ end }}\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n                  \u003ctd style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:23px;color:#A4ABB6;\">\n                    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}\u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> has been invited to \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> to plan indoor and outdoor rides, power zones, and weight progress. Tap below to accept.{{ else }}Địa chỉ \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> vừa nhận lời mời dùng \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> để lên lịch đạp xe trong nhà, ngoài trời và theo dõi cân nặng. Bấm nút bên dưới để kích hoạt.{{ end }}{{ else }}Địa chỉ \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong> vừa nhận lời mời dùng \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> để lên lịch đạp xe trong nhà, ngoài trời và theo dõi cân nặng. Bấm nút bên dưới để kích hoạt.{{ end }}\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n        \u003ctd style=\"padding:20px 0 0 0;\">\n          \u003c!--[if mso]>\n          \u003cv:roundrect xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:w=\"urn:schemas-microsoft-com:office:word\" href=\"{{ .ConfirmationURL }}\" style=\"height:48px;v-text-anchor:middle;width:248px;\" arcsize=\"25%\" stroke=\"f\" fillcolor=\"#D4F34A\">\n            \u003cw:anchorlock/>\n            \u003ccenter style=\"color:#0C0D0F;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;font-weight:700;\">{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Accept invite{{ else }}Chấp nhận lời mời{{ end }}{{ else }}Chấp nhận lời mời{{ end }}\u003c/center>\n          \u003c/v:roundrect>\n          \u003c![endif]-->\n          \u003c!--[if !mso]>\u003c!-- -->\n          \u003ca href=\"{{ .ConfirmationURL }}\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:inline-block;background-color:#D4F34A;background-image:linear-gradient(#D4F34A,#D4F34A);color:#0C0D0F;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:12px;mso-hide:all;\">\n            {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Accept invite{{ else }}Chấp nhận lời mời{{ end }}{{ else }}Chấp nhận lời mời{{ end }}\n          \u003c/a>\n          \u003c!--\u003c![endif]-->\n        \u003c/td>\n      \u003c/tr>\n                \n                \u003ctr>\n                  \u003ctd style=\"padding:20px 0 0 0;\">\n                    \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#1E2126;border-left:3px solid #38BDF8;border-radius:0 10px 10px 0;\">\n                      \u003ctr>\n                        \u003ctd style=\"padding:12px 14px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:20px;color:#A4ABB6;\">\n                          {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}This invitation is scoped to the recipient email above and expires once accepted.{{ else }}Lời mời này dành riêng cho địa chỉ email nhận thư và tự hết hạn sau khi kích hoạt.{{ end }}{{ else }}Lời mời này dành riêng cho địa chỉ email nhận thư và tự hết hạn sau khi kích hoạt.{{ end }}\n                        \u003c/td>\n                      \u003c/tr>\n                    \u003c/table>\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n        \u003ctd style=\"padding:18px 0 0 0;\">\n          \u003cp style=\"margin:0 0 8px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:19px;color:#8C95A3;\">\n            {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}If the button does not open, copy this link into your browser:{{ else }}Nếu nút không bấm được, sao chép đường dẫn dưới đây vào trình duyệt:{{ end }}{{ else }}Nếu nút không bấm được, sao chép đường dẫn dưới đây vào trình duyệt:{{ end }}\n          \u003c/p>\n          \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#0C0D0F;border:1px solid #252930;border-radius:10px;\">\n            \u003ctr>\n              \u003ctd style=\"padding:10px 12px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;word-break:break-all;color:#7DD3FC;\">\n                \u003ca href=\"{{ .ConfirmationURL }}\" style=\"color:#7DD3FC;text-decoration:none;word-break:break-all;\">{{ .ConfirmationURL }}\u003c/a>\n              \u003c/td>\n            \u003c/tr>\n          \u003c/table>\n        \u003c/td>\n      \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Embedded reusable WattFlow signature -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:18px 24px 22px 24px;border-top:1px solid #252930;\">\n              \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"34\" height=\"34\" alt=\"WattFlow\" style=\"display:block;width:34px;height:34px;border:0;border-radius:9px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#F4F5F7;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#F4F5F7;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#A4ABB6;\">\n          {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Indoor + outdoor cycling & weight tracker{{ else }}Lịch đạp xe & theo dõi cân nặng{{ end }}{{ else }}Lịch đạp xe & theo dõi cân nặng{{ end }}\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#7DD3FC;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>\n            \u003c/td>\n          \u003c/tr>\n        \u003c/table>\n        \u003ctable role=\"presentation\" width=\"540\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:540px;border-collapse:collapse;\">\n          \u003ctr>\n            \u003ctd align=\"center\" style=\"padding:16px 12px 6px 12px;text-align:center;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#8C95A3;\">\n              {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Automated security email from WattFlow (wattflow.duypham.me). No reply needed.{{ else }}Thư xác thực tự động từ WattFlow (wattflow.duypham.me). Bạn không cần trả lời thư này.{{ end }}{{ else }}Thư xác thực tự động từ WattFlow (wattflow.duypham.me). Bạn không cần trả lời thư này.{{ end }}\n            \u003c/td>\n          \u003c/tr>\n        \u003c/table>\n      \u003c/td>\n    \u003c/tr>\n  \u003c/table>\n\u003c/body>\n\u003c/html>\n"},{"key":"reauthentication","label":"Reauthentication (OTP)","subjectVi":"Mã xác minh bảo mật WattFlow","subjectEn":"Your WattFlow verification code","preheaderVi":"Mã 6 số xác minh thao tác bảo mật trên WattFlow cho {{ .Email }}.","preheaderEn":"6-digit security verification code for {{ .Email }} on WattFlow.","rawHtml":"\u003c!doctype html>\n\u003chtml lang=\"{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}en{{ else }}vi{{ end }}{{ else }}vi{{ end }}\" xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\" />\n  \u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />\n  \u003cmeta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\" />\n  \u003cmeta name=\"color-scheme\" content=\"dark light\" />\n  \u003cmeta name=\"supported-color-schemes\" content=\"dark light\" />\n  \u003ctitle>{{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Your WattFlow verification code{{ else }}Mã xác minh bảo mật WattFlow{{ end }}{{ else }}Mã xác minh bảo mật WattFlow{{ end }}\u003c/title>\n  \u003c!--[if gte mso 9]>\n  \u003cxml>\n    \u003co:OfficeDocumentSettings>\n      \u003co:AllowPNG/>\n      \u003co:PixelsPerInch>96\u003c/o:PixelsPerInch>\n    \u003c/o:OfficeDocumentSettings>\n  \u003c/xml>\n  \u003c![endif]-->\n  \u003cstyle>\n    :root { color-scheme: dark light; supported-color-schemes: dark light; }\n    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }\n    img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }\n    @media only screen and (max-width: 600px) {\n      .wf-shell { padding: 16px 10px !important; }\n      .wf-pad { padding-left: 20px !important; padding-right: 20px !important; }\n    }\n  \u003c/style>\n\u003c/head>\n\u003cbody style=\"margin:0;padding:0;background-color:#0C0D0F;color:#F4F5F7;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n  \u003cdiv style=\"display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#0C0D0F;\">\n    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}6-digit security verification code for {{ .Email }} on WattFlow.{{ else }}Mã 6 số xác minh thao tác bảo mật trên WattFlow cho {{ .Email }}.{{ end }}{{ else }}Mã 6 số xác minh thao tác bảo mật trên WattFlow cho {{ .Email }}.{{ end }}\n    &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;\n  \u003c/div>\n  \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#0C0D0F;\">\n    \u003ctr>\n      \u003ctd align=\"center\" class=\"wf-shell\" style=\"padding:28px 16px;\">\n        \u003ctable role=\"presentation\" width=\"540\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:540px;border-collapse:collapse;background-color:#15171A;border:1px solid #252930;border-radius:16px;overflow:hidden;\">\n          \u003c!-- Brand telemetry accent stripe -->\n          \u003ctr>\n            \u003ctd style=\"padding:0;font-size:0;line-height:0;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd width=\"30%\" height=\"3\" style=\"width:30%;height:3px;background-color:#38BDF8;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n                  \u003ctd width=\"70%\" height=\"3\" style=\"width:70%;height:3px;background-color:#D4F34A;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n                \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Header lockup -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:18px 24px;border-bottom:1px solid #252930;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd valign=\"middle\" style=\"vertical-align:middle;\">\n                    \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration:none;color:#F4F5F7;\">\n                      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n                        \u003ctr>\n                          \u003ctd valign=\"middle\" style=\"padding:0 10px 0 0;vertical-align:middle;\">\n                            \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"34\" height=\"34\" alt=\"WattFlow\" style=\"display:block;width:34px;height:34px;border:0;border-radius:9px;\" />\n                          \u003c/td>\n                          \u003ctd valign=\"middle\" style=\"vertical-align:middle;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:20px;line-height:24px;font-weight:800;letter-spacing:-0.02em;color:#F4F5F7;\">\n                            WattFlow\n                          \u003c/td>\n                        \u003c/tr>\n                      \u003c/table>\n                    \u003c/a>\n                  \u003c/td>\n                  \u003ctd align=\"right\" valign=\"middle\" style=\"vertical-align:middle;text-align:right;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#8C95A3;\">\n                    \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#8C95A3;text-decoration:none;\">\n                      wattflow.duypham.me\n                    \u003c/a>\n                  \u003c/td>\n                \u003c/tr>\n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Main content -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:26px 24px 24px 24px;\">\n              \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;\">\n                \u003ctr>\n                  \u003ctd style=\"padding:0 0 10px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:22px;line-height:29px;font-weight:700;letter-spacing:-0.02em;color:#F4F5F7;\">\n                    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Verify your WattFlow action{{ else }}Mã xác minh tài khoản WattFlow{{ end }}{{ else }}Mã xác minh tài khoản WattFlow{{ end }}\n                  \u003c/td>\n                \u003c/tr>\n                \u003ctr>\n                  \u003ctd style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:23px;color:#A4ABB6;\">\n                    {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Enter the 6-digit code below inside your open \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> session to verify this security step for \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong>.{{ else }}Nhập mã 6 số bên dưới vào màn hình đang mở trên \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> để hoàn tất bước xác minh cho tài khoản \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong>.{{ end }}{{ else }}Nhập mã 6 số bên dưới vào màn hình đang mở trên \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">WattFlow\u003c/strong> để hoàn tất bước xác minh cho tài khoản \u003cstrong style=\"color:#F4F5F7;font-weight:600;\">{{ .Email }}\u003c/strong>.{{ end }}\n                  \u003c/td>\n                \u003c/tr>\n                \n                \u003ctr>\n        \u003ctd style=\"padding:20px 0 0 0;\">\n          \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#1E2126;border:1px solid #6B7585;border-radius:12px;\">\n            \u003ctr>\n              \u003ctd style=\"padding:14px 16px;\">\n                \u003cdiv style=\"font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;font-weight:600;color:#A4ABB6;padding:0 0 6px 0;\">\n                  {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Security verification code{{ else }}Mã xác minh bảo mật{{ end }}{{ else }}Mã xác minh bảo mật{{ end }}\n                \u003c/div>\n                \u003cdiv style=\"font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:30px;line-height:36px;font-weight:800;letter-spacing:6px;font-variant-numeric:tabular-nums;color:#D4F34A;\">\n                  {{ .Token }}\n                \u003c/div>\n              \u003c/td>\n            \u003c/tr>\n          \u003c/table>\n        \u003c/td>\n      \u003c/tr>\n                \u003ctr>\n                  \u003ctd style=\"padding:20px 0 0 0;\">\n                    \u003ctable role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;background-color:#1E2126;border-left:3px solid #38BDF8;border-radius:0 10px 10px 0;\">\n                      \u003ctr>\n                        \u003ctd style=\"padding:12px 14px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:20px;color:#A4ABB6;\">\n                          {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Never share this code with anyone. If you did not trigger this check on WattFlow, ignore this email.{{ else }}Không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện thao tác bảo mật trên WattFlow, hãy bỏ qua thư này.{{ end }}{{ else }}Không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện thao tác bảo mật trên WattFlow, hãy bỏ qua thư này.{{ end }}\n                        \u003c/td>\n                      \u003c/tr>\n                    \u003c/table>\n                  \u003c/td>\n                \u003c/tr>\n                \n              \u003c/table>\n            \u003c/td>\n          \u003c/tr>\n          \u003c!-- Embedded reusable WattFlow signature -->\n          \u003ctr>\n            \u003ctd class=\"wf-pad\" style=\"padding:18px 24px 22px 24px;border-top:1px solid #252930;\">\n              \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"34\" height=\"34\" alt=\"WattFlow\" style=\"display:block;width:34px;height:34px;border:0;border-radius:9px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#F4F5F7;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#F4F5F7;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#A4ABB6;\">\n          {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Indoor + outdoor cycling & weight tracker{{ else }}Lịch đạp xe & theo dõi cân nặng{{ end }}{{ else }}Lịch đạp xe & theo dõi cân nặng{{ end }}\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#7DD3FC;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>\n            \u003c/td>\n          \u003c/tr>\n        \u003c/table>\n        \u003ctable role=\"presentation\" width=\"540\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:540px;border-collapse:collapse;\">\n          \u003ctr>\n            \u003ctd align=\"center\" style=\"padding:16px 12px 6px 12px;text-align:center;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#8C95A3;\">\n              {{ if .Data }}{{ if eq (printf \"%v\" .Data.preferred_lang) \"en\" }}Automated security email from WattFlow (wattflow.duypham.me). No reply needed.{{ else }}Thư xác thực tự động từ WattFlow (wattflow.duypham.me). Bạn không cần trả lời thư này.{{ end }}{{ else }}Thư xác thực tự động từ WattFlow (wattflow.duypham.me). Bạn không cần trả lời thư này.{{ end }}\n            \u003c/td>\n          \u003c/tr>\n        \u003c/table>\n      \u003c/td>\n    \u003c/tr>\n  \u003c/table>\n\u003c/body>\n\u003c/html>\n"}],"signatures":{"brand":{"vi":{"raw":"\u003c!doctype html>\n\u003chtml lang=\"vi\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\" />\n  \u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />\n  \u003cmeta name=\"color-scheme\" content=\"light dark\" />\n  \u003cmeta name=\"supported-color-schemes\" content=\"light dark\" />\n  \u003ctitle>WattFlow Email Signature\u003c/title>\n  \u003cstyle>\n    :root { color-scheme: light dark; supported-color-schemes: light dark; }\n    @media (prefers-color-scheme: dark) {\n      .wf-sig-primary { color: #F4F5F7 !important; }\n      .wf-sig-secondary { color: #A4ABB6 !important; }\n      .wf-sig-link { color: #7DD3FC !important; }\n    }\n    [data-ogsc] .wf-sig-primary { color: #F4F5F7 !important; }\n    [data-ogsc] .wf-sig-secondary { color: #A4ABB6 !important; }\n    [data-ogsc] .wf-sig-link { color: #7DD3FC !important; }\n  \u003c/style>\n\u003c/head>\n\u003cbody style=\"margin:0;padding:16px;background:transparent;\">\n\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;color:#111317;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#111317;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#4B5260;\">\n          Lịch đạp xe & theo dõi cân nặng\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>\n\u003c/body>\n\u003c/html>\n","snippetProd":"\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;color:#111317;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#111317;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#4B5260;\">\n          Lịch đạp xe & theo dõi cân nặng\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>","snippetLocalDark":"\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"../public/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;color:#F4F5F7;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#F4F5F7;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#A4ABB6;\">\n          Lịch đạp xe & theo dõi cân nặng\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#7DD3FC;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>","snippetLocalLight":"\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"../public/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;color:#111317;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#111317;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#4B5260;\">\n          Lịch đạp xe & theo dõi cân nặng\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>","plain":"WattFlow\nLịch đạp xe & theo dõi cân nặng\nhttps://wattflow.duypham.me"},"en":{"raw":"\u003c!doctype html>\n\u003chtml lang=\"en\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\" />\n  \u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />\n  \u003cmeta name=\"color-scheme\" content=\"light dark\" />\n  \u003cmeta name=\"supported-color-schemes\" content=\"light dark\" />\n  \u003ctitle>WattFlow Email Signature\u003c/title>\n  \u003cstyle>\n    :root { color-scheme: light dark; supported-color-schemes: light dark; }\n    @media (prefers-color-scheme: dark) {\n      .wf-sig-primary { color: #F4F5F7 !important; }\n      .wf-sig-secondary { color: #A4ABB6 !important; }\n      .wf-sig-link { color: #7DD3FC !important; }\n    }\n    [data-ogsc] .wf-sig-primary { color: #F4F5F7 !important; }\n    [data-ogsc] .wf-sig-secondary { color: #A4ABB6 !important; }\n    [data-ogsc] .wf-sig-link { color: #7DD3FC !important; }\n  \u003c/style>\n\u003c/head>\n\u003cbody style=\"margin:0;padding:16px;background:transparent;\">\n\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;color:#111317;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#111317;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#4B5260;\">\n          Indoor + outdoor cycling & weight tracker\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>\n\u003c/body>\n\u003c/html>\n","snippetProd":"\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;color:#111317;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#111317;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#4B5260;\">\n          Indoor + outdoor cycling & weight tracker\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>","snippetLocalDark":"\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"../public/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;color:#F4F5F7;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#F4F5F7;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#A4ABB6;\">\n          Indoor + outdoor cycling & weight tracker\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#7DD3FC;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>","snippetLocalLight":"\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"../public/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;color:#111317;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#111317;\">WattFlow\u003c/strong>\n          \u003c/td>\n        \u003c/tr>\n        \u003ctr>\n        \u003ctd class=\"wf-sig-secondary\" style=\"padding:1px 0 3px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#4B5260;\">\n          Indoor + outdoor cycling & weight tracker\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>","plain":"WattFlow\nIndoor + outdoor cycling & weight tracker\nhttps://wattflow.duypham.me"}},"personal":{"vi":{"raw":"\u003c!doctype html>\n\u003chtml lang=\"vi\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\" />\n  \u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />\n  \u003cmeta name=\"color-scheme\" content=\"light dark\" />\n  \u003cmeta name=\"supported-color-schemes\" content=\"light dark\" />\n  \u003ctitle>Duy Phạm (WattFlow Email Signature)\u003c/title>\n  \u003cstyle>\n    :root { color-scheme: light dark; supported-color-schemes: light dark; }\n    @media (prefers-color-scheme: dark) {\n      .wf-sig-primary { color: #F4F5F7 !important; }\n      .wf-sig-secondary { color: #A4ABB6 !important; }\n      .wf-sig-link { color: #7DD3FC !important; }\n    }\n    [data-ogsc] .wf-sig-primary { color: #F4F5F7 !important; }\n    [data-ogsc] .wf-sig-secondary { color: #A4ABB6 !important; }\n    [data-ogsc] .wf-sig-link { color: #7DD3FC !important; }\n  \u003c/style>\n\u003c/head>\n\u003cbody style=\"margin:0;padding:16px;background:transparent;\">\n\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \u003ctr>\n        \u003ctd class=\"wf-sig-primary\" style=\"padding:0 0 2px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;letter-spacing:-0.01em;color:#111317;\">\n          Duy Phạm\u003cspan class=\"wf-sig-secondary\" style=\"font-weight:500;font-size:13px;color:#4B5260;\"> &middot; Người xây dựng\u003c/span>\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:19px;color:#111317;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#111317;\">WattFlow\u003c/strong> &middot; Lịch đạp xe & theo dõi cân nặng\n          \u003c/td>\n        \u003c/tr>\n        \n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\u003cspan class=\"wf-sig-secondary\" style=\"color:#4B5260;\"> &middot; \u003c/span>\u003ca class=\"wf-sig-link\" href=\"mailto:duypham9895@gmail.com\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">duypham9895@gmail.com\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>\n\u003c/body>\n\u003c/html>\n","snippetProd":"\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \u003ctr>\n        \u003ctd class=\"wf-sig-primary\" style=\"padding:0 0 2px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;letter-spacing:-0.01em;color:#111317;\">\n          Duy Phạm\u003cspan class=\"wf-sig-secondary\" style=\"font-weight:500;font-size:13px;color:#4B5260;\"> &middot; Người xây dựng\u003c/span>\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:19px;color:#111317;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#111317;\">WattFlow\u003c/strong> &middot; Lịch đạp xe & theo dõi cân nặng\n          \u003c/td>\n        \u003c/tr>\n        \n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\u003cspan class=\"wf-sig-secondary\" style=\"color:#4B5260;\"> &middot; \u003c/span>\u003ca class=\"wf-sig-link\" href=\"mailto:duypham9895@gmail.com\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">duypham9895@gmail.com\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>","snippetLocalDark":"\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"../public/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \u003ctr>\n        \u003ctd class=\"wf-sig-primary\" style=\"padding:0 0 2px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;letter-spacing:-0.01em;color:#F4F5F7;\">\n          Duy Phạm\u003cspan class=\"wf-sig-secondary\" style=\"font-weight:500;font-size:13px;color:#A4ABB6;\"> &middot; Người xây dựng\u003c/span>\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:19px;color:#F4F5F7;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#F4F5F7;\">WattFlow\u003c/strong> &middot; Lịch đạp xe & theo dõi cân nặng\n          \u003c/td>\n        \u003c/tr>\n        \n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#7DD3FC;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\u003cspan class=\"wf-sig-secondary\" style=\"color:#A4ABB6;\"> &middot; \u003c/span>\u003ca class=\"wf-sig-link\" href=\"mailto:duypham9895@gmail.com\" style=\"color:#7DD3FC;text-decoration:none;font-weight:600;\">duypham9895@gmail.com\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>","snippetLocalLight":"\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"../public/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \u003ctr>\n        \u003ctd class=\"wf-sig-primary\" style=\"padding:0 0 2px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;letter-spacing:-0.01em;color:#111317;\">\n          Duy Phạm\u003cspan class=\"wf-sig-secondary\" style=\"font-weight:500;font-size:13px;color:#4B5260;\"> &middot; Người xây dựng\u003c/span>\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:19px;color:#111317;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#111317;\">WattFlow\u003c/strong> &middot; Lịch đạp xe & theo dõi cân nặng\n          \u003c/td>\n        \u003c/tr>\n        \n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\u003cspan class=\"wf-sig-secondary\" style=\"color:#4B5260;\"> &middot; \u003c/span>\u003ca class=\"wf-sig-link\" href=\"mailto:duypham9895@gmail.com\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">duypham9895@gmail.com\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>","plain":"Duy Phạm · Người xây dựng\nWattFlow · Lịch đạp xe & theo dõi cân nặng\nhttps://wattflow.duypham.me · duypham9895@gmail.com"},"en":{"raw":"\u003c!doctype html>\n\u003chtml lang=\"en\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\" />\n  \u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />\n  \u003cmeta name=\"color-scheme\" content=\"light dark\" />\n  \u003cmeta name=\"supported-color-schemes\" content=\"light dark\" />\n  \u003ctitle>Duy Phạm (WattFlow Email Signature)\u003c/title>\n  \u003cstyle>\n    :root { color-scheme: light dark; supported-color-schemes: light dark; }\n    @media (prefers-color-scheme: dark) {\n      .wf-sig-primary { color: #F4F5F7 !important; }\n      .wf-sig-secondary { color: #A4ABB6 !important; }\n      .wf-sig-link { color: #7DD3FC !important; }\n    }\n    [data-ogsc] .wf-sig-primary { color: #F4F5F7 !important; }\n    [data-ogsc] .wf-sig-secondary { color: #A4ABB6 !important; }\n    [data-ogsc] .wf-sig-link { color: #7DD3FC !important; }\n  \u003c/style>\n\u003c/head>\n\u003cbody style=\"margin:0;padding:16px;background:transparent;\">\n\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \u003ctr>\n        \u003ctd class=\"wf-sig-primary\" style=\"padding:0 0 2px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;letter-spacing:-0.01em;color:#111317;\">\n          Duy Phạm\u003cspan class=\"wf-sig-secondary\" style=\"font-weight:500;font-size:13px;color:#4B5260;\"> &middot; Creator\u003c/span>\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:19px;color:#111317;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#111317;\">WattFlow\u003c/strong> &middot; Indoor + outdoor cycling & weight tracker\n          \u003c/td>\n        \u003c/tr>\n        \n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\u003cspan class=\"wf-sig-secondary\" style=\"color:#4B5260;\"> &middot; \u003c/span>\u003ca class=\"wf-sig-link\" href=\"mailto:duypham9895@gmail.com\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">duypham9895@gmail.com\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>\n\u003c/body>\n\u003c/html>\n","snippetProd":"\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"https://wattflow.duypham.me/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \u003ctr>\n        \u003ctd class=\"wf-sig-primary\" style=\"padding:0 0 2px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;letter-spacing:-0.01em;color:#111317;\">\n          Duy Phạm\u003cspan class=\"wf-sig-secondary\" style=\"font-weight:500;font-size:13px;color:#4B5260;\"> &middot; Creator\u003c/span>\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:19px;color:#111317;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#111317;\">WattFlow\u003c/strong> &middot; Indoor + outdoor cycling & weight tracker\n          \u003c/td>\n        \u003c/tr>\n        \n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\u003cspan class=\"wf-sig-secondary\" style=\"color:#4B5260;\"> &middot; \u003c/span>\u003ca class=\"wf-sig-link\" href=\"mailto:duypham9895@gmail.com\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">duypham9895@gmail.com\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>","snippetLocalDark":"\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"../public/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \u003ctr>\n        \u003ctd class=\"wf-sig-primary\" style=\"padding:0 0 2px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;letter-spacing:-0.01em;color:#F4F5F7;\">\n          Duy Phạm\u003cspan class=\"wf-sig-secondary\" style=\"font-weight:500;font-size:13px;color:#A4ABB6;\"> &middot; Creator\u003c/span>\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:19px;color:#F4F5F7;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#F4F5F7;\">WattFlow\u003c/strong> &middot; Indoor + outdoor cycling & weight tracker\n          \u003c/td>\n        \u003c/tr>\n        \n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#7DD3FC;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\u003cspan class=\"wf-sig-secondary\" style=\"color:#A4ABB6;\"> &middot; \u003c/span>\u003ca class=\"wf-sig-link\" href=\"mailto:duypham9895@gmail.com\" style=\"color:#7DD3FC;text-decoration:none;font-weight:600;\">duypham9895@gmail.com\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>","snippetLocalLight":"\u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n  \u003ctr>\n    \u003ctd valign=\"top\" style=\"padding:0 12px 0 0;vertical-align:top;\">\n      \u003ca href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block;text-decoration:none;\">\n        \u003cimg src=\"../public/email/wattflow-mark-96.png\" width=\"42\" height=\"42\" alt=\"WattFlow\" style=\"display:block;width:42px;height:42px;border:0;border-radius:11px;\" />\n      \u003c/a>\n    \u003c/td>\n    \u003ctd width=\"3\" style=\"width:3px;min-width:3px;background-color:#D4F34A;border-radius:2px;font-size:0;line-height:0;\">&nbsp;\u003c/td>\n    \u003ctd valign=\"middle\" style=\"padding:0 0 0 12px;vertical-align:middle;\">\n      \u003ctable role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n        \u003ctr>\n        \u003ctd class=\"wf-sig-primary\" style=\"padding:0 0 2px 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:700;letter-spacing:-0.01em;color:#111317;\">\n          Duy Phạm\u003cspan class=\"wf-sig-secondary\" style=\"font-weight:500;font-size:13px;color:#4B5260;\"> &middot; Creator\u003c/span>\n        \u003c/td>\n      \u003c/tr>\n        \u003ctr>\n          \u003ctd class=\"wf-sig-primary\" style=\"padding:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:19px;color:#111317;letter-spacing:-0.01em;\">\n            \u003cstrong class=\"wf-sig-primary\" style=\"font-weight:700;color:#111317;\">WattFlow\u003c/strong> &middot; Indoor + outdoor cycling & weight tracker\n          \u003c/td>\n        \u003c/tr>\n        \n        \u003ctr>\n          \u003ctd style=\"padding:1px 0 0 0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;\">\n            \u003ca class=\"wf-sig-link\" href=\"https://wattflow.duypham.me\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">wattflow.duypham.me\u003c/a>\u003cspan class=\"wf-sig-secondary\" style=\"color:#4B5260;\"> &middot; \u003c/span>\u003ca class=\"wf-sig-link\" href=\"mailto:duypham9895@gmail.com\" style=\"color:#0369A1;text-decoration:none;font-weight:600;\">duypham9895@gmail.com\u003c/a>\n          \u003c/td>\n        \u003c/tr>\n      \u003c/table>\n    \u003c/td>\n  \u003c/tr>\n\u003c/table>","plain":"Duy Phạm · Creator\nWattFlow · Indoor + outdoor cycling & weight tracker\nhttps://wattflow.duypham.me · duypham9895@gmail.com"}}},"senderName":"WattFlow","senderEmail":"noreply@wattflow.duypham.me","emailMarkUrl":"https://wattflow.duypham.me/email/wattflow-mark-96.png","localMarkPath":"../public/email/wattflow-mark-96.png"};
+
+    let currentTplKey = DATA.templates[0].key;
+    let currentEmailLang = 'vi';
+    let currentSigVariant = 'brand';
+    let currentSigLang = 'vi';
+
+    function evaluateGoTemplate(rawHtml, lang) {
+      let out = rawHtml;
+      const condRe = /\{\{\s*if\s+\.Data\s*\}\}\{\{\s*if\s+eq\s+\(printf\s+"%v"\s+\.Data\.preferred_lang\)\s+"en"\s*\}\}([\s\S]*?)\{\{\s*else\s*\}\}([\s\S]*?)\{\{\s*end\s*\}\}\{\{\s*else\s*\}\}[\s\S]*?\{\{\s*end\s*\}\}/g;
+      out = out.replace(condRe, (_, enPart, viPart) => (lang === 'en' ? enPart : viPart));
+      out = out
+        .replace(/\{\{\s*\.Email\s*\}\}/g, 'duy@example.com')
+        .replace(/\{\{\s*\.NewEmail\s*\}\}/g, 'duy.cycling@example.com')
+        .replace(/\{\{\s*\.ConfirmationURL\s*\}\}/g, 'https://wattflow.duypham.me/auth/verify?token=demo-token')
+        .replace(/\{\{\s*\.Token\s*\}\}/g, '482910')
+        .replace(/\{\{\s*\.SiteURL\s*\}\}/g, 'https://wattflow.duypham.me');
+      return out;
+    }
+
+    function renderTemplateTabs() {
+      const wrap = document.getElementById('tpl-tabs');
+      wrap.innerHTML = '';
+      for (const tpl of DATA.templates) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'seg-btn';
+        btn.textContent = tpl.label;
+        btn.setAttribute('aria-pressed', String(tpl.key === currentTplKey));
+        btn.addEventListener('click', () => {
+          currentTplKey = tpl.key;
+          renderTemplateTabs();
+          updateEmailPreview();
+        });
+        wrap.appendChild(btn);
+      }
+    }
+
+    function updateEmailPreview() {
+      const tpl = DATA.templates.find((t) => t.key === currentTplKey) || DATA.templates[0];
+      const evaluatedSubject = currentEmailLang === 'en' ? tpl.subjectEn : tpl.subjectVi;
+      const evaluatedPreheader = evaluateGoTemplate(
+        currentEmailLang === 'en' ? tpl.preheaderEn : tpl.preheaderVi,
+        currentEmailLang,
+      );
+
+      document.getElementById('meta-from').textContent = DATA.senderName + ' <' + DATA.senderEmail + '>';
+      document.getElementById('meta-subject').textContent = evaluatedSubject;
+      document.getElementById('meta-preheader').textContent = evaluatedPreheader;
+
+      const rendered = evaluateGoTemplate(tpl.rawHtml, currentEmailLang)
+        .split(DATA.emailMarkUrl)
+        .join(DATA.localMarkPath);
+
+      const iframe = document.getElementById('email-iframe');
+      iframe.srcdoc = rendered;
+    }
+
+    function updateSignaturePreview() {
+      const item = DATA.signatures[currentSigVariant][currentSigLang];
+      document.getElementById('sig-preview-light').innerHTML = item.snippetLocalLight;
+      document.getElementById('sig-preview-dark').innerHTML = item.snippetLocalDark;
+    }
+
+    async function copyPlainText(text, statusEl, message) {
+      try {
+        await navigator.clipboard.writeText(text);
+        statusEl.textContent = message;
+      } catch {
+        statusEl.textContent = 'Clipboard permission blocked';
+      }
+    }
+
+    document.querySelectorAll('[data-email-lang]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentEmailLang = btn.dataset.emailLang;
+        document.querySelectorAll('[data-email-lang]').forEach((b) =>
+          b.setAttribute('aria-pressed', String(b === btn)),
+        );
+        updateEmailPreview();
+      });
+    });
+
+    document.querySelectorAll('[data-email-width]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-email-width]').forEach((b) =>
+          b.setAttribute('aria-pressed', String(b === btn)),
+        );
+        document.getElementById('email-iframe').style.width = btn.dataset.emailWidth;
+      });
+    });
+
+    document.querySelectorAll('[data-email-bg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-email-bg]').forEach((b) =>
+          b.setAttribute('aria-pressed', String(b === btn)),
+        );
+        const wrap = document.getElementById('email-stage-wrap');
+        wrap.classList.toggle('light-bg', btn.dataset.emailBg === 'light');
+      });
+    });
+
+    document.getElementById('copy-template-html').addEventListener('click', () => {
+      const tpl = DATA.templates.find((t) => t.key === currentTplKey) || DATA.templates[0];
+      copyPlainText(
+        tpl.rawHtml,
+        document.getElementById('email-copy-status'),
+        'Copied production Go template HTML',
+      );
+    });
+
+    document.getElementById('copy-template-subject').addEventListener('click', () => {
+      const tpl = DATA.templates.find((t) => t.key === currentTplKey) || DATA.templates[0];
+      const expr = '{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}' +
+        tpl.subjectEn +
+        '{{ else }}' +
+        tpl.subjectVi +
+        '{{ end }}{{ else }}' +
+        tpl.subjectVi +
+        '{{ end }}';
+      copyPlainText(
+        expr,
+        document.getElementById('email-copy-status'),
+        'Copied bilingual Go subject expression',
+      );
+    });
+
+    document.querySelectorAll('[data-sig-variant]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentSigVariant = btn.dataset.sigVariant;
+        document.querySelectorAll('[data-sig-variant]').forEach((b) =>
+          b.setAttribute('aria-pressed', String(b === btn)),
+        );
+        updateSignaturePreview();
+      });
+    });
+
+    document.querySelectorAll('[data-sig-lang]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentSigLang = btn.dataset.sigLang;
+        document.querySelectorAll('[data-sig-lang]').forEach((b) =>
+          b.setAttribute('aria-pressed', String(b === btn)),
+        );
+        updateSignaturePreview();
+      });
+    });
+
+    document.getElementById('copy-sig-rich').addEventListener('click', async () => {
+      const item = DATA.signatures[currentSigVariant][currentSigLang];
+      const statusEl = document.getElementById('sig-copy-status');
+      try {
+        if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+          const clip = new ClipboardItem({
+            'text/html': new Blob([item.snippetProd], { type: 'text/html' }),
+            'text/plain': new Blob([item.plain], { type: 'text/plain' }),
+          });
+          await navigator.clipboard.write([clip]);
+          statusEl.textContent = 'Copied rich HTML signature for Gmail / Apple Mail';
+          return;
+        }
+        await navigator.clipboard.writeText(item.snippetProd);
+        statusEl.textContent = 'Copied HTML snippet';
+      } catch {
+        statusEl.textContent = 'Clipboard permission blocked';
+      }
+    });
+
+    document.getElementById('copy-sig-html').addEventListener('click', () => {
+      const item = DATA.signatures[currentSigVariant][currentSigLang];
+      copyPlainText(
+        item.raw,
+        document.getElementById('sig-copy-status'),
+        'Copied standalone HTML signature file',
+      );
+    });
+
+    renderTemplateTabs();
+    updateEmailPreview();
+    updateSignaturePreview();
+  </script>
+</body>
+</html>

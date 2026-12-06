@@ -31,6 +31,14 @@
   --danger: #F87171;
   --danger-border: rgba(248, 113, 113, 0.62);
   --danger-fill: #DC2626;
+  --strava: #FC4C02;
+  --strava-text: #FF8A50;
+  --zone-z1: #94A3B8;
+  --zone-z2: #38BDF8;
+  --zone-z3: #34D399;
+  --zone-ss: #FBBF24;
+  --zone-z4: #FB923C;
+  --zone-z5: #F87171;
 }
 
 @layer base {

@@ -49,6 +49,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+        globIgnores: ['email/**'],
         navigateFallbackDenylist: [/^\/api\//],
       },
     }),

@@ -531,7 +531,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         }
         setSession(nextSession);
         setAuthError(null);
-        if (event !== 'TOKEN_REFRESHED') {
+        if (event !== 'TOKEN_REFRESHED' && event !== 'USER_UPDATED') {
           void bootstrapCloudUser(nextSession);
         }
       } else {
@@ -1245,6 +1245,11 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
             .from('profiles')
             .update(baseProfileRow)
             .eq('user_id', userId);
+        }
+        if (patch.preferredLang !== undefined && patch.preferredLang !== data.profile.preferredLang) {
+          await client.auth
+            .updateUser({ data: { preferred_lang: nextProfile.preferredLang } })
+            .catch(() => {});
         }
       });
     },

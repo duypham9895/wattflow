@@ -21,6 +21,7 @@ import {
   YAxis,
 } from 'recharts';
 import { getIdealWeightAtDate } from '../data/cycleGenerator';
+import { TOKENS } from '../design/tokens';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type {
@@ -612,11 +613,11 @@ export function ProgressTab() {
               <Line
                 type="linear"
                 dataKey="actual"
-                stroke="#D4F34A"
+                stroke={TOKENS.color.brand.volt}
                 strokeWidth={2.5}
                 connectNulls
-                dot={{ r: 4, fill: '#D4F34A', strokeWidth: 0 }}
-                activeDot={{ r: 6, fill: '#D4F34A' }}
+                dot={{ r: 4, fill: TOKENS.color.brand.volt, strokeWidth: 0 }}
+                activeDot={{ r: 6, fill: TOKENS.color.brand.volt }}
                 isAnimationActive={false}
               />
             </LineChart>
@@ -836,7 +837,7 @@ export function ProgressTab() {
             <button
               type="button"
               onClick={handleStravaConnect}
-              className="wf-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FC4C02] px-4 text-sm font-bold text-[#0C0D0F]"
+              className="wf-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--strava)] px-4 text-sm font-bold text-[var(--accent-volt-ink)]"
             >
               <span>{t.progress.stravaConnectBtn}</span>
             </button>
@@ -848,7 +849,7 @@ export function ProgressTab() {
                 type="button"
                 disabled={stravaBusy}
                 onClick={handleStravaConnect}
-                className="wf-btn sm:col-span-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FC4C02] px-4 text-sm font-bold text-[#0C0D0F] disabled:opacity-60"
+                className="wf-btn sm:col-span-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--strava)] px-4 text-sm font-bold text-[var(--accent-volt-ink)] disabled:opacity-60"
               >
                 <span>{t.progress.stravaConnectBtn}</span>
               </button>
@@ -857,7 +858,7 @@ export function ProgressTab() {
                 type="button"
                 disabled={stravaBusy}
                 onClick={handleStravaSync}
-                className="wf-btn sm:col-span-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FC4C02] px-4 text-sm font-bold text-[#0C0D0F] disabled:opacity-60"
+                className="wf-btn sm:col-span-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--strava)] px-4 text-sm font-bold text-[var(--accent-volt-ink)] disabled:opacity-60"
               >
                 <RefreshCw className={`h-4 w-4 ${stravaBusy ? 'animate-spin motion-reduce:animate-none' : ''}`} />
                 <span>{stravaBusy ? t.progress.stravaSyncing : t.progress.stravaSyncBtn}</span>
