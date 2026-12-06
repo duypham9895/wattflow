@@ -3,7 +3,7 @@
 Quy chuẩn bắt buộc cho mọi lần nâng cấp, sửa UI/UX hoặc refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 Mandatory standard for every feature update, UI/UX polish, or refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 
-## 2026-12-06 (`feat/instant-boot-url-routing`): Instant-On SWR Cache, URL Routing, Persistent Timer & Code Splitting
+## 2026-12-06 · PR #12 (`feat/instant-boot-url-routing`): Instant-On SWR Cache, URL Routing, Persistent Timer & Code Splitting
 
 - **Tiếng Việt:** Loại bỏ màn hình chờ khi mở khoá máy và rút gọn gói tải đầu từ `296,81 kB` xuống `42,71 kB` gzip (`index-*.js`): thêm bộ đệm `SWR` vẽ ngay từ `localStorage` kèm chấm `syncing` trên Header, điều hướng URL thật (`/today`, `/plan`, `/zones`, `/progress`, `/progress/settings`) kèm khôi phục vị trí trên iOS PWA từ `/`, giữ tab sống khi chuyển màn hình, lưu mốc đồng hồ `SessionTimer` qua reload và xin lại `Wake Lock`, nhúng app-shell tối tĩnh vào `index.html`, tách `recharts` sang chunk tải lười, và gộp `api/bootstrap.ts` còn 1 chặng đọc song song cho user cũ.
 - **English:** Eliminated wake-up reload stalls and cut initial entry JS from `296.81 kB` to `42.71 kB` gzip (`index-*.js`): added cache-first `SWR` rendering with silent `syncing` header indicator, clean History API routes (`/today`, `/plan`, `/zones`, `/progress`, `/progress/settings`) with same-day iOS PWA state restore from `/`, keep-alive tabs, reload-proof `SessionTimer` with `Wake Lock` re-acquire, pre-JS dark app-shell HTML, `React.lazy` + `manualChunks` isolating `recharts`, and a single-hop parallel fast path in `api/bootstrap.ts`.

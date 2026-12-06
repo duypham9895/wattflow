@@ -1,4 +1,4 @@
-# 2026-12-06: Instant-On SWR Cache, URL Routing, Persistent Timer & Code Splitting
+# 2026-12-06 (PR #12): Instant-On SWR Cache, URL Routing, Persistent Timer & Code Splitting
 
 [Tiếng Việt](#tieng-viet) | [English](#english) | [CHANGELOG](../../CHANGELOG.md) | [Changelog Rule](../CHANGELOG-RULE.md)
 
