@@ -30,8 +30,9 @@ npm run build
    - This creates `profiles`, `cycles`, `workout_logs`, `weight_logs`, `ftp_logs`, and server-locked `strava_connections` with `ENABLE ROW LEVEL SECURITY` (`auth.uid() = user_id`).
 
 2. **Google Auth & Magic Link**
+   - In Google Cloud Console (**APIs & Services → Credentials**), create a Web OAuth client with Authorized redirect URI `https://<project-ref>.supabase.co/auth/v1/callback` and Authorized JavaScript origin `https://wattflow.duypham.me`.
    - In Supabase **Authentication → Providers**, enable **Email** (Magic Link) and **Google** OAuth.
-   - Add your deployed URL (`https://wattflow.duypham.me`) to **Authentication → URL Configuration → Site URL & Redirect URLs**.
+   - In Supabase **Authentication → URL Configuration**, set **Site URL** to `https://wattflow.duypham.me` and add `https://wattflow.duypham.me/**`, `https://wattflow-hazel.vercel.app/**`, and `http://localhost:5173/**` to **Redirect URLs**.
 
 3. **Strava API Application**
    - Visit [https://www.strava.com/settings/api](https://www.strava.com/settings/api) and create an app.

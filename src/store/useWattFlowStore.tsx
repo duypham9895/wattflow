@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -41,6 +42,70 @@ import {
 } from './storageMigration';
 
 export type AuthMode = 'auth_gate' | 'guest' | 'cloud';
+export type AuthErrorCode = 'cancelled' | 'generic';
+
+const AUTH_ERROR_QUERY_KEYS = ['error', 'error_code', 'error_description'] as const;
+
+function readInitialAuthUrlState(): {
+  hasCallbackToken: boolean;
+  errorCode: AuthErrorCode | null;
+} {
+  if (typeof window === 'undefined') {
+    return { hasCallbackToken: false, errorCode: null };
+  }
+  const search = new URLSearchParams(window.location.search);
+  const rawHash = window.location.hash.startsWith('#')
+    ? window.location.hash.slice(1)
+    : window.location.hash;
+  const hash = new URLSearchParams(rawHash);
+
+  const hasCallbackToken =
+    search.has('code') ||
+    hash.has('access_token') ||
+    hash.has('refresh_token');
+
+  const rawError = search.get('error') ?? hash.get('error');
+  const rawCode = search.get('error_code') ?? hash.get('error_code');
+  const rawDesc = search.get('error_description') ?? hash.get('error_description');
+
+  if (rawError || rawCode || rawDesc) {
+    return {
+      hasCallbackToken,
+      errorCode: rawError === 'access_denied' ? 'cancelled' : 'generic',
+    };
+  }
+  return { hasCallbackToken, errorCode: null };
+}
+
+function stripAuthErrorParamsFromUrl(): void {
+  if (typeof window === 'undefined') return;
+  const search = new URLSearchParams(window.location.search);
+  const rawHash = window.location.hash.startsWith('#')
+    ? window.location.hash.slice(1)
+    : window.location.hash;
+  const hash = new URLSearchParams(rawHash);
+
+  let changed = false;
+  for (const key of AUTH_ERROR_QUERY_KEYS) {
+    if (search.has(key)) {
+      search.delete(key);
+      changed = true;
+    }
+    if (hash.has(key)) {
+      hash.delete(key);
+      changed = true;
+    }
+  }
+  if (!changed) return;
+
+  const nextSearch = search.toString();
+  const nextHash = hash.toString();
+  const cleanUrl =
+    window.location.pathname +
+    (nextSearch ? `?${nextSearch}` : '') +
+    (nextHash ? `#${nextHash}` : '');
+  window.history.replaceState({}, '', cleanUrl);
+}
 
 export function hasDayActivity(log?: WorkoutLog): boolean {
   if (!log) return false;
@@ -67,6 +132,7 @@ interface BootstrapResponse {
 interface WattFlowContextValue {
   data: WattFlowDataV2;
   authMode: AuthMode;
+  authError: AuthErrorCode | null;
   cloudLoading: boolean;
   sessionEmail: string | null;
   activeCycle: CycleRecord;
@@ -81,6 +147,7 @@ interface WattFlowContextValue {
   stravaToast: string | null;
   enterGuestMode: () => void;
   openAuthGate: () => void;
+  clearAuthError: () => void;
   signOutCloud: () => Promise<void>;
   setActiveCycle: (cycleId: string) => void;
   createNewCycle: (params: {
@@ -234,25 +301,60 @@ function mapBootstrapToV2(res: BootstrapResponse, fallbackEmail?: string): WattF
 
 export function WattFlowProvider({ children }: { children: ReactNode }) {
   const initialLocal = useMemo(() => loadInitialLocalState(), []);
+  const initialAuthUrl = useMemo(() => readInitialAuthUrlState(), []);
   const [data, setData] = useState<WattFlowDataV2>(initialLocal.data);
   const [authMode, setAuthMode] = useState<AuthMode>(() => {
+    if (initialAuthUrl.errorCode) {
+      return 'auth_gate';
+    }
     if (initialLocal.hasExistingLocalData || initialLocal.isGuestFlagged) {
       return 'guest';
     }
     return 'auth_gate';
   });
   const [session, setSession] = useState<Session | null>(null);
-  const [cloudLoading, setCloudLoading] = useState<boolean>(false);
+  const [cloudLoading, setCloudLoading] = useState<boolean>(() =>
+    Boolean(
+      isSupabaseConfigured &&
+        initialAuthUrl.hasCallbackToken &&
+        !initialAuthUrl.errorCode,
+    ),
+  );
+  const [authError, setAuthError] = useState<AuthErrorCode | null>(
+    initialAuthUrl.errorCode,
+  );
   const [stravaToast, setStravaToast] = useState<string | null>(null);
+  const bootstrappedUserIdRef = useRef<string | null>(null);
+  const bootstrapInFlightUserIdRef = useRef<string | null>(null);
+  const bootstrapReqIdRef = useRef<number>(0);
+  const bootstrapControllerRef = useRef<AbortController | null>(null);
+  const isMountedRef = useRef<boolean>(true);
 
-  // Persist local v2 mirror cleanly
   useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      bootstrapReqIdRef.current += 1;
+      bootstrapControllerRef.current?.abort();
+      bootstrapControllerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (initialAuthUrl.errorCode) {
+      stripAuthErrorParamsFromUrl();
+    }
+  }, [initialAuthUrl.errorCode]);
+
+  // Persist local v2 mirror only once the user leaves auth_gate (guest or cloud)
+  useEffect(() => {
+    if (authMode === 'auth_gate') return;
     try {
       localStorage.setItem(V2_STORAGE_KEY, JSON.stringify(data));
     } catch {
       // Ignore storage quota errors
     }
-  }, [data]);
+  }, [data, authMode]);
 
   // Detect Strava OAuth return query parameter
   useEffect(() => {
@@ -275,7 +377,24 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const bootstrapCloudUser = useCallback(async (activeSession: Session) => {
+    const userId = activeSession.user.id;
+    if (bootstrapInFlightUserIdRef.current === userId) {
+      return;
+    }
+    if (bootstrappedUserIdRef.current === userId) {
+      setAuthMode('cloud');
+      setCloudLoading(false);
+      return;
+    }
+
+    const reqId = ++bootstrapReqIdRef.current;
+    bootstrapInFlightUserIdRef.current = userId;
     setCloudLoading(true);
+    bootstrapControllerRef.current?.abort();
+    const controller = new AbortController();
+    bootstrapControllerRef.current = controller;
+    const timeoutId = globalThis.setTimeout(() => controller.abort(), 15000);
+
     try {
       const resp = await fetch('/api/bootstrap', {
         method: 'POST',
@@ -284,17 +403,37 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
           Authorization: `Bearer ${activeSession.access_token}`,
         },
         body: JSON.stringify({}),
+        signal: controller.signal,
       });
       if (!resp.ok) throw new Error('Bootstrap failed');
       const json = (await resp.json()) as BootstrapResponse;
+      if (!isMountedRef.current || reqId !== bootstrapReqIdRef.current) {
+        return;
+      }
       const mapped = mapBootstrapToV2(json, activeSession.user.email);
       setData(mapped);
+      bootstrappedUserIdRef.current = userId;
       setAuthMode('cloud');
     } catch {
+      if (!isMountedRef.current || reqId !== bootstrapReqIdRef.current) {
+        return;
+      }
       // Fallback safely without dropping user session
       setAuthMode('cloud');
     } finally {
-      setCloudLoading(false);
+      globalThis.clearTimeout(timeoutId);
+      if (bootstrapControllerRef.current === controller) {
+        bootstrapControllerRef.current = null;
+      }
+      if (
+        reqId === bootstrapReqIdRef.current &&
+        bootstrapInFlightUserIdRef.current === userId
+      ) {
+        bootstrapInFlightUserIdRef.current = null;
+      }
+      if (isMountedRef.current && reqId === bootstrapReqIdRef.current) {
+        setCloudLoading(false);
+      }
     }
   }, []);
 
@@ -303,32 +442,63 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     const client = getSupabaseClient();
     if (!client) return;
     let mounted = true;
+    const stallTimer = initialAuthUrl.hasCallbackToken
+      ? globalThis.setTimeout(() => {
+          if (mounted) setCloudLoading(false);
+        }, 8000)
+      : null;
 
-    client.auth.getSession().then(({ data: sessionData }) => {
+    const { data: listener } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
-      if (sessionData.session) {
-        setSession(sessionData.session);
-        bootstrapCloudUser(sessionData.session);
+      if (stallTimer !== null) {
+        globalThis.clearTimeout(stallTimer);
       }
-    });
 
-    const { data: listener } = client.auth.onAuthStateChange((_event, nextSession) => {
-      if (!mounted) return;
-      setSession(nextSession);
       if (nextSession) {
-        bootstrapCloudUser(nextSession);
+        try {
+          localStorage.removeItem(GUEST_FLAG_KEY);
+        } catch {
+          // ignore
+        }
+        setSession(nextSession);
+        setAuthError(null);
+        void bootstrapCloudUser(nextSession);
       } else {
-        setAuthMode(
-          localStorage.getItem(GUEST_FLAG_KEY) === '1' ? 'guest' : 'auth_gate',
-        );
+        bootstrapReqIdRef.current += 1;
+        bootstrapControllerRef.current?.abort();
+        bootstrapControllerRef.current = null;
+        bootstrappedUserIdRef.current = null;
+        bootstrapInFlightUserIdRef.current = null;
+        setSession(null);
+        setCloudLoading(false);
+        if (event === 'SIGNED_OUT') {
+          let guestPreferred = false;
+          try {
+            guestPreferred = localStorage.getItem(GUEST_FLAG_KEY) === '1';
+            if (!guestPreferred) {
+              localStorage.removeItem(V2_STORAGE_KEY);
+            }
+          } catch {
+            // ignore
+          }
+          if (!guestPreferred) {
+            setData(createDefaultGuestData());
+          }
+          setAuthMode(guestPreferred ? 'guest' : 'auth_gate');
+        } else if (event === 'INITIAL_SESSION' && initialAuthUrl.errorCode) {
+          setAuthMode('auth_gate');
+        }
       }
     });
 
     return () => {
       mounted = false;
+      if (stallTimer !== null) {
+        globalThis.clearTimeout(stallTimer);
+      }
       listener.subscription.unsubscribe();
     };
-  }, [bootstrapCloudUser]);
+  }, [bootstrapCloudUser, initialAuthUrl.errorCode, initialAuthUrl.hasCallbackToken]);
 
   const activeCycle = useMemo<CycleRecord>(() => {
     return (
@@ -415,18 +585,42 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore
     }
+    setAuthError(null);
     setAuthMode('guest');
   }, []);
 
   const openAuthGate = useCallback(() => {
+    setAuthError(null);
     setAuthMode('auth_gate');
   }, []);
 
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
+  }, []);
+
   const signOutCloud = useCallback(async () => {
+    bootstrapReqIdRef.current += 1;
+    bootstrapControllerRef.current?.abort();
+    bootstrapControllerRef.current = null;
+    bootstrappedUserIdRef.current = null;
+    bootstrapInFlightUserIdRef.current = null;
     const client = getSupabaseClient();
-    if (client) await client.auth.signOut();
-    setSession(null);
-    setAuthMode('auth_gate');
+    try {
+      if (client) {
+        await client.auth.signOut().catch(() => {});
+      }
+    } finally {
+      try {
+        localStorage.removeItem(GUEST_FLAG_KEY);
+        localStorage.removeItem(V2_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      setData(createDefaultGuestData());
+      setAuthError(null);
+      setSession(null);
+      setAuthMode('auth_gate');
+    }
   }, []);
 
   const getLog = useCallback(
@@ -1009,6 +1203,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     () => ({
       data,
       authMode,
+      authError,
       cloudLoading,
       sessionEmail: session?.user?.email ?? data.profile.email ?? null,
       activeCycle,
@@ -1023,6 +1218,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       stravaToast,
       enterGuestMode,
       openAuthGate,
+      clearAuthError,
       signOutCloud,
       setActiveCycle,
       createNewCycle,
@@ -1049,6 +1245,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     [
       data,
       authMode,
+      authError,
       cloudLoading,
       session,
       activeCycle,
@@ -1063,6 +1260,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       stravaToast,
       enterGuestMode,
       openAuthGate,
+      clearAuthError,
       signOutCloud,
       setActiveCycle,
       createNewCycle,
