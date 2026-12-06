@@ -1,0 +1,52 @@
+# WattFlow Cycling Coaching Research Framework
+
+Khung chuẩn dùng để tìm hiểu khoa học huấn luyện đạp xe và chuyển hoá thành nâng cấp hằng ngày cho `wattflow`.
+
+## 1. Vai trò và Phạm vi (Option A đã chốt ngày 2026-12-06)
+
+- **Vai trò nghiên cứu:** Chuyên gia Huấn luyện viên Đạp xe (Endurance Cycling Coach & Exercise Physiologist).
+- **Nhóm người đạp trọng tâm:** Road và Gravel kết hợp `Indoor | Outdoor | Hybrid`, quỹ thời gian `3–8 giờ/tuần` (`3–6 ngày/tuần`, tối đa `10 giờ/tuần` ở tuần đỉnh Gran Fondo), bao gồm người dùng chung 1 xe cho Smart Trainer và đường trường.
+- **Mục tiêu cốt lõi trong phạm vi:**
+  1. Giảm cân an toàn mà giữ hoặc tăng FTP (`Weight Cut` tối ưu `W/kg`).
+  2. Xây nền hiếu khí và duy trì phong độ (`Base`, `Maintenance`, `Time-Crunched 3–5h/tuần`).
+  3. Gran Fondo và đường dài `50–160 km`, leo dốc (`Climbing`), đạp nhóm cuối tuần tốc độ cao (`Fast Group Ride`).
+  4. Quay lại sau nghỉ dài hoặc sau ốm (`Return-to-Ride`), lịch phù hợp Masters `40+/50+` và nữ (`2:1` load:deload).
+  5. Thích nghi điều kiện nóng ẩm (đạp sáng sớm ngoài trời và phòng indoor tại Việt Nam).
+- **Ngoài phạm vi giai đoạn này:** MTB kỹ thuật địa hình, Triathlon đa môn (bơi/chạy), đua chuyên nghiệp `>15 giờ/tuần`, đua sân lòng chảo (Track).
+
+## 2. Cấu trúc thư mục
+
+- [README.md](./README.md): Quy ước vận hành, chuẩn nguồn và cổng kiểm định.
+- [TEMPLATE.md](./TEMPLATE.md): Mẫu hồ sơ nghiên cứu bắt buộc 12 mục cho mỗi chuyên đề.
+- [BACKLOG.md](./BACKLOG.md): Chẩn đoán lỗ hổng hiện tại, 8 trụ cột giáo án (`P1..P8`) và hàng đợi nâng cấp theo ngày (`D01..D16`).
+- `entries/YYYY-MM-DD-<id>-<slug>.md`: Từng hồ sơ nghiên cứu hoàn chỉnh theo ngày (tạo mới khi bắt đầu `D01`).
+
+## 3. Vòng lặp hằng ngày (Daily Research -> Enhance Loop)
+
+Mỗi lượt chạy hằng ngày (thủ công hoặc qua cronjob sau khi các nhánh đang mở hợp nhất vào `main`) thực hiện đúng 6 bước:
+
+1. **Tạo worktree sạch từ `origin/main`:** Đặt nhánh `feat/coach-<id>-<slug>` trong `/tmp/`, tuyệt đối không sửa trực tiếp trên working tree chính.
+2. **Chọn đúng 1 mục `todo` đầu tiên** trong [BACKLOG.md](./BACKLOG.md).
+3. **Nghiên cứu và phản biện:** Thu thập số liệu từ nguồn `Tier A` và `Tier B` (có URL/DOI và trích dẫn nguyên văn ngắn), điền đủ 12 mục theo [TEMPLATE.md](./TEMPLATE.md) và lưu tại `docs/coaching-research/entries/YYYY-MM-DD-<id>-<slug>.md`.
+4. **Triển khai đúng 1 nâng cấp gọn:** Sửa mã nguồn cho lát cắt có giá trị cao nhất trong Mục 11 của hồ sơ, giữ tương thích ngược dữ liệu `wattflow_data_v2` và `supabase/schema.sql`.
+5. **Kiểm định kỹ thuật, giao diện và changelog:**
+   - Chạy `npm run typecheck`, `npm run build`, `npm run audit`.
+   - Kiểm tra trực quan mobile `390×844` và desktop nếu có thay đổi UI/copy.
+   - Bổ sung bản ghi Before & After song ngữ theo [docs/CHANGELOG-RULE.md](../CHANGELOG-RULE.md) cho mọi PR sửa code, UI hoặc câu chữ.
+   - Rà lại toàn bộ danh sách Coaching Sanity Check ở Mục 12 của [TEMPLATE.md](./TEMPLATE.md).
+6. **Cập nhật trạng thái và mở PR:** Đánh dấu `done` cùng đường dẫn bài nghiên cứu và số PR trong [BACKLOG.md](./BACKLOG.md), push nhánh và mở PR vào `main`.
+
+## 4. Chế độ giao hàng (Delivery Gate)
+
+- **Tuần đầu (D01–D07):** Mở PR chờ Duy duyệt tay trước khi merge để kiểm soát độ chuẩn sinh lý học và trải nghiệm mobile.
+- **Từ tuần thứ hai trở đi:** Chỉ chuyển sang auto-merge khi CI, QA và phản biện cùng xanh và có lệnh xác nhận mới từ Duy.
+
+## 5. Chuẩn nguồn khoa học (Anti-Bro-Science)
+
+| Hạng | Nguồn được chấp nhận | Phạm vi sử dụng |
+|---|---|---|
+| `Tier A` | Bài báo bình duyệt (PubMed, Sports Medicine, IJSPP, JSCR; tác giả như Seiler, Rønnestad, Coggan, Laursen, Jeukendrup, Hawley, Mujika) | Cơ chế sinh lý, ngưỡng vùng tập, tỷ lệ tải/hồi phục, dinh dưỡng |
+| `Tier B` | Giáo trình huấn luyện chuẩn ngành (Friel *Cyclist's Training Bible*, Allen & Coggan *Training and Racing with a Power Meter*, WKO5, Empirical Cycling, Fast Talk, TrainingPeaks, TrainerRoad) | Cấu trúc buổi tập, thang tiến triển, luật thích ứng thực tế |
+| `Tier C` | Thư viện bài tập nền tảng (MyWhoosh, Zwift, Rouvy, Garmin, Wahoo) | Chỉ dùng để ánh xạ đường dẫn bài tập và định dạng xuất file, không làm bằng chứng sinh lý |
+
+Mọi thông số chưa có nguồn `Tier A` hoặc `Tier B` xác thực đều phải tách riêng vào Mục 9 (*Chưa xác minh được*) của hồ sơ nghiên cứu.
