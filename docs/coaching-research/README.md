@@ -46,9 +46,9 @@ Mỗi lượt chạy hằng ngày (`D05`, `D08..D15`) kích hoạt skill `vibe-r
 
 ## 4. Chế độ giao hàng và Lịch tự động (Delivery Gate)
 
-- **Lịch chạy tự động:** Quét đầu mỗi giờ từ `10:00` đến `23:00` (`Asia/Ho_Chi_Minh`) qua cổng T0 catch-up 0-token. Mỗi ngày tối đa 1 lượt chạy; nếu hôm đó đã có bài hoặc PR, đang có PR `feat/coach-*` mở chờ duyệt với CI xanh, hoặc đã hết mục `todo` thì script thoát ngay mà không mở phiên AI.
-- **7 lượt chạy tự động đầu tiên (`D05`, `D08` đến `D13`):** Mở PR chờ CI xanh và giữ nguyên trạng thái mở chờ Duy duyệt tay trước khi merge (không tự bật `--auto` merge).
-- **Từ lượt thứ 8 trở đi (`D14` trở về sau):** Chỉ bật auto-merge khi CI, QA, fresh-context review cùng xanh và có lệnh xác nhận mới từ Duy.
+- **Lịch chạy tự động:** Quét đầu mỗi giờ từ `10:00` đến `23:00` (`Asia/Ho_Chi_Minh`) qua cổng T0 catch-up 0-token. Mỗi ngày tối đa 1 lượt chạy; nếu hôm đó đã có bài hoặc PR, đang có PR `feat/coach-*` mở chưa xử lý, đang có worktree `feat/coach-*` chạy dở, hoặc đã hết mục `todo` thì script thoát ngay mà không mở phiên AI.
+- **Chế độ Auto-Merge (đã duyệt ngày 2026-12-06):** Các PR `feat/coach-*` tự bật `gh pr merge --auto --merge --delete-branch` sau khi vượt qua `validate-research.mjs` (`--strict-vi`), `test:engine`, `typecheck`, `build`, `audit`, changelog Before & After (khi đổi UI hoặc câu chữ), fresh-context review (`VERDICT OK`, 0 lỗi mở) và CI xanh; sau khi merge thì xác nhận nhanh bản live trên `https://wattflow.duypham.me/` nếu có thay đổi UI hoặc tính năng.
+- **Ngoại lệ giữ duyệt tay:** Mọi PR nâng cấp Tầng 2 chạm tới `SKILL.md` hoặc `validate-research.mjs` vẫn mở chờ Duy duyệt tay trước khi merge.
 
 ## 5. Chuẩn nguồn khoa học (Anti-Bro-Science)
 
