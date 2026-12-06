@@ -1,11 +1,16 @@
-import type { HrZoneId, PowerZoneId } from '../types/wattflow';
+import type {
+  CycleType,
+  Gender,
+  HrZoneId,
+  IndoorApp,
+  PowerZoneId,
+} from '../types/wattflow';
 
 export interface PowerZoneDef {
   id: PowerZoneId;
   minPct: number;
   maxPct: number | null;
   color: string;
-  myWhooshFolder: string;
 }
 
 export interface HrZoneDef {
@@ -16,48 +21,12 @@ export interface HrZoneDef {
 }
 
 export const POWER_ZONES: PowerZoneDef[] = [
-  {
-    id: 'Z1',
-    minPct: 0,
-    maxPct: 55,
-    color: '#94A3B8',
-    myWhooshFolder: 'Workouts → Beginner / Taper',
-  },
-  {
-    id: 'Z2',
-    minPct: 56,
-    maxPct: 75,
-    color: '#38BDF8',
-    myWhooshFolder: 'Workouts → Endurance',
-  },
-  {
-    id: 'Z3',
-    minPct: 76,
-    maxPct: 87,
-    color: '#34D399',
-    myWhooshFolder: 'Workouts → Tempo',
-  },
-  {
-    id: 'SS',
-    minPct: 88,
-    maxPct: 93,
-    color: '#FBBF24',
-    myWhooshFolder: 'Workouts → Sweet Spot',
-  },
-  {
-    id: 'Z4',
-    minPct: 95,
-    maxPct: 105,
-    color: '#FB923C',
-    myWhooshFolder: 'Workouts → Threshold',
-  },
-  {
-    id: 'Z5',
-    minPct: 106,
-    maxPct: null,
-    color: '#F87171',
-    myWhooshFolder: 'Workouts → VO2 Max',
-  },
+  { id: 'Z1', minPct: 0, maxPct: 55, color: '#94A3B8' },
+  { id: 'Z2', minPct: 56, maxPct: 75, color: '#38BDF8' },
+  { id: 'Z3', minPct: 76, maxPct: 87, color: '#34D399' },
+  { id: 'SS', minPct: 88, maxPct: 93, color: '#FBBF24' },
+  { id: 'Z4', minPct: 95, maxPct: 105, color: '#FB923C' },
+  { id: 'Z5', minPct: 106, maxPct: null, color: '#F87171' },
 ];
 
 export const HR_ZONES: HrZoneDef[] = [
@@ -67,6 +36,43 @@ export const HR_ZONES: HrZoneDef[] = [
   { id: 'Z4', minPct: 80, maxPct: 90, color: '#FB923C' },
   { id: 'Z5', minPct: 90, maxPct: 100, color: '#F87171' },
 ];
+
+export function getIndoorFolderForZone(
+  app: IndoorApp,
+  zoneId: PowerZoneId,
+): string {
+  if (app === 'MyWhoosh') {
+    const map: Record<PowerZoneId, string> = {
+      Z1: 'Workouts → Beginner / Taper',
+      Z2: 'Workouts → Endurance',
+      Z3: 'Workouts → Tempo',
+      SS: 'Workouts → Sweet Spot',
+      Z4: 'Workouts → Threshold',
+      Z5: 'Workouts → VO2 Max',
+    };
+    return map[zoneId];
+  }
+  if (app === 'Zwift') {
+    const map: Record<PowerZoneId, string> = {
+      Z1: 'Workouts → Recovery',
+      Z2: 'Workouts → Endurance',
+      Z3: 'Workouts → Tempo',
+      SS: 'Workouts → Sweet Spot',
+      Z4: 'Workouts → Threshold',
+      Z5: 'Workouts → VO2 Max',
+    };
+    return map[zoneId];
+  }
+  const pctMap: Record<PowerZoneId, string> = {
+    Z1: `${app}: < 55% FTP`,
+    Z2: `${app}: 56–75% FTP`,
+    Z3: `${app}: 76–87% FTP`,
+    SS: `${app}: 88–93% FTP`,
+    Z4: `${app}: 95–105% FTP`,
+    Z5: `${app}: > 106% FTP`,
+  };
+  return pctMap[zoneId];
+}
 
 export function calcPowerRange(ftp: number, zoneId: PowerZoneId): {
   min: number | null;
@@ -136,30 +142,69 @@ export function calcWPerKg(ftp: number | null, weightKg: number): number | null 
   return Number((ftp / weightKg).toFixed(2));
 }
 
+export interface NutritionInput {
+  weightKg: number;
+  heightCm: number;
+  birthYear: number;
+  gender: Gender;
+  cycleType: CycleType;
+  ridesPerWeek: number;
+  targetWeightKg: number;
+}
+
 export interface NutritionTargets {
   bmr: number;
   tdee: number;
   targetCalories: number;
-  deficit: number;
+  deltaCalories: number;
   proteinLabel: string;
 }
 
-export function calcNutrition(
-  weightKg: number,
-  heightCm: number,
-  age: number,
-): NutritionTargets {
-  // Mifflin-St Jeor (Male)
-  const bmr = Math.round(10 * weightKg + 6.25 * heightCm - 5 * age + 5);
-  // 5 cycling workouts/week moderate-active factor (~1.55)
-  const tdee = Math.round(bmr * 1.55);
-  const deficit = 550; // ~0.5 kg/week (~3,850 kcal/week)
-  const targetCalories = Math.max(1500, tdee - deficit);
+export function calcAgeFromBirthYear(birthYear: number, refYear = 2026): number {
+  return Math.max(14, Math.min(95, refYear - birthYear));
+}
+
+export function calcNutrition(input: NutritionInput): NutritionTargets {
+  const age = calcAgeFromBirthYear(input.birthYear);
+  const sexOffset = input.gender === 'male' ? 5 : -161;
+  const bmr = Math.round(
+    10 * input.weightKg + 6.25 * input.heightCm - 5 * age + sexOffset,
+  );
+
+  const activityMultiplier =
+    input.ridesPerWeek <= 3
+      ? 1.45
+      : input.ridesPerWeek === 4
+        ? 1.5
+        : input.ridesPerWeek === 5
+          ? 1.55
+          : 1.62;
+
+  const tdee = Math.round(bmr * activityMultiplier);
+
+  let deltaCalories = -550;
+  if (input.cycleType === 'maintenance_4w') {
+    deltaCalories = 0;
+  } else if (input.cycleType === 'performance_12w') {
+    deltaCalories = 150;
+  }
+
+  const floor = input.gender === 'male' ? 1500 : 1250;
+  const targetCalories = Math.max(floor, tdee + deltaCalories);
+
+  const refWeight = Math.min(input.weightKg, Math.max(50, input.targetWeightKg));
+  const minProt = Math.round(refWeight * 1.67);
+  const maxProt = Math.round(refWeight * 1.8);
+  const proteinLabel =
+    minProt === 125 && maxProt === 135
+      ? '125–135 g'
+      : `${minProt}–${maxProt} g`;
+
   return {
     bmr,
     tdee,
     targetCalories,
-    deficit,
-    proteinLabel: '125–135 g',
+    deltaCalories,
+    proteinLabel,
   };
 }

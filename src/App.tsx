@@ -1,22 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AuthScreen } from './components/AuthScreen';
 import { BottomNav } from './components/BottomNav';
 import { Header } from './components/Header';
+import { OnboardingWizard } from './components/OnboardingWizard';
 import { PlanTab } from './components/PlanTab';
 import { ProgressTab } from './components/ProgressTab';
 import { TodayTab } from './components/TodayTab';
 import { ZonesTab } from './components/ZonesTab';
-import { findDayByDate } from './data/trainingPlan';
+import { findDayByDateInCycle } from './data/cycleGenerator';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { useWattFlow, WattFlowProvider } from './store/useWattFlowStore';
 import type { DayKey, TabId } from './types/wattflow';
 import { getTodayVN } from './utils/dates';
 
 function WattFlowShell() {
-  const { weeks } = useWattFlow();
+  const { authMode, cloudLoading, data, weeks, activeCycle } = useWattFlow();
   const todayIso = getTodayVN();
 
   const todayLookup = useMemo(
-    () => findDayByDate(weeks, todayIso),
+    () => findDayByDateInCycle(weeks, todayIso),
     [weeks, todayIso],
   );
 
@@ -24,6 +26,26 @@ function WattFlowShell() {
   const [selectedDayKey, setSelectedDayKey] = useState<DayKey>(
     todayLookup.day.dayKey,
   );
+
+  useEffect(() => {
+    setSelectedDayKey(todayLookup.day.dayKey);
+  }, [activeCycle.id, todayLookup.day.dayKey]);
+
+  if (cloudLoading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[var(--bg-app)] text-[var(--text-primary)]">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--accent-volt)] border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (authMode === 'auth_gate') {
+    return <AuthScreen />;
+  }
+
+  if (!data.profile.onboarded) {
+    return <OnboardingWizard />;
+  }
 
   const handleOpenDayFromPlan = (dayKey: DayKey) => {
     setSelectedDayKey(dayKey);

@@ -1,0 +1,338 @@
+import { CYCLE_DEFAULTS, generateCycle, makeLogKey } from '../data/cycleGenerator';
+import type {
+  CycleRecord,
+  CycleType,
+  DayOfWeekIndex,
+  FtpEntry,
+  Gender,
+  IndoorApp,
+  Language,
+  RideMode,
+  SensorTier,
+  UserProfile,
+  WattFlowDataV2,
+  WeightEntry,
+  WorkoutLog,
+} from '../types/wattflow';
+import { getTodayVN } from '../utils/dates';
+
+export const V1_STORAGE_KEY = 'wattflow_data_v1';
+export const V2_STORAGE_KEY = 'wattflow_data_v2';
+export const GUEST_FLAG_KEY = 'wattflow_guest_mode';
+
+export const DEFAULT_USER_PROFILE: UserProfile = {
+  gender: 'male',
+  heightCm: 175,
+  birthYear: 1999,
+  maxHr: 191,
+  sensorTier: 'power',
+  rideMode: 'hybrid',
+  indoorApp: 'MyWhoosh',
+  bikeInfo: 'Marin Nicasio 2 (2026) GRX 2x10',
+  trainerInfo: 'ThinkRider X2Max',
+  computerInfo: 'Magene C606 V2',
+  weeklyDays: [1, 2, 4, 6, 7],
+  clusterHybrid: true,
+  preferredLang: 'vi',
+  onboarded: false,
+};
+
+export function createCycleRecord(params: {
+  id?: string;
+  type: CycleType;
+  startDate: string;
+  startWeightKg: number;
+  targetWeightKg: number;
+  nameVi?: string;
+  nameEn?: string;
+}): CycleRecord {
+  const meta = CYCLE_DEFAULTS[params.type];
+  return {
+    id: params.id ?? `cycle-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    nameVi: params.nameVi?.trim() || meta.nameVi,
+    nameEn: params.nameEn?.trim() || meta.nameEn,
+    type: params.type,
+    startDate: params.startDate,
+    totalWeeks: meta.totalWeeks,
+    isRepeating: meta.isRepeating,
+    startWeightKg: Number(params.startWeightKg.toFixed(1)),
+    targetWeightKg: Number(params.targetWeightKg.toFixed(1)),
+    status: 'active',
+    customSwaps: { swappedPairs: [], rainOverrides: {} },
+  };
+}
+
+export function createDefaultGuestData(): WattFlowDataV2 {
+  const startDate = getTodayVN();
+  const cycle = createCycleRecord({
+    id: 'season-1',
+    type: 'base_cut_16w',
+    startDate,
+    startWeightKg: 70.0,
+    targetWeightKg: 66.0,
+  });
+  return {
+    version: 2,
+    profile: { ...DEFAULT_USER_PROFILE, heightCm: 170, birthYear: 1998, maxHr: 190, onboarded: false },
+    cycles: [cycle],
+    activeCycleId: cycle.id,
+    logs: {},
+    ftpHistory: [],
+    weightHistory: [{ id: 'initial', date: startDate, weightKg: 70.0 }],
+    stravaConnected: false,
+    stravaLastSyncedAt: null,
+  };
+}
+
+function isIsoDate(val: unknown): val is string {
+  return typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val);
+}
+
+function isPosNum(val: unknown): val is number {
+  return typeof val === 'number' && Number.isFinite(val) && val > 0;
+}
+
+export function migrateV1ToV2(v1Raw: unknown): WattFlowDataV2 | null {
+  if (!v1Raw || typeof v1Raw !== 'object') return null;
+  const v1 = v1Raw as {
+    version?: number;
+    profile?: {
+      startDate?: string;
+      startWeightKg?: number;
+      targetWeightKg?: number;
+      heightCm?: number;
+      age?: number;
+      maxHr?: number;
+    };
+    logs?: Record<
+      string,
+      {
+        completed?: boolean;
+        completedAt?: string;
+        fatigue?: 1 | 2 | 3 | 4 | 5;
+        note?: string;
+        checklist?: Record<string, boolean>;
+      }
+    >;
+    ftpHistory?: FtpEntry[];
+    weightHistory?: WeightEntry[];
+  };
+
+  if (!v1.profile) return null;
+
+  const startDate = isIsoDate(v1.profile.startDate) ? v1.profile.startDate : '2026-12-07';
+  const startWeight = isPosNum(v1.profile.startWeightKg) ? v1.profile.startWeightKg : 83.0;
+  const targetWeight = isPosNum(v1.profile.targetWeightKg) ? v1.profile.targetWeightKg : 75.0;
+  const age = isPosNum(v1.profile.age) ? v1.profile.age : 27;
+
+  const profile: UserProfile = {
+    ...DEFAULT_USER_PROFILE,
+    heightCm: isPosNum(v1.profile.heightCm) ? Math.round(v1.profile.heightCm) : 175,
+    birthYear: 2026 - Math.round(age),
+    maxHr: isPosNum(v1.profile.maxHr) ? Math.round(v1.profile.maxHr) : 191,
+    onboarded: true,
+  };
+
+  const cycle = createCycleRecord({
+    id: 'season-1',
+    type: 'base_cut_16w',
+    startDate,
+    startWeightKg: startWeight,
+    targetWeightKg: targetWeight,
+  });
+
+  const weeks = generateCycle(profile, cycle);
+  const dayKeyToDate = new Map<string, string>();
+  for (const w of weeks) {
+    for (const d of w.days) {
+      dayKeyToDate.set(d.dayKey, d.date);
+    }
+  }
+
+  const logs: Record<string, WorkoutLog> = {};
+  if (v1.logs && typeof v1.logs === 'object') {
+    for (const [k, oldLog] of Object.entries(v1.logs)) {
+      const date = dayKeyToDate.get(k);
+      if (!date || !oldLog) continue;
+      logs[makeLogKey(cycle.id, date)] = {
+        cycleId: cycle.id,
+        workoutDate: date,
+        completed: Boolean(oldLog.completed),
+        completedAt: oldLog.completedAt,
+        fatigue: oldLog.fatigue,
+        note: oldLog.note,
+        checklist: oldLog.checklist ?? {},
+      };
+    }
+  }
+
+  return {
+    version: 2,
+    profile,
+    cycles: [cycle],
+    activeCycleId: cycle.id,
+    logs,
+    ftpHistory: Array.isArray(v1.ftpHistory) ? v1.ftpHistory : [],
+    weightHistory: Array.isArray(v1.weightHistory) && v1.weightHistory.length > 0
+      ? v1.weightHistory
+      : [{ id: 'initial', date: startDate, weightKg: startWeight }],
+    stravaConnected: false,
+    stravaLastSyncedAt: null,
+  };
+}
+
+const VALID_GENDERS: Gender[] = ['male', 'female'];
+const VALID_SENSORS: SensorTier[] = ['rpe', 'hr', 'power'];
+const VALID_MODES: RideMode[] = ['indoor', 'outdoor', 'hybrid'];
+const VALID_APPS: IndoorApp[] = ['MyWhoosh', 'Zwift', 'Rouvy', 'TrainerRoad', 'BikeComputer'];
+const VALID_CYCLE_TYPES: CycleType[] = [
+  'base_cut_16w',
+  'cut_8w',
+  'cut_12w',
+  'maintenance_4w',
+  'performance_12w',
+];
+
+export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Omit<Partial<WattFlowDataV2>, 'version'> & { version?: number };
+  if (obj.version === 1) {
+    return migrateV1ToV2(raw);
+  }
+  if (!obj.profile || !Array.isArray(obj.cycles) || obj.cycles.length === 0) {
+    return null;
+  }
+
+  const p = obj.profile;
+  const weeklyDays = Array.isArray(p.weeklyDays)
+    ? (p.weeklyDays.filter((d) => [1, 2, 3, 4, 5, 6, 7].includes(d)) as DayOfWeekIndex[])
+    : ([1, 2, 4, 6, 7] as DayOfWeekIndex[]);
+
+  const profile: UserProfile = {
+    email: typeof p.email === 'string' ? p.email : undefined,
+    gender: VALID_GENDERS.includes(p.gender) ? p.gender : 'male',
+    heightCm: isPosNum(p.heightCm) ? Math.round(p.heightCm) : 175,
+    birthYear: isPosNum(p.birthYear) ? Math.round(p.birthYear) : 1999,
+    maxHr: isPosNum(p.maxHr) ? Math.round(p.maxHr) : 191,
+    sensorTier: VALID_SENSORS.includes(p.sensorTier) ? p.sensorTier : 'power',
+    rideMode: VALID_MODES.includes(p.rideMode) ? p.rideMode : 'hybrid',
+    indoorApp: VALID_APPS.includes(p.indoorApp) ? p.indoorApp : 'MyWhoosh',
+    bikeInfo: typeof p.bikeInfo === 'string' ? p.bikeInfo : '',
+    trainerInfo: typeof p.trainerInfo === 'string' ? p.trainerInfo : '',
+    computerInfo: typeof p.computerInfo === 'string' ? p.computerInfo : '',
+    weeklyDays: weeklyDays.length >= 3 ? weeklyDays : [1, 2, 4, 6, 7],
+    clusterHybrid: typeof p.clusterHybrid === 'boolean' ? p.clusterHybrid : true,
+    preferredLang: (p.preferredLang === 'en' ? 'en' : 'vi') as Language,
+    onboarded: Boolean(p.onboarded),
+  };
+
+  const cycles: CycleRecord[] = obj.cycles
+    .filter((c) => c && typeof c === 'object' && typeof c.id === 'string')
+    .map((c) => {
+      const cType = VALID_CYCLE_TYPES.includes(c.type) ? c.type : 'base_cut_16w';
+      const meta = CYCLE_DEFAULTS[cType];
+      return {
+        id: c.id,
+        nameVi: typeof c.nameVi === 'string' ? c.nameVi : meta.nameVi,
+        nameEn: typeof c.nameEn === 'string' ? c.nameEn : meta.nameEn,
+        type: cType,
+        startDate: isIsoDate(c.startDate) ? c.startDate : getTodayVN(),
+        totalWeeks: isPosNum(c.totalWeeks) ? Math.round(c.totalWeeks) : meta.totalWeeks,
+        isRepeating: typeof c.isRepeating === 'boolean' ? c.isRepeating : meta.isRepeating,
+        startWeightKg: isPosNum(c.startWeightKg) ? Number(c.startWeightKg.toFixed(1)) : 70,
+        targetWeightKg: isPosNum(c.targetWeightKg) ? Number(c.targetWeightKg.toFixed(1)) : 66,
+        status:
+          c.status === 'completed' || c.status === 'archived' ? c.status : 'active',
+        customSwaps: {
+          swappedPairs: Array.isArray(c.customSwaps?.swappedPairs)
+            ? c.customSwaps.swappedPairs
+            : [],
+          rainOverrides:
+            c.customSwaps?.rainOverrides && typeof c.customSwaps.rainOverrides === 'object'
+              ? c.customSwaps.rainOverrides
+              : {},
+        },
+        summary: c.summary,
+      };
+    });
+
+  if (cycles.length === 0) return null;
+
+  const activeCycleId = cycles.some((c) => c.id === obj.activeCycleId)
+    ? (obj.activeCycleId as string)
+    : cycles[0].id;
+
+  const logs: Record<string, WorkoutLog> = {};
+  if (obj.logs && typeof obj.logs === 'object') {
+    for (const [k, v] of Object.entries(obj.logs)) {
+      if (!v || typeof v !== 'object') continue;
+      if (!isIsoDate(v.workoutDate)) continue;
+      const cid = typeof v.cycleId === 'string' ? v.cycleId : activeCycleId;
+      logs[k] = {
+        id: typeof v.id === 'string' ? v.id : undefined,
+        cycleId: cid,
+        workoutDate: v.workoutDate,
+        completed: Boolean(v.completed),
+        completedAt: typeof v.completedAt === 'string' ? v.completedAt : undefined,
+        fatigue: v.fatigue && [1, 2, 3, 4, 5].includes(v.fatigue) ? v.fatigue : undefined,
+        rpe: typeof v.rpe === 'number' ? v.rpe : undefined,
+        note: typeof v.note === 'string' ? v.note : undefined,
+        checklist: v.checklist && typeof v.checklist === 'object' ? v.checklist : {},
+        stravaActivityId: typeof v.stravaActivityId === 'number' ? v.stravaActivityId : null,
+        durationMin: typeof v.durationMin === 'number' ? v.durationMin : null,
+        distanceKm: typeof v.distanceKm === 'number' ? v.distanceKm : null,
+        avgHr: typeof v.avgHr === 'number' ? v.avgHr : null,
+        avgWatts: typeof v.avgWatts === 'number' ? v.avgWatts : null,
+        calories: typeof v.calories === 'number' ? v.calories : null,
+      };
+    }
+  }
+
+  return {
+    version: 2,
+    profile,
+    cycles,
+    activeCycleId,
+    logs,
+    ftpHistory: Array.isArray(obj.ftpHistory) ? obj.ftpHistory : [],
+    weightHistory: Array.isArray(obj.weightHistory) ? obj.weightHistory : [],
+    stravaConnected: Boolean(obj.stravaConnected),
+    stravaLastSyncedAt:
+      typeof obj.stravaLastSyncedAt === 'string' ? obj.stravaLastSyncedAt : null,
+  };
+}
+
+export function loadInitialLocalState(): {
+  data: WattFlowDataV2;
+  hasExistingLocalData: boolean;
+  isGuestFlagged: boolean;
+} {
+  let isGuestFlagged = false;
+  try {
+    isGuestFlagged = localStorage.getItem(GUEST_FLAG_KEY) === '1';
+    const v2Raw = localStorage.getItem(V2_STORAGE_KEY);
+    if (v2Raw) {
+      const parsed = sanitizeV2Data(JSON.parse(v2Raw));
+      if (parsed) {
+        return { data: parsed, hasExistingLocalData: true, isGuestFlagged };
+      }
+    }
+    const v1Raw = localStorage.getItem(V1_STORAGE_KEY);
+    if (v1Raw) {
+      const migrated = migrateV1ToV2(JSON.parse(v1Raw));
+      if (migrated) {
+        // Non-destructive: save to v2 while leaving v1 untouched
+        localStorage.setItem(V2_STORAGE_KEY, JSON.stringify(migrated));
+        localStorage.setItem(GUEST_FLAG_KEY, '1');
+        return { data: migrated, hasExistingLocalData: true, isGuestFlagged: true };
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return {
+    data: createDefaultGuestData(),
+    hasExistingLocalData: false,
+    isGuestFlagged,
+  };
+}

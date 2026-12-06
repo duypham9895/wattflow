@@ -1,12 +1,19 @@
 import { useLanguage } from '../i18n/LanguageContext';
+import { useWattFlow } from '../store/useWattFlowStore';
 
 export function Header() {
   const { lang, setLang, t } = useLanguage();
+  const { authMode, data, updateProfile } = useWattFlow();
+
+  const handleSelectLang = (next: 'vi' | 'en') => {
+    setLang(next);
+    if (data.profile.preferredLang !== next) {
+      updateProfile({ preferredLang: next });
+    }
+  };
 
   return (
-    <header
-      className="sticky top-0 z-30 border-b border-[var(--rule)] bg-[#0B0E11]/95 backdrop-blur-md pt-safe"
-    >
+    <header className="sticky top-0 z-30 border-b border-[var(--rule)] bg-[#0B0E11]/95 backdrop-blur-md pt-safe">
       <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 pb-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <svg
@@ -36,6 +43,11 @@ export function Header() {
           <span className="truncate text-lg font-bold tracking-tight text-[var(--text-primary)]">
             {t.app.name}
           </span>
+          {authMode !== 'auth_gate' && (
+            <span className="rounded-full bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+              {authMode === 'cloud' ? t.app.cloudBadge : t.app.guestBadge}
+            </span>
+          )}
         </div>
 
         <div
@@ -45,7 +57,7 @@ export function Header() {
         >
           <button
             type="button"
-            onClick={() => setLang('vi')}
+            onClick={() => handleSelectLang('vi')}
             aria-pressed={lang === 'vi'}
             className={`wf-btn min-h-[36px] min-w-[44px] rounded-full px-3 text-sm font-semibold ${
               lang === 'vi'
@@ -57,7 +69,7 @@ export function Header() {
           </button>
           <button
             type="button"
-            onClick={() => setLang('en')}
+            onClick={() => handleSelectLang('en')}
             aria-pressed={lang === 'en'}
             className={`wf-btn min-h-[36px] min-w-[44px] rounded-full px-3 text-sm font-semibold ${
               lang === 'en'

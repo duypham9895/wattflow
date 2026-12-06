@@ -1,12 +1,13 @@
 # WattFlow (`wattflow`)
 
-Mobile-first iOS PWA for tracking a 16-week Indoor + Outdoor cycling plan and sustainable weight loss, with instant Vietnamese (`VI`) and English (`EN`) switching and offline support.
+Multi-user mobile-first PWA for structured Indoor + Outdoor cycling and sustainable weight management (`VI | EN`), optimized for iPhone **Safari → Add to Home Screen** with optional Supabase Cloud Sync and Strava auto-sync.
 
 ## Features
-- **Today (`Hôm nay`)**: Auto-detects current date in `Asia/Ho_Chi_Minh`, 7-day status strip, beginner-friendly MyWhoosh ERG & Magene C606 V2 pacing guidance, conditional Sunday/Wednesday wheel-swap reminders, interactive pre-ride checklist, fatigue rating (1–5), and notes.
-- **Plan (`Lộ trình`)**: Full 16-week schedule grouped by 4 phases (Base, Aerobic Build, Power & VO2max, Consolidate) with deload and FTP test milestones.
-- **Zones (`Vùng tập`)**: FTP & W/kg tracker, 6 Power Zones matched to MyWhoosh folders, 5 HR Zones by editable Max HR, and Mifflin-St Jeor daily calorie + protein targets.
-- **Progress (`Tiến độ`)**: Recharts weight trajectory chart vs. ideal straight goal line, KPI cards, profile settings, and JSON export/import backup (`wattflow_data_v1` in `localStorage`).
+- **Dynamic Multi-Cycle Engine**: Choose `base_cut_16w`, `cut_8w`, `cut_12w`, infinite `maintenance_4w`, or `performance_12w` (`50–100 km` Gran Fondo); adapts to gender, 3–6 training days/week, `Indoor | Outdoor | Hybrid` (with 1-bike clustering), `MyWhoosh | Zwift | Rouvy | TrainerRoad | BikeComputer`, and `RPE | HR | Power` sensor tiers.
+- **Today (`Hôm nay`)**: Weekly streak (`>= 80%`), 1-tap **Swap Day** to rest days, **Rain → Indoor / Quick 30m** adaptive overrides, conditional wheel-swap reminders, checklist, fatigue scale, notes, and Season Recap card.
+- **Plan (`Lộ trình`)**: Season switcher, archive, `+ New Cycle`, and 1-tap **Export Calendar (`.ics`)** with reminders.
+- **Zones (`Vùng tập`)**: FTP & W/kg tracker, platform-matched Power Zones, HR Zones, and Mifflin-St Jeor Calorie & Protein targets per cycle goal.
+- **Progress (`Tiến độ`)**: `Current Cycle | All-Time` weight trajectory chart, **9:16 Achievement Story Card (PNG)** generator, Strava sync, JSON export/import backup, and Offline Guest mode (`wattflow_data_v2` with automatic non-destructive migration from `wattflow_data_v1`).
 
 ## Local Development
 
@@ -15,54 +16,35 @@ npm install
 npm run dev
 ```
 
-Build production PWA bundle (`dist/` with Service Worker & Web Manifest):
+Verify TypeScript across client + Vercel `/api` + production PWA bundle:
 
 ```bash
+npm run typecheck
 npm run build
-npm run preview
 ```
 
-## Deploy for Free on Vercel
+## 4-Step Cloud & Vercel Deployment
 
-1. Push the `wattflow` directory to a private GitHub repository (or install Vercel CLI: `npm i -g vercel`).
-2. With GitHub: import the repo at [vercel.com](https://vercel.com), keep Framework Preset as **Vite**, Build Command `npm run build`, Output Directory `dist`, and deploy.
-3. With CLI:
-   ```bash
-   vercel --prod
-   ```
-Vercel serves over HTTPS automatically, which is required for iPhone Safari PWA installation and offline caching.
+1. **Supabase Database & RLS**
+   - Create a Supabase project, open **SQL Editor**, and run [`supabase/schema.sql`](./supabase/schema.sql).
+   - This creates `profiles`, `cycles`, `workout_logs`, `weight_logs`, `ftp_logs`, and server-locked `strava_connections` with `ENABLE ROW LEVEL SECURITY` (`auth.uid() = user_id`).
 
-## Host on a Personal VPS (Nginx + HTTPS)
+2. **Google Auth & Magic Link**
+   - In Supabase **Authentication → Providers**, enable **Email** (Magic Link) and **Google** OAuth.
+   - Add your deployed URL (`https://wattflow.vercel.app`) to **Authentication → URL Configuration → Site URL & Redirect URLs**.
 
-> iOS Safari requires **HTTPS** to register the Service Worker and enable full offline PWA mode.
+3. **Strava API Application**
+   - Visit [https://www.strava.com/settings/api](https://www.strava.com/settings/api) and create an app.
+   - **Important:** For **Authorization Callback Domain**, enter ONLY the bare hostname without `https://` or paths (for example `wattflow.vercel.app`).
+   - Copy **Client ID** and **Client Secret** for Step 4.
 
-1. Build locally or on the server:
-   ```bash
-   npm ci && npm run build
-   ```
-2. Copy `dist/` to your server (for example `/var/www/wattflow`).
-3. Configure Nginx with TLS (Let's Encrypt / Certbot) and SPA fallback:
-   ```nginx
-   server {
-       listen 443 ssl http2;
-       server_name wattflow.yourdomain.com;
-
-       root /var/www/wattflow;
-       index index.html;
-
-       location = /sw.js {
-           add_header Cache-Control "no-cache";
-       }
-
-       location / {
-           try_files $uri $uri/ /index.html;
-       }
-   }
-   ```
-
-## Install on iPhone (Safari)
-
-1. Open your deployed HTTPS URL in **Safari** on iPhone.
-2. Tap the **Share** button (square with upward arrow) in Safari's toolbar.
-3. Scroll down and tap **Add to Home Screen** (`Thêm vào Màn hình chính`), confirm name **WattFlow**, then tap **Add** (`Thêm`).
-4. Launch **WattFlow** from your Home Screen for full-screen standalone mode and offline access.
+4. **Vercel Environment Variables & Deploy**
+   - Import the repo on [vercel.com](https://vercel.com) (Vite preset, `npm run build`, output `dist`) and add all variables from [`.env.example`](./.env.example):
+     - `VITE_SUPABASE_URL`
+     - `VITE_SUPABASE_ANON_KEY`
+     - `SUPABASE_SERVICE_ROLE_KEY`
+     - `STRAVA_CLIENT_ID`
+     - `STRAVA_CLIENT_SECRET`
+     - `STRAVA_STATE_SECRET` (random >= 32 chars)
+     - `APP_BASE_URL` (e.g. `https://wattflow.vercel.app`)
+   - Deploy. On iPhone Safari, open your Vercel URL → tap **Share** → **Add to Home Screen** (`Thêm vào Màn hình chính`).

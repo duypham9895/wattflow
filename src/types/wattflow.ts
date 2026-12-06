@@ -14,6 +14,30 @@ export type DayOfWeekIndex = 1 | 2 | 3 | 4 | 5 | 6 | 7; // 1 = Mon .. 7 = Sun
 
 export type DayKey = `w${number}-d${DayOfWeekIndex}`;
 
+export type Gender = 'male' | 'female';
+
+export type SensorTier = 'rpe' | 'hr' | 'power';
+
+export type RideMode = 'indoor' | 'outdoor' | 'hybrid';
+
+export type IndoorApp =
+  | 'MyWhoosh'
+  | 'Zwift'
+  | 'Rouvy'
+  | 'TrainerRoad'
+  | 'BikeComputer';
+
+export type CycleType =
+  | 'base_cut_16w'
+  | 'cut_8w'
+  | 'cut_12w'
+  | 'maintenance_4w'
+  | 'performance_12w';
+
+export type CycleStatus = 'active' | 'completed' | 'archived';
+
+export type RainOverrideMode = 'indoor_equiv' | 'quick_30m';
+
 export type WheelSwapBannerType = 'mount' | 'dismount' | null;
 
 export type WorkoutArchetype =
@@ -29,23 +53,82 @@ export type WorkoutArchetype =
   | 'rest_fri'
   | 'outdoor_sat_long'
   | 'outdoor_sat_deload'
-  | 'recovery_sun';
+  | 'gran_fondo_sat'
+  | 'recovery_sun'
+  | 'indoor_tempo_equiv'
+  | 'indoor_long_equiv'
+  | 'quick_30m_hiit';
 
-export interface ProfileSettings {
-  startDate: string; // YYYY-MM-DD, default 2026-12-07
-  startWeightKg: number; // default 83.0
-  targetWeightKg: number; // default 75.0
-  heightCm: number; // default 175
-  age: number; // default 27
-  maxHr: number; // default 191
+export interface UserProfile {
+  email?: string;
+  gender: Gender;
+  heightCm: number;
+  birthYear: number;
+  maxHr: number;
+  sensorTier: SensorTier;
+  rideMode: RideMode;
+  indoorApp: IndoorApp;
+  bikeInfo: string;
+  trainerInfo: string;
+  computerInfo: string;
+  weeklyDays: DayOfWeekIndex[];
+  clusterHybrid: boolean;
+  preferredLang: Language;
+  onboarded: boolean;
+}
+
+export interface SwapPair {
+  weekNumber: number;
+  fromDay: DayOfWeekIndex;
+  toDay: DayOfWeekIndex;
+}
+
+export interface CycleAdaptiveState {
+  swappedPairs: SwapPair[];
+  rainOverrides: Record<string, RainOverrideMode>;
+}
+
+export interface SeasonSummary {
+  completedRides: number;
+  totalRides: number;
+  completionPercent: number;
+  weightChangeKg: number;
+  startFtp: number | null;
+  endFtp: number | null;
+  endWPerKg: number | null;
+}
+
+export interface CycleRecord {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  type: CycleType;
+  startDate: string; // YYYY-MM-DD
+  totalWeeks: number;
+  isRepeating: boolean;
+  startWeightKg: number;
+  targetWeightKg: number;
+  status: CycleStatus;
+  customSwaps: CycleAdaptiveState;
+  summary?: SeasonSummary;
 }
 
 export interface WorkoutLog {
+  id?: string;
+  cycleId: string;
+  workoutDate: string; // YYYY-MM-DD
   completed: boolean;
   completedAt?: string;
   fatigue?: 1 | 2 | 3 | 4 | 5;
+  rpe?: number;
   note?: string;
   checklist: Record<string, boolean>;
+  stravaActivityId?: number | null;
+  durationMin?: number | null;
+  distanceKm?: number | null;
+  avgHr?: number | null;
+  avgWatts?: number | null;
+  calories?: number | null;
 }
 
 export interface FtpEntry {
@@ -61,38 +144,47 @@ export interface WeightEntry {
   weightKg: number;
 }
 
-export interface WattFlowData {
-  version: 1;
-  profile: ProfileSettings;
-  logs: Record<string, WorkoutLog>;
+export interface WattFlowDataV2 {
+  version: 2;
+  profile: UserProfile;
+  cycles: CycleRecord[];
+  activeCycleId: string;
+  logs: Record<string, WorkoutLog>; // keyed by `${cycleId}:${workoutDate}`
   ftpHistory: FtpEntry[];
   weightHistory: WeightEntry[];
+  stravaConnected: boolean;
+  stravaLastSyncedAt?: string | null;
 }
 
 export interface PlannedDay {
   dayKey: DayKey;
-  weekNumber: number; // 1..16
-  dayOfWeek: DayOfWeekIndex; // 1..7
+  cycleId: string;
+  weekNumber: number;
+  dayOfWeek: DayOfWeekIndex;
   date: string; // YYYY-MM-DD
   phase: PhaseId;
   type: WorkoutType;
+  originalType: WorkoutType;
   archetype: WorkoutArchetype;
   timeWindow: string;
   durationMin: number;
   distanceKm?: string;
-  myWhooshPath?: string;
+  indoorInstruction?: string;
   myWhooshSessionIndex?: number;
   powerZones: PowerZoneId[];
   hrZones: HrZoneId[];
   cadenceTarget?: string;
   isFtpTest?: boolean;
   isDeload: boolean;
+  isSwapped: boolean;
+  rainMode?: RainOverrideMode;
   wheelSwapBanner: WheelSwapBannerType;
   checklistKeys: string[];
 }
 
 export interface PlannedWeek {
-  weekNumber: number; // 1..16
+  weekNumber: number;
+  loopIndex: number; // 1 for standard; increments for repeating maintenance
   phase: PhaseId;
   startDate: string;
   endDate: string;

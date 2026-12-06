@@ -1,0 +1,471 @@
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { useState } from 'react';
+import { CYCLE_DEFAULTS } from '../data/cycleGenerator';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useWattFlow } from '../store/useWattFlowStore';
+import type {
+  CycleType,
+  DayOfWeekIndex,
+  Gender,
+  IndoorApp,
+  RideMode,
+  SensorTier,
+} from '../types/wattflow';
+import { getTodayVN } from '../utils/dates';
+import { Header } from './Header';
+
+const CYCLE_ORDER: CycleType[] = [
+  'base_cut_16w',
+  'cut_8w',
+  'cut_12w',
+  'maintenance_4w',
+  'performance_12w',
+];
+
+const ALL_DAYS: DayOfWeekIndex[] = [1, 2, 3, 4, 5, 6, 7];
+
+export function OnboardingWizard() {
+  const { lang, t } = useLanguage();
+  const { data, completeOnboarding } = useWattFlow();
+
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [saving, setSaving] = useState(false);
+
+  // Step 1: Body & Goal
+  const [gender, setGender] = useState<Gender>(data.profile.gender);
+  const [heightCm, setHeightCm] = useState(String(data.profile.heightCm || 170));
+  const [birthYear, setBirthYear] = useState(String(data.profile.birthYear || 1998));
+  const [currentWeight, setCurrentWeight] = useState('72.0');
+  const [targetWeight, setTargetWeight] = useState('68.0');
+
+  // Step 2: Schedule & Gear
+  const [weeklyDays, setWeeklyDays] = useState<DayOfWeekIndex[]>([1, 2, 4, 6, 7]);
+  const [rideMode, setRideMode] = useState<RideMode>('hybrid');
+  const [clusterHybrid, setClusterHybrid] = useState(true);
+  const [indoorApp, setIndoorApp] = useState<IndoorApp>('MyWhoosh');
+  const [sensorTier, setSensorTier] = useState<SensorTier>('hr');
+  const [bikeInfo, setBikeInfo] = useState('');
+
+  // Step 3: Season & Start Date
+  const [cycleType, setCycleType] = useState<CycleType>('base_cut_16w');
+  const [startDate, setStartDate] = useState(getTodayVN);
+
+  const toggleDay = (d: DayOfWeekIndex) => {
+    setWeeklyDays((prev) => {
+      if (prev.includes(d)) {
+        if (prev.length <= 3) return prev;
+        return prev.filter((x) => x !== d);
+      }
+      if (prev.length >= 6) return prev;
+      return [...prev, d].sort((a, b) => a - b);
+    });
+  };
+
+  const handleFinish = async () => {
+    setSaving(true);
+    const h = Math.max(120, Math.min(220, Math.round(Number(heightCm) || 170)));
+    const by = Math.max(1940, Math.min(2012, Math.round(Number(birthYear) || 1998)));
+    const cw = Math.max(35, Math.min(200, Number(currentWeight) || 70));
+    const tw = Math.max(35, Math.min(200, Number(targetWeight) || 66));
+    const age = Math.max(14, 2026 - by);
+    const estMaxHr = Math.max(150, Math.min(210, 220 - age));
+
+    await completeOnboarding({
+      profilePatch: {
+        gender,
+        heightCm: h,
+        birthYear: by,
+        maxHr: estMaxHr,
+        weeklyDays,
+        rideMode,
+        clusterHybrid,
+        indoorApp,
+        sensorTier,
+        bikeInfo: bikeInfo.trim(),
+        preferredLang: lang,
+      },
+      currentWeightKg: cw,
+      targetWeightKg: tw,
+      cycleType,
+      startDate: startDate || getTodayVN(),
+    });
+    setSaving(false);
+  };
+
+  return (
+    <div className="min-h-dvh bg-[var(--bg-app)] text-[var(--text-primary)] flex flex-col">
+      <Header />
+
+      <main className="mx-auto w-full max-w-xl flex-1 space-y-5 px-4 py-6">
+        <div className="flex items-center justify-between gap-2">
+          <span className="tabular-nums text-xs font-bold uppercase tracking-wide text-[var(--accent-volt)]">
+            {t.onboarding.stepLabel.replace('{step}', String(step))}
+          </span>
+          <div className="flex gap-1.5" aria-hidden="true">
+            {[1, 2, 3].map((idx) => (
+              <span
+                key={idx}
+                className={`h-1.5 w-8 rounded-full ${
+                  idx <= step ? 'bg-[var(--accent-volt)]' : 'bg-[var(--bg-elevated)]'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {step === 1 && (
+          <section className="space-y-4 rounded-2xl bg-[var(--bg-surface)] p-5">
+            <div>
+              <h1 className="text-xl font-bold text-[var(--text-primary)]">
+                {t.onboarding.step1Title}
+              </h1>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                {t.onboarding.step1Sub}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-[var(--text-secondary)]">
+                {t.onboarding.genderLabel}
+              </span>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(['male', 'female'] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    aria-pressed={gender === g}
+                    onClick={() => setGender(g)}
+                    className={`wf-btn min-h-[44px] rounded-xl text-sm font-bold ${
+                      gender === g
+                        ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {t.genders[g]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="ob-height" className="block text-xs font-medium text-[var(--text-secondary)]">
+                  {t.onboarding.heightLabel}
+                </label>
+                <input
+                  id="ob-height"
+                  type="number"
+                  inputMode="numeric"
+                  value={heightCm}
+                  onChange={(e) => setHeightCm(e.target.value)}
+                  className="tabular-nums min-h-[44px] w-full px-3"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="ob-birth-year" className="block text-xs font-medium text-[var(--text-secondary)]">
+                  {t.onboarding.birthYearLabel}
+                </label>
+                <input
+                  id="ob-birth-year"
+                  type="number"
+                  inputMode="numeric"
+                  value={birthYear}
+                  onChange={(e) => setBirthYear(e.target.value)}
+                  className="tabular-nums min-h-[44px] w-full px-3"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="ob-cur-weight" className="block text-xs font-medium text-[var(--text-secondary)]">
+                  {t.onboarding.currentWeightLabel}
+                </label>
+                <input
+                  id="ob-cur-weight"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  value={currentWeight}
+                  onChange={(e) => setCurrentWeight(e.target.value)}
+                  className="tabular-nums min-h-[44px] w-full px-3"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="ob-tgt-weight" className="block text-xs font-medium text-[var(--text-secondary)]">
+                  {t.onboarding.targetWeightLabel}
+                </label>
+                <input
+                  id="ob-tgt-weight"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  value={targetWeight}
+                  onChange={(e) => setTargetWeight(e.target.value)}
+                  className="tabular-nums min-h-[44px] w-full px-3"
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setStep(2)}
+              className="wf-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-volt)] px-4 text-sm font-bold text-[var(--accent-volt-ink)]"
+            >
+              <span>{t.onboarding.nextBtn}</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </section>
+        )}
+
+        {step === 2 && (
+          <section className="space-y-4 rounded-2xl bg-[var(--bg-surface)] p-5">
+            <div>
+              <h1 className="text-xl font-bold text-[var(--text-primary)]">
+                {t.onboarding.step2Title}
+              </h1>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                {t.onboarding.step2Sub}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                  {t.onboarding.weeklyDaysLabel}
+                </span>
+                <span className="tabular-nums text-xs font-bold text-[var(--accent-volt)]">
+                  {weeklyDays.length}/6
+                </span>
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {ALL_DAYS.map((d) => {
+                  const active = weeklyDays.includes(d);
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleDay(d)}
+                      className={`wf-btn min-h-[44px] rounded-xl text-xs font-bold ${
+                        active
+                          ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                          : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {t.weekdaysShort[d]}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-[var(--text-muted)]">{t.onboarding.weeklyDaysHint}</p>
+            </div>
+
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-[var(--text-secondary)]">
+                {t.onboarding.rideModeLabel}
+              </span>
+              <div className="grid grid-cols-1 gap-2">
+                {(['hybrid', 'indoor', 'outdoor'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={rideMode === m}
+                    onClick={() => setRideMode(m)}
+                    className={`wf-btn flex min-h-[48px] flex-col items-start rounded-xl px-3.5 py-2.5 text-left ${
+                      rideMode === m
+                        ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-volt)]'
+                        : 'bg-[var(--bg-elevated)]/60'
+                    }`}
+                  >
+                    <span className="text-sm font-bold text-[var(--text-primary)]">
+                      {t.rideModes[m].title}
+                    </span>
+                    <span className="text-xs text-[var(--text-secondary)]">
+                      {t.rideModes[m].desc}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {rideMode === 'hybrid' && (
+              <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl bg-[var(--bg-elevated)] p-3">
+                <input
+                  type="checkbox"
+                  checked={clusterHybrid}
+                  onChange={(e) => setClusterHybrid(e.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0"
+                />
+                <div className="min-w-0">
+                  <span className="block text-sm font-semibold text-[var(--text-primary)]">
+                    {t.onboarding.clusterLabel}
+                  </span>
+                  <span className="block text-xs text-[var(--text-secondary)]">
+                    {t.onboarding.clusterHint}
+                  </span>
+                </div>
+              </label>
+            )}
+
+            {rideMode !== 'outdoor' && (
+              <div className="space-y-1">
+                <label htmlFor="ob-indoor-app" className="block text-xs font-semibold text-[var(--text-secondary)]">
+                  {t.onboarding.indoorAppLabel}
+                </label>
+                <select
+                  id="ob-indoor-app"
+                  value={indoorApp}
+                  onChange={(e) => setIndoorApp(e.target.value as IndoorApp)}
+                  className="min-h-[44px] w-full px-3"
+                >
+                  {(['MyWhoosh', 'Zwift', 'Rouvy', 'TrainerRoad', 'BikeComputer'] as const).map((app) => (
+                    <option key={app} value={app}>
+                      {t.indoorApps[app]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-[var(--text-secondary)]">
+                {t.onboarding.sensorTierLabel}
+              </span>
+              <div className="grid grid-cols-1 gap-2">
+                {(['rpe', 'hr', 'power'] as const).map((tier) => (
+                  <button
+                    key={tier}
+                    type="button"
+                    aria-pressed={sensorTier === tier}
+                    onClick={() => setSensorTier(tier)}
+                    className={`wf-btn flex min-h-[48px] flex-col items-start rounded-xl px-3.5 py-2.5 text-left ${
+                      sensorTier === tier
+                        ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-volt)]'
+                        : 'bg-[var(--bg-elevated)]/60'
+                    }`}
+                  >
+                    <span className="text-sm font-bold text-[var(--text-primary)]">
+                      {t.sensorTiers[tier].title}
+                    </span>
+                    <span className="text-xs text-[var(--text-secondary)]">
+                      {t.sensorTiers[tier].desc}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="ob-bike" className="block text-xs font-medium text-[var(--text-secondary)]">
+                {t.onboarding.bikeInfoLabel}
+              </label>
+              <input
+                id="ob-bike"
+                type="text"
+                value={bikeInfo}
+                onChange={(e) => setBikeInfo(e.target.value)}
+                placeholder={t.onboarding.bikeInfoPlaceholder}
+                className="min-h-[44px] w-full px-3"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="wf-btn flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-[var(--bg-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)]"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>{t.onboarding.backBtn}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep(3)}
+                className="wf-btn flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-volt)] px-3 text-sm font-bold text-[var(--accent-volt-ink)]"
+              >
+                <span>{t.onboarding.nextBtn}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </section>
+        )}
+
+        {step === 3 && (
+          <section className="space-y-4 rounded-2xl bg-[var(--bg-surface)] p-5">
+            <div>
+              <h1 className="text-xl font-bold text-[var(--text-primary)]">
+                {t.onboarding.step3Title}
+              </h1>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                {t.onboarding.step3Sub}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              {CYCLE_ORDER.map((ct) => {
+                const copy = t.cycleTypes[ct];
+                const active = cycleType === ct;
+                return (
+                  <button
+                    key={ct}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setCycleType(ct)}
+                    className={`wf-btn flex min-h-[56px] w-full items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-left ${
+                      active
+                        ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-volt)]'
+                        : 'bg-[var(--bg-elevated)]/60'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[var(--text-primary)]">
+                        {copy.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                        {copy.subtitle}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-[var(--bg-app)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-volt)]">
+                      {CYCLE_DEFAULTS[ct].totalWeeks}w
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="ob-start-date" className="block text-xs font-medium text-[var(--text-secondary)]">
+                {t.onboarding.startDateLabel}
+              </label>
+              <input
+                id="ob-start-date"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="tabular-nums min-h-[44px] w-full px-3"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className="wf-btn flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-[var(--bg-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)]"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>{t.onboarding.backBtn}</span>
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleFinish}
+                className="wf-btn flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-volt)] px-3 text-sm font-bold text-[var(--accent-volt-ink)] disabled:opacity-60"
+              >
+                <Check className="h-4 w-4" strokeWidth={2.5} />
+                <span>{t.onboarding.finishBtn}</span>
+              </button>
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
