@@ -154,6 +154,13 @@ export function TodayTab({
   const isViewingDefaultToday = selectedDay.dayKey === todayDayKey;
   const endIso = weeks[weeks.length - 1].endDate;
   const seasonTitle = lang === 'vi' ? activeCycle.nameVi : activeCycle.nameEn;
+  const blocksTotalSec =
+    selectedDay.plannedBlocks && selectedDay.plannedBlocks.length > 0
+      ? selectedDay.plannedBlocks.reduce((sum, b) => sum + b.durationSec, 0)
+      : 0;
+  const effectiveDurationMin =
+    blocksTotalSec > 0 ? Math.round(blocksTotalSec / 60) : selectedDay.durationMin;
+  const minUnit = lang === 'vi' ? 'phút' : 'min';
 
   const restDaysInWeek = currentWeek.days.filter(
     (d) => d.type === 'rest' && d.dayOfWeek !== selectedDay.dayOfWeek,
@@ -272,7 +279,7 @@ export function TodayTab({
             <div className="min-w-0 pl-3">
               <p className="text-[13px] text-[var(--text-muted)]">{t.today.recapFtp}</p>
               <p className="tabular-nums text-[17px] font-bold text-[var(--text-primary)]">
-                {seasonSummary.endFtp ? `${seasonSummary.endFtp}W` : '--'}
+                {seasonSummary.endFtp ? `${seasonSummary.endFtp} W` : '--'}
               </p>
             </div>
           </div>
@@ -340,9 +347,9 @@ export function TodayTab({
               type="button"
               onClick={onGoToPlan}
               aria-label={`${seasonTitle}: ${t.today.viewPlanSeasonAria}`}
-              className="wf-btn inline-flex min-h-[44px] min-w-0 max-w-full items-center gap-1 rounded-lg pr-2 text-left text-[14px] leading-snug text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              className="wf-btn -mx-1 inline-flex min-h-[44px] min-w-0 max-w-full items-center gap-1 rounded-lg px-1 text-left text-[14px] leading-snug text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
-              <span className="truncate">{seasonTitle}</span>
+              <span className="line-clamp-2">{seasonTitle}</span>
               <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
             </button>
             {!isViewingDefaultToday && (
@@ -399,8 +406,6 @@ export function TodayTab({
                 dotClass = 'bg-[var(--accent-volt)] border border-[var(--accent-volt)]';
               } else if (isTodayItem) {
                 dotClass = 'border-2 border-[var(--indoor)] bg-transparent';
-              } else if (isRest) {
-                dotClass = 'bg-[var(--dot-rest)] border border-transparent';
               }
 
               return (
@@ -427,7 +432,14 @@ export function TodayTab({
                   <span className="tabular-nums text-[15px] font-bold text-[var(--text-primary)]">
                     {formatDayNumber(day.date)}
                   </span>
-                  <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dotClass}`} />
+                  {isRest && !isCompleted && !isTodayItem ? (
+                    <span
+                      aria-hidden="true"
+                      className="my-[3px] h-0.5 w-2.5 rounded-full bg-[var(--dot-rest)]"
+                    />
+                  ) : (
+                    <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dotClass}`} />
+                  )}
                 </button>
               );
             })}
@@ -523,7 +535,7 @@ export function TodayTab({
       <article className="relative rounded-2xl border border-[var(--rule)] bg-[var(--bg-surface)]">
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-y-4 left-0 w-[3px] rounded-r-full ${typeStyle.accentBar}`}
+          className={`pointer-events-none absolute top-4 left-0 h-24 w-[3px] rounded-r-full ${typeStyle.accentBar}`}
         />
         <div className="space-y-4 p-4 sm:p-5">
           {/* Header Row */}
@@ -568,7 +580,7 @@ export function TodayTab({
             const dayCapMin = isWeekendDay
               ? data.profile.weekendCapMin
               : data.profile.weekdayCapMin;
-            const exceedsDayCap = selectedDay.durationMin > dayCapMin;
+            const exceedsDayCap = effectiveDurationMin > dayCapMin;
             return (
               <div className="space-y-2 border-t border-[var(--rule)] pt-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -608,7 +620,7 @@ export function TodayTab({
                       >
                         <span>{meta.label}</span>
                         <span
-                          className={`tabular-nums text-[12px] ${
+                          className={`tabular-nums text-[13px] ${
                             active && !disabledOutdoorRamp
                               ? 'text-[var(--accent-volt-ink)] opacity-80'
                               : 'text-[var(--text-muted)]'
@@ -628,7 +640,7 @@ export function TodayTab({
                 {exceedsDayCap && (
                   <p className="border-l-2 border-[var(--amber)] pl-2.5 text-[13px] leading-snug text-[var(--amber-text)]">
                     {t.today.ftpProtocolCapWarning
-                      .replace('{dur}', String(selectedDay.durationMin))
+                      .replace('{dur}', String(effectiveDurationMin))
                       .replace('{cap}', String(dayCapMin))}
                   </p>
                 )}
@@ -644,8 +656,8 @@ export function TodayTab({
               </p>
               <p className="tabular-nums text-[17px] font-bold text-[var(--text-primary)]">
                 {selectedDay.distanceKm
-                  ? `${selectedDay.distanceKm} · ${selectedDay.durationMin}m`
-                  : `${selectedDay.durationMin} min`}
+                  ? `${selectedDay.distanceKm} · ${effectiveDurationMin} ${minUnit}`
+                  : `${effectiveDurationMin} ${minUnit}`}
               </p>
             </div>
             <div className="min-w-0">
@@ -657,7 +669,7 @@ export function TodayTab({
               </p>
             </div>
             {selectedDay.plannedTss && selectedDay.plannedTss > 0 && (
-              <div className="col-span-2 min-w-0 sm:col-span-1">
+              <div className="col-span-2 min-w-0 border-t border-[var(--rule)] pt-3 sm:col-span-1 sm:border-t-0 sm:pt-0">
                 <p className="text-[13px] font-medium text-[var(--text-muted)]">
                   {t.today.plannedTssLabel}
                 </p>
@@ -711,32 +723,33 @@ export function TodayTab({
                 {/* Expandable block breakdown */}
                 <details className="wf-week">
                   <summary className="flex min-h-[44px] items-center justify-between gap-2 text-[13px] font-medium text-[var(--text-secondary)] select-none">
-                    <span className="truncate">
-                      {selectedDay.plannedBlocks
-                        .slice(0, 4)
-                        .map(
-                          (b) =>
-                            `${Math.round(b.durationSec / 60)}m ${Math.round((b.powerPctLow + b.powerPctHigh) / 2)}%`,
-                        )
-                        .join(' · ')}
-                      {selectedDay.plannedBlocks.length > 4 ? ' …' : ''}
+                    <span>
+                      {lang === 'vi'
+                        ? `Chi tiết ${selectedDay.plannedBlocks.length} phân đoạn · ${effectiveDurationMin} phút`
+                        : `View ${selectedDay.plannedBlocks.length} blocks · ${effectiveDurationMin} min`}
                     </span>
                     <ChevronDown className="wf-chevron h-4 w-4 shrink-0" />
                   </summary>
-                  <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)] pt-1 text-[13px]">
+                  <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)] px-1 pt-1 text-[13px]">
                     {selectedDay.plannedBlocks.map((b) => {
                       const eff = effectiveFtpInfo.ftp;
+                      const loW = eff && eff >= 50 ? Math.round((eff * b.powerPctLow) / 100) : null;
+                      const hiW = eff && eff >= 50 ? Math.round((eff * b.powerPctHigh) / 100) : null;
                       const wattLabel =
-                        eff && eff >= 50
-                          ? `${Math.round((eff * b.powerPctLow) / 100)}–${Math.round((eff * b.powerPctHigh) / 100)} W`
-                          : `${b.powerPctLow}–${b.powerPctHigh}% FTP`;
+                        loW !== null && hiW !== null
+                          ? loW === hiW
+                            ? `${loW} W`
+                            : `${loW}–${hiW} W`
+                          : b.powerPctLow === b.powerPctHigh
+                            ? `${b.powerPctLow}% FTP`
+                            : `${b.powerPctLow}–${b.powerPctHigh}% FTP`;
                       const durLabel =
                         b.durationSec >= 60
                           ? `${Math.round(b.durationSec / 60)}m`
                           : `${b.durationSec}s`;
                       return (
                         <li key={b.id} className="flex items-center justify-between gap-2 py-1.5">
-                          <span className="min-w-0 truncate text-[var(--text-primary)]">
+                          <span className="min-w-0 leading-snug text-[var(--text-primary)]">
                             <span
                               aria-hidden="true"
                               className="mr-2 inline-block h-2 w-2 rounded-full"
@@ -767,10 +780,10 @@ export function TodayTab({
                         dateIso: selectedDay.date,
                       })
                     }
-                    className="wf-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-elevated"
+                    className="wf-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3 py-2 text-center text-[13px] font-semibold leading-tight text-[var(--text-primary)] wf-hover-elevated"
                   >
                     <Download className="h-4 w-4 shrink-0 text-[var(--indoor)]" />
-                    <span className="truncate">{t.today.exportZwoBtn}</span>
+                    <span>{t.today.exportZwoBtn}</span>
                   </button>
                   <button
                     type="button"
@@ -784,10 +797,10 @@ export function TodayTab({
                         dateIso: selectedDay.date,
                       })
                     }
-                    className="wf-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-elevated"
+                    className="wf-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3 py-2 text-center text-[13px] font-semibold leading-tight text-[var(--text-primary)] wf-hover-elevated"
                   >
                     <Download className="h-4 w-4 shrink-0 text-[var(--accent-volt)]" />
-                    <span className="truncate">{t.today.exportErgBtn}</span>
+                    <span>{t.today.exportErgBtn}</span>
                   </button>
                   <button
                     type="button"
@@ -801,10 +814,10 @@ export function TodayTab({
                         dateIso: selectedDay.date,
                       })
                     }
-                    className="wf-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-elevated"
+                    className="wf-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3 py-2 text-center text-[13px] font-semibold leading-tight text-[var(--text-primary)] wf-hover-elevated"
                   >
                     <Download className="h-4 w-4 shrink-0 text-[var(--outdoor)]" />
-                    <span className="truncate">{t.today.exportFitBtn}</span>
+                    <span>{t.today.exportFitBtn}</span>
                   </button>
                 </div>
               </div>
@@ -1191,7 +1204,7 @@ export function TodayTab({
                       className={`wf-btn tabular-nums min-h-[44px] rounded-lg text-[14px] font-bold ${
                         active
                           ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
-                          : 'text-[var(--text-secondary)]'
+                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] wf-hover-elevated'
                       }`}
                     >
                       {level}

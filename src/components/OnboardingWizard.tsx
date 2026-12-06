@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type {
@@ -11,7 +11,7 @@ import type {
   RideMode,
   SensorTier,
 } from '../types/wattflow';
-import { getTodayVN } from '../utils/dates';
+import { getTodayVN, getUpcomingMondayIso } from '../utils/dates';
 import { calcAgeFromBirthYear, estimateMaxHrTanaka } from '../utils/physiology';
 import { Header } from './Header';
 
@@ -54,7 +54,11 @@ export function OnboardingWizard() {
 
   // Step 3: Season & Start Date
   const [cycleType, setCycleType] = useState<CycleType>('endurance_build_12w');
-  const [startDate, setStartDate] = useState(getTodayVN);
+  const [startDate, setStartDate] = useState(() => getUpcomingMondayIso(getTodayVN()));
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [step]);
 
   const minLabel = lang === 'vi' ? 'phút' : 'min';
 
@@ -130,7 +134,7 @@ export function OnboardingWizard() {
         </div>
 
         {step === 1 && (
-          <section className="wf-panel space-y-5 border-y border-[var(--rule)] py-5">
+          <section className="wf-panel space-y-5 border-t border-[var(--rule)] py-5">
             <div>
               <h1 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)]">
                 {t.onboarding.step1Title}
@@ -163,7 +167,7 @@ export function OnboardingWizard() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 items-end gap-3">
               <div className="min-w-0 space-y-1">
                 <label htmlFor="ob-height" className="block text-[13px] font-medium text-[var(--text-secondary)]">
                   {t.onboarding.heightLabel}
@@ -232,7 +236,7 @@ export function OnboardingWizard() {
         )}
 
         {step === 2 && (
-          <section className="wf-panel space-y-5 border-y border-[var(--rule)] py-5">
+          <section className="wf-panel space-y-5 border-t border-[var(--rule)] py-5">
             <div>
               <h1 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)]">
                 {t.onboarding.step2Title}
@@ -274,7 +278,7 @@ export function OnboardingWizard() {
               <p className="text-[13px] text-[var(--text-muted)]">{t.onboarding.weeklyDaysHint}</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 [&>div]:min-w-0">
+            <div className="grid grid-cols-2 items-end gap-3 [&>div]:min-w-0">
               <div className="space-y-1">
                 <label htmlFor="ob-weekday-cap" className="block text-[13px] font-medium text-[var(--text-secondary)]">
                   {t.onboarding.weekdayCapLabel}
@@ -283,7 +287,7 @@ export function OnboardingWizard() {
                   id="ob-weekday-cap"
                   value={weekdayCapMin}
                   onChange={(e) => setWeekdayCapMin(Number(e.target.value))}
-                  className="tabular-nums min-h-[44px] w-full px-3"
+                  className="tabular-nums min-h-[44px] w-full pl-3 pr-9"
                 >
                   {WEEKDAY_CAPS.map((m) => (
                     <option key={m} value={m}>
@@ -300,7 +304,7 @@ export function OnboardingWizard() {
                   id="ob-weekend-cap"
                   value={weekendCapMin}
                   onChange={(e) => setWeekendCapMin(Number(e.target.value))}
-                  className="tabular-nums min-h-[44px] w-full px-3"
+                  className="tabular-nums min-h-[44px] w-full pl-3 pr-9"
                 >
                   {WEEKEND_CAPS.map((m) => (
                     <option key={m} value={m}>
@@ -324,7 +328,7 @@ export function OnboardingWizard() {
                     onClick={() => setBaselineVolume(vol)}
                     className={`wf-btn flex min-h-[48px] w-full flex-col items-start border-l-2 px-3 py-3 text-left ${
                       baselineVolume === vol
-                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-surface)]'
+                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-elevated)]'
                         : 'border-l-transparent wf-hover-elevated'
                     }`}
                   >
@@ -352,7 +356,7 @@ export function OnboardingWizard() {
                     onClick={() => setRideMode(m)}
                     className={`wf-btn flex min-h-[48px] w-full flex-col items-start border-l-2 px-3 py-3 text-left ${
                       rideMode === m
-                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-surface)]'
+                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-elevated)]'
                         : 'border-l-transparent wf-hover-elevated'
                     }`}
                   >
@@ -395,7 +399,7 @@ export function OnboardingWizard() {
                   id="ob-indoor-app"
                   value={indoorApp}
                   onChange={(e) => setIndoorApp(e.target.value as IndoorApp)}
-                  className="min-h-[44px] min-w-0 max-w-full w-full px-3"
+                  className="min-h-[44px] min-w-0 max-w-full w-full pl-3 pr-9"
                 >
                   {(['MyWhoosh', 'Zwift', 'Rouvy', 'TrainerRoad', 'BikeComputer'] as const).map((app) => (
                     <option key={app} value={app}>
@@ -419,7 +423,7 @@ export function OnboardingWizard() {
                     onClick={() => setSensorTier(tier)}
                     className={`wf-btn flex min-h-[48px] w-full flex-col items-start border-l-2 px-3 py-3 text-left ${
                       sensorTier === tier
-                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-surface)]'
+                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-elevated)]'
                         : 'border-l-transparent wf-hover-elevated'
                     }`}
                   >
@@ -456,7 +460,7 @@ export function OnboardingWizard() {
         )}
 
         {step === 3 && (
-          <section className="wf-panel space-y-5 border-y border-[var(--rule)] py-5">
+          <section className="wf-panel space-y-5 border-t border-[var(--rule)] py-5">
             <div>
               <h1 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)]">
                 {t.onboarding.step3Title}
@@ -478,7 +482,7 @@ export function OnboardingWizard() {
                     onClick={() => setCycleType(ct)}
                     className={`wf-btn flex min-h-[56px] w-full items-center justify-between gap-3 border-l-2 px-3 py-3 text-left ${
                       active
-                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-surface)]'
+                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-elevated)]'
                         : 'border-l-transparent wf-hover-elevated'
                     }`}
                   >

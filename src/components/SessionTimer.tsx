@@ -1,4 +1,4 @@
-import { ChevronDown, Pause, Play, RotateCcw, Sun, Timer } from 'lucide-react';
+import { ChevronUp, Pause, Play, RotateCcw, Sun, Timer } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
@@ -221,6 +221,8 @@ export function SessionTimer({
     [blocks],
   );
   const plannedSeconds = blocksTotalSec > 0 ? blocksTotalSec : Math.max(60, durationMin * 60);
+  const plannedMin = Math.round(plannedSeconds / 60);
+  const minUnit = lang === 'vi' ? 'phút' : 'min';
   const progressPct = Math.min(100, Math.round((elapsedSec / plannedSeconds) * 100));
 
   const activeBlockState = useMemo(() => {
@@ -264,8 +266,8 @@ export function SessionTimer({
           </span>
           <span className="tabular-nums shrink-0 whitespace-nowrap text-[13px] font-medium text-[var(--text-secondary)]">
             {running || elapsedSec > 0
-              ? `${formatClock(elapsedSec)} · ${durationMin}m`
-              : `${durationMin}m`}
+              ? `${formatClock(elapsedSec)} · ${plannedMin} ${minUnit}`
+              : `${plannedMin} ${minUnit}`}
           </span>
         </button>
       </div>
@@ -288,12 +290,12 @@ export function SessionTimer({
           className="wf-btn inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-[var(--text-secondary)] wf-hover-elevated"
         >
           <span>{t.today.timer.collapseBtn}</span>
-          <ChevronDown className="h-4 w-4 shrink-0" />
+          <ChevronUp className="h-4 w-4 shrink-0" />
         </button>
       </div>
 
       {wakeLockHeld && (
-        <p className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-[var(--outdoor-text)]">
+        <p className="inline-flex items-center gap-1.5 text-[13px] text-[var(--outdoor-text)]">
           <Sun className="h-3.5 w-3.5 shrink-0" />
           <span>{t.today.timer.wakeLockActive}</span>
         </p>
@@ -350,9 +352,9 @@ export function SessionTimer({
         </div>
       )}
 
-      {(targetPower || targetHr || cadenceTarget) && (
+      {(activeBlockState ? targetHr : targetPower || targetHr || cadenceTarget) && (
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
-          {targetPower && (
+          {!activeBlockState && targetPower && (
             <span className="tabular-nums font-semibold text-[var(--accent-volt)]">
               {targetPower}
             </span>
@@ -362,7 +364,7 @@ export function SessionTimer({
               {targetHr}
             </span>
           )}
-          {cadenceTarget && (
+          {!activeBlockState && cadenceTarget && (
             <span className="tabular-nums text-[var(--text-secondary)]">
               {cadenceTarget}
             </span>

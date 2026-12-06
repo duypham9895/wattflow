@@ -595,7 +595,7 @@ export const en: TranslationSchema = {
     ftpProtocols: {
       ramp: {
         label: 'Ramp Test',
-        duration: '35m',
+        duration: '30m',
         formula: '75% best 1m',
         hint: 'Indoor ERG: 75% of final completed 1m step. Best for beginners; outdoor test days automatically use 20m Coggan.',
       },
@@ -620,9 +620,9 @@ export const en: TranslationSchema = {
     enterFtpPrompt: 'Enter your FTP above to unlock exact Watt targets for every zone.',
     hrZonesTitle: '5 Heart Rate Zones',
     hrZonesSub: 'Use these BPM bands on your bike computer or HR strap.',
-    maxHrInlineLabel: 'Max HR',
-    lthrLabel: 'LTHR',
-    restingHrLabel: 'Resting HR',
+    maxHrInlineLabel: 'Max HR (bpm)',
+    lthrLabel: 'LTHR (bpm)',
+    restingHrLabel: 'Resting HR (bpm)',
     hrOptionalPlaceholder: 'Optional',
     hrMethodLabels: {
       lthr: '%LTHR (Coggan)',
@@ -792,8 +792,8 @@ export const en: TranslationSchema = {
     diagConfidence: {
       none: 'No ride telemetry yet',
       early: 'Early history (< 14 days)',
-      building: 'Building baseline (14-27 days)',
-      high: 'Verified baseline (>= 28 days)',
+      building: 'Building baseline (14–27 days)',
+      high: 'Verified baseline (≥ 28 days)',
     },
     diagReadinessLabels: {
       green: 'Ready to Train',
@@ -811,8 +811,8 @@ export const en: TranslationSchema = {
     pmcRampLabel: 'Weekly Ramp',
     tidTitle: '3-Zone Intensity Balance (28 Days)',
     tidSub: 'Keeping ~80% easy below LT1 and ~20% quality work builds lasting aerobic fitness.',
-    tidZ1Label: 'Easy (Z1-Z2)',
-    tidZ2Label: 'Grey Zone (Tempo-SS-Z4)',
+    tidZ1Label: 'Easy (Z1–Z2)',
+    tidZ2Label: 'Grey (Tempo–Z4)',
     tidZ3Label: 'Hard (Z5+)',
     tidGreyWarning: 'Grey-Zone Trap: easy days are creeping too hard into Tempo/Sub-Threshold.',
     tidHealthy: 'Your easy vs. hard distribution looks balanced.',
@@ -842,7 +842,7 @@ export const en: TranslationSchema = {
     fitImportBusy: 'Analyzing ride streams...',
     fitImportReceipt: 'Imported {added} new ride(s) (upgraded {replaced}, skipped {skipped} duplicate(s)).',
     fitImportError: 'Could not read one or more files. Check that they are valid .fit, .tcx, or .gpx files.',
-    fitGuideMagene: 'Magene C606: open OnelapFit app -> Me -> Activities -> select ride -> Share Fit, then import here.',
+    fitGuideMagene: 'Magene C606: open OnelapFit app → Me → Activities → select ride → Share Fit, then import here.',
     fitGuidePlatforms: 'Garmin, Wahoo, MyWhoosh, Zwift: export .FIT/.TCX files and batch upload anytime.',
     ridesLedgerTitle: 'Imported & Synced Rides ({n})',
     ridesLedgerEmpty: 'No telemetry files imported yet. Drop a .FIT ride to unlock CTL, Pw:HR, and Power Profiling.',
@@ -870,7 +870,7 @@ export const en: TranslationSchema = {
     intervalsTokenPlaceholder: 'Paste your personal token from Intervals.icu',
     intervalsAthleteIdLabel: 'Athlete ID (default 0)',
     intervalsHelper:
-      'In Intervals.icu, open Settings -> Developer Settings to copy your personal token and paste it here.',
+      'In Intervals.icu, open Settings → Developer Settings to copy your personal token and paste it here.',
     intervalsConnectBtn: 'Connect Intervals.icu',
     intervalsOAuthBtn: 'Connect with Intervals.icu',
     intervalsSyncBtn: 'Sync Rides & HRV',

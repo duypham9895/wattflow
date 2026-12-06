@@ -1,4 +1,4 @@
-import { CalendarRange, Gauge, TrendingDown, Zap } from 'lucide-react';
+import { CalendarRange, Gauge, TrendingUp, Zap } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import type { TabId } from '../types/wattflow';
 
@@ -12,7 +12,7 @@ const TAB_ITEMS: Array<{ id: TabId; icon: typeof Zap }> = [
   { id: 'today', icon: Zap },
   { id: 'plan', icon: CalendarRange },
   { id: 'zones', icon: Gauge },
-  { id: 'progress', icon: TrendingDown },
+  { id: 'progress', icon: TrendingUp },
 ];
 
 export function BottomNav({

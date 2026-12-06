@@ -141,7 +141,7 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+        <div className="grid grid-cols-1 items-end gap-3 min-[400px]:grid-cols-2">
           <div className="min-w-0 space-y-1">
             <label htmlFor="nc-start" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.plan.newCycleStartDateLabel}
