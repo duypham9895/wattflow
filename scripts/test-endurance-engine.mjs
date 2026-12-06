@@ -333,6 +333,63 @@ try {
   });
   assert.equal(dieselDiag.powerProfile.phenotype, 'diesel_tt');
 
+  // Binary .FIT Workout export -> FitParser round-trip verification
+  const fitWorkoutBytes = await mod.buildFitWorkoutBytes({
+    name: 'Sweet Spot L1',
+    blocks: ssL1.blocks,
+    ftpWatts: 220,
+  });
+  assert.ok(fitWorkoutBytes.byteLength > 60, 'Expected non-empty binary FIT workout payload');
+  const fitWorkoutBuf = fitWorkoutBytes.buffer.slice(
+    fitWorkoutBytes.byteOffset,
+    fitWorkoutBytes.byteOffset + fitWorkoutBytes.byteLength,
+  );
+  const { default: FitParser } = await import('fit-file-parser');
+  const parsedWorkout = await new FitParser({ force: true, mode: 'list' }).parseAsync(fitWorkoutBuf);
+  assert.equal(parsedWorkout.file_ids?.[0]?.type, 'workout');
+  assert.equal(parsedWorkout.messages?.workout?.[0]?.sport, 'cycling');
+  assert.equal(parsedWorkout.messages?.workout_step?.length, ssL1.blocks.length);
+
+  // Deduplication priority verification (.FIT > Garmin > Wahoo > Intervals > .TCX > Strava)
+  const wahooDup = { ...stravaRide, id: 'wahoo-1', source: 'wahoo', externalId: 'wahoo:1', hasPowerMeter: true, tss: 70 };
+  const garminDup = { ...stravaRide, id: 'garmin-1', source: 'garmin', externalId: 'garmin:1', hasPowerMeter: true, tss: 71 };
+  const tierDedupe = mod.deduplicateActivities([wahooDup], [garminDup]);
+  assert.equal(tierDedupe.replacedCount, 1);
+  assert.equal(tierDedupe.merged[0].source, 'garmin');
+
+  // Wellness HRV/RHR readiness escalation verification
+  const wellHistory = [];
+  for (let d = 10; d >= 1; d -= 1) {
+    wellHistory.push({
+      date: `2026-11-${String(30 - d).padStart(2, '0')}`,
+      hrvRmssd: 68,
+      restingHr: 51,
+      sleepSec: 27000,
+      source: 'intervals',
+    });
+  }
+  wellHistory.push({
+    date: todayIso,
+    hrvRmssd: 48, // -29% drop from 68 ms baseline
+    restingHr: 59, // +8 bpm spike
+    sleepSec: 19800,
+    source: 'intervals',
+  });
+  const wellDiag = mod.runRiderDiagnostics({
+    activities: [],
+    wellnessHistory: wellHistory,
+    logs: {},
+    weeks,
+    profile,
+    latestFtp: 220,
+    currentWeightKg: 74,
+    activeCycle: cycle,
+    todayIso,
+  });
+  assert.equal(wellDiag.wellness.status, 'alert');
+  assert.equal(wellDiag.readiness, 'yellow');
+  assert.ok(wellDiag.wellness.hrvDeltaPct !== null && wellDiag.wellness.hrvDeltaPct <= -20);
+
   // Expired Strava TTL purge check
   const sanitized = mod.sanitizeRideActivities([
     {

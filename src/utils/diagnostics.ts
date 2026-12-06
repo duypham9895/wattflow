@@ -5,6 +5,7 @@ import type {
   PlannedWeek,
   RideActivity,
   UserProfile,
+  WellnessEntry,
   WorkoutLog,
 } from '../types/wattflow';
 import { addDays, diffDays } from './dates';
@@ -92,6 +93,17 @@ export interface DiagnosticSummary {
     ftpCalibrationDeltaPct: number | null;
     impliedFtp92: number | null;
   };
+  wellness: {
+    latestDate: string | null;
+    latestHrv: number | null;
+    baselineHrv28d: number | null;
+    hrvDeltaPct: number | null;
+    latestRestingHr: number | null;
+    baselineRestingHr28d: number | null;
+    rhrDeltaBpm: number | null;
+    latestSleepHours: number | null;
+    status: 'good' | 'caution' | 'alert' | 'no_data';
+  };
   gaps: DiagnosticGap[];
 }
 
@@ -102,6 +114,7 @@ function isNonExpiredActivity(a: RideActivity, nowIso: string): boolean {
 
 export function runRiderDiagnostics(params: {
   activities: RideActivity[];
+  wellnessHistory?: WellnessEntry[];
   logs: Record<string, WorkoutLog>;
   weeks: PlannedWeek[];
   profile: UserProfile;
@@ -112,6 +125,7 @@ export function runRiderDiagnostics(params: {
 }): DiagnosticSummary {
   const {
     activities,
+    wellnessHistory = [],
     logs,
     weeks,
     profile,
@@ -290,6 +304,73 @@ export function runRiderDiagnostics(params: {
       latestFatigue && latestFatigue >= 4
         ? 'Recent fatigue rated 4-5/5. Hold intensity strictly or switch to steady Z2 if legs feel heavy.'
         : `Acute load is building fast (TSB ${endTsb}, ramp +${weeklyRampRate}). Keep easy days truly easy.`;
+  }
+
+  // Wellness recovery analysis (HRV RMSSD, Resting HR, Sleep duration vs 28d baseline)
+  const validWellness = [...wellnessHistory]
+    .filter((w) => w.date <= todayIso)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const latestWell = validWellness.length > 0 ? validWellness[validWellness.length - 1] : null;
+  const wellBaseStart = addDays(todayIso, -28);
+  const priorWellness = validWellness.filter(
+    (w) => w.date >= wellBaseStart && latestWell && w.date < latestWell.date,
+  );
+  const hrvSamples = priorWellness
+    .map((w) => w.hrvRmssd)
+    .filter((v): v is number => typeof v === 'number' && v > 0);
+  const rhrSamples = priorWellness
+    .map((w) => w.restingHr)
+    .filter((v): v is number => typeof v === 'number' && v > 25);
+
+  const baselineHrv28d =
+    hrvSamples.length >= 5
+      ? Number((hrvSamples.reduce((s, v) => s + v, 0) / hrvSamples.length).toFixed(1))
+      : null;
+  const baselineRestingHr28d =
+    rhrSamples.length >= 5
+      ? Math.round(rhrSamples.reduce((s, v) => s + v, 0) / rhrSamples.length)
+      : null;
+
+  const latestHrv = latestWell?.hrvRmssd ?? null;
+  const latestRestingHr = latestWell?.restingHr ?? null;
+  const latestSleepHours =
+    latestWell?.sleepSec && latestWell.sleepSec > 0
+      ? Number((latestWell.sleepSec / 3600).toFixed(1))
+      : null;
+
+  const hrvDeltaPct =
+    latestHrv !== null && baselineHrv28d !== null && baselineHrv28d > 0
+      ? Math.round(((latestHrv - baselineHrv28d) / baselineHrv28d) * 100)
+      : null;
+  const rhrDeltaBpm =
+    latestRestingHr !== null && baselineRestingHr28d !== null
+      ? latestRestingHr - baselineRestingHr28d
+      : null;
+
+  let wellnessStatus: 'good' | 'caution' | 'alert' | 'no_data' = latestWell ? 'good' : 'no_data';
+  if ((hrvDeltaPct !== null && hrvDeltaPct <= -20) || (rhrDeltaBpm !== null && rhrDeltaBpm >= 7)) {
+    wellnessStatus = 'alert';
+    if (readiness === 'yellow' || (latestFatigue !== undefined && latestFatigue >= 4)) {
+      readiness = 'red';
+    } else if (readiness === 'green') {
+      readiness = 'yellow';
+    }
+    const detailVi =
+      hrvDeltaPct !== null && hrvDeltaPct <= -20
+        ? `HRV tụt ${hrvDeltaPct}% so với nền 28 ngày`
+        : `HR nghỉ tăng +${rhrDeltaBpm} bpm so với nền 28 ngày`;
+    const detailEn =
+      hrvDeltaPct !== null && hrvDeltaPct <= -20
+        ? `HRV dropped ${hrvDeltaPct}% below 28d baseline`
+        : `Resting HR jumped +${rhrDeltaBpm} bpm over 28d baseline`;
+    readinessReasonVi = `${detailVi}. Ưu tiên đạp nhẹ Z1-Z2 hoặc ngủ hồi phục hôm nay.`;
+    readinessReasonEn = `${detailEn}. Favor easy Z1-Z2 spinning or extra sleep today.`;
+  } else if (
+    (hrvDeltaPct !== null && hrvDeltaPct <= -10) ||
+    (rhrDeltaBpm !== null && rhrDeltaBpm >= 4) ||
+    (latestSleepHours !== null && latestSleepHours < 6)
+  ) {
+    wellnessStatus = 'caution';
   }
 
   // 28-day TID
@@ -627,6 +708,17 @@ export function runRiderDiagnostics(params: {
       phenotype,
       ftpCalibrationDeltaPct,
       impliedFtp92,
+    },
+    wellness: {
+      latestDate: latestWell?.date ?? null,
+      latestHrv,
+      baselineHrv28d,
+      hrvDeltaPct,
+      latestRestingHr,
+      baselineRestingHr28d,
+      rhrDeltaBpm,
+      latestSleepHours,
+      status: wellnessStatus,
     },
     gaps: gaps.slice(0, 3),
   };

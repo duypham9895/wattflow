@@ -251,6 +251,8 @@ export function createDefaultGuestData(): WattFlowDataV2 {
     ftpHistory: [],
     weightHistory: [{ id: 'initial', date: startDate, weightKg: 70.0 }],
     activities: [],
+    wellnessHistory: [],
+    integrations: structuredClone(DEFAULT_INTEGRATIONS_STATE),
     stravaConnected: false,
     stravaLastSyncedAt: null,
   };
@@ -371,9 +373,56 @@ const VALID_ACTIVITY_SOURCES: RideActivity['source'][] = [
   'fit_file',
   'tcx_file',
   'gpx_file',
+  'intervals',
+  'wahoo',
+  'garmin',
   'strava',
   'manual',
 ];
+
+export const DEFAULT_INTEGRATIONS_STATE: NonNullable<WattFlowDataV2['integrations']> = {
+  intervals: {
+    connected: false,
+    authMode: null,
+    externalAthleteId: null,
+    lastSyncedAt: null,
+    oauthEnabled: false,
+  },
+  wahoo: {
+    connected: false,
+    authMode: null,
+    externalAthleteId: null,
+    lastSyncedAt: null,
+    oauthEnabled: false,
+  },
+  garmin: {
+    connected: false,
+    authMode: null,
+    externalAthleteId: null,
+    lastSyncedAt: null,
+    oauthEnabled: false,
+  },
+};
+
+export function sanitizeWellnessHistory(raw: unknown): NonNullable<WattFlowDataV2['wellnessHistory']> {
+  if (!Array.isArray(raw)) return [];
+  const out: NonNullable<WattFlowDataV2['wellnessHistory']> = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const w = item as Record<string, unknown>;
+    if (!isIsoDate(w.date)) continue;
+    out.push({
+      date: w.date,
+      restingHr: typeof w.restingHr === 'number' ? Math.round(w.restingHr) : null,
+      hrvRmssd: typeof w.hrvRmssd === 'number' ? Number(w.hrvRmssd.toFixed(1)) : null,
+      sleepSec: typeof w.sleepSec === 'number' ? Math.round(w.sleepSec) : null,
+      sleepScore: typeof w.sleepScore === 'number' ? Math.round(w.sleepScore) : null,
+      readinessScore: typeof w.readinessScore === 'number' ? Math.round(w.readinessScore) : null,
+      source: w.source === 'garmin' || w.source === 'manual' ? w.source : 'intervals',
+    });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
 
 export function sanitizeRideActivities(raw: unknown): RideActivity[] {
   if (!Array.isArray(raw)) return [];
@@ -553,6 +602,21 @@ export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
     ftpHistory: Array.isArray(obj.ftpHistory) ? obj.ftpHistory : [],
     weightHistory: Array.isArray(obj.weightHistory) ? obj.weightHistory : [],
     activities: sanitizeRideActivities(obj.activities),
+    wellnessHistory: sanitizeWellnessHistory(obj.wellnessHistory),
+    integrations: {
+      intervals: {
+        ...DEFAULT_INTEGRATIONS_STATE.intervals,
+        ...(obj.integrations?.intervals ?? {}),
+      },
+      wahoo: {
+        ...DEFAULT_INTEGRATIONS_STATE.wahoo,
+        ...(obj.integrations?.wahoo ?? {}),
+      },
+      garmin: {
+        ...DEFAULT_INTEGRATIONS_STATE.garmin,
+        ...(obj.integrations?.garmin ?? {}),
+      },
+    },
     stravaConnected: Boolean(obj.stravaConnected),
     stravaLastSyncedAt:
       typeof obj.stravaLastSyncedAt === 'string' ? obj.stravaLastSyncedAt : null,

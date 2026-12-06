@@ -15,6 +15,8 @@ import {
   generateCycle,
   makeLogKey,
 } from '../data/cycleGenerator';
+import { en } from '../i18n/en';
+import { vi } from '../i18n/vi';
 import { clearPersistedUiState } from '../lib/router';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { clearPersistedTimer } from '../lib/timerStorage';
@@ -24,6 +26,7 @@ import type {
   DayKey,
   DayOfWeekIndex,
   FtpEntry,
+  IntegrationsState,
   Language,
   PlannedDay,
   PlannedWeek,
@@ -32,6 +35,7 @@ import type {
   UserProfile,
   WattFlowDataV2,
   WeightEntry,
+  WellnessEntry,
   WorkoutLog,
 } from '../types/wattflow';
 import { getTodayVN } from '../utils/dates';
@@ -41,11 +45,13 @@ import {
   computePowerTss,
   deduplicateActivities,
 } from '../utils/rideAnalytics';
+import { buildZwoContent } from '../utils/workoutExport';
 import {
   clearCloudCacheMeta,
   clearLocalUserData,
   createCycleRecord,
   createDefaultGuestData,
+  DEFAULT_INTEGRATIONS_STATE,
   DEFAULT_TRAINING_PREFS,
   GUEST_FLAG_KEY,
   hasCachedSupabaseSessionHint,
@@ -54,6 +60,7 @@ import {
   parseTrainingPrefs,
   sanitizeRideActivities,
   sanitizeV2Data,
+  sanitizeWellnessHistory,
   serializeTrainingPrefs,
   VALID_CYCLE_TYPES,
   V2_STORAGE_KEY,
@@ -140,12 +147,22 @@ export function hasDayActivity(log?: WorkoutLog): boolean {
   );
 }
 
+export type CloudProviderId = 'intervals' | 'wahoo' | 'garmin';
+
+export interface ProviderToastState {
+  provider: CloudProviderId | 'strava';
+  status: 'connected' | 'error';
+}
+
 interface BootstrapResponse {
   profile: Record<string, unknown>;
   cycles: Array<Record<string, unknown>>;
   workoutLogs: Array<Record<string, unknown>>;
   weightLogs: Array<Record<string, unknown>>;
   ftpLogs: Array<Record<string, unknown>>;
+  rideActivities?: Array<Record<string, unknown>>;
+  wellnessLogs?: Array<Record<string, unknown>>;
+  integrations?: Partial<IntegrationsState>;
   stravaConnected: boolean;
   stravaLastSyncedAt: string | null;
 }
@@ -169,6 +186,7 @@ interface WattFlowContextValue {
   weeklyStreak: number;
   diagnostics: DiagnosticSummary;
   stravaToast: string | null;
+  providerToast: ProviderToastState | null;
   enterGuestMode: () => void;
   openAuthGate: () => void;
   clearAuthError: () => void;
@@ -202,6 +220,19 @@ interface WattFlowContextValue {
   updateProfile: (patch: Partial<UserProfile>) => void;
   connectStrava: () => Promise<{ ok: boolean; error?: string }>;
   syncStravaNow: () => Promise<{ ok: boolean; syncedCount?: number; error?: string }>;
+  connectIntervals: (
+    personalToken: string,
+    athleteId?: string,
+  ) => Promise<{ ok: boolean; athleteName?: string; error?: string }>;
+  startProviderOAuth: (provider: CloudProviderId) => Promise<{ ok: boolean; error?: string }>;
+  syncProviderNow: (
+    provider: 'intervals' | 'wahoo',
+  ) => Promise<{ ok: boolean; syncedActivities?: number; syncedWellness?: number; error?: string }>;
+  pushPlanToProvider: (
+    provider: CloudProviderId,
+    daysAhead?: number,
+  ) => Promise<{ ok: boolean; pushedCount?: number; error?: string }>;
+  disconnectProvider: (provider: CloudProviderId) => Promise<{ ok: boolean; error?: string }>;
   importRideActivities: (incoming: RideActivity[]) => {
     addedCount: number;
     replacedCount: number;
@@ -209,6 +240,7 @@ interface WattFlowContextValue {
   };
   deleteRideActivity: (id: string) => void;
   clearStravaToast: () => void;
+  clearProviderToast: () => void;
   exportBackupJson: (lang: Language) => void;
   importBackupJson: (rawText: string) => { ok: true; lang?: Language } | { ok: false };
   resetAllData: () => void;
@@ -248,6 +280,77 @@ function readLocalActivitiesFallback(targetEmail?: string): RideActivity[] {
   } catch {
     return [];
   }
+}
+
+function mapDbRideActivityRow(row: Record<string, unknown>): RideActivity | null {
+  if (!row || typeof row.id !== 'string' || typeof row.workout_date !== 'string') return null;
+  const source = String(row.source || 'fit_file') as RideActivity['source'];
+  return {
+    id: row.id,
+    source,
+    externalId: typeof row.external_id === 'string' ? row.external_id : undefined,
+    name: typeof row.name === 'string' ? row.name : 'Ride',
+    startTimeIso:
+      typeof row.start_time_iso === 'string' ? row.start_time_iso : `${row.workout_date}T06:00:00Z`,
+    workoutDate: row.workout_date,
+    isIndoor: Boolean(row.is_indoor),
+    durationSec: Number(row.duration_sec) || 0,
+    movingSec: Number(row.moving_sec) || 0,
+    distanceKm: row.distance_km != null ? Number(row.distance_km) : null,
+    elevationGainM: row.elevation_gain_m != null ? Number(row.elevation_gain_m) : null,
+    avgWatts: row.avg_watts != null ? Number(row.avg_watts) : null,
+    normalizedPower: row.normalized_power != null ? Number(row.normalized_power) : null,
+    maxWatts: row.max_watts != null ? Number(row.max_watts) : null,
+    hasPowerMeter: Boolean(row.has_power_meter),
+    kilojoules: row.kilojoules != null ? Number(row.kilojoules) : null,
+    avgHr: row.avg_hr != null ? Number(row.avg_hr) : null,
+    maxHr: row.max_hr != null ? Number(row.max_hr) : null,
+    avgCadence: row.avg_cadence != null ? Number(row.avg_cadence) : null,
+    tss: row.tss != null ? Number(row.tss) : null,
+    tssSource:
+      row.tss_source === 'power' || row.tss_source === 'hr_trimp' || row.tss_source === 'srpe'
+        ? row.tss_source
+        : 'estimated',
+    intensityFactor: row.intensity_factor != null ? Number(row.intensity_factor) : null,
+    variabilityIndex: row.variability_index != null ? Number(row.variability_index) : null,
+    efficiencyFactor: row.efficiency_factor != null ? Number(row.efficiency_factor) : null,
+    aerobicDecouplingPct:
+      row.aerobic_decoupling_pct != null ? Number(row.aerobic_decoupling_pct) : null,
+    peaks:
+      row.peaks_json && typeof row.peaks_json === 'object'
+        ? (row.peaks_json as RideActivity['peaks'])
+        : undefined,
+    powerZoneSec:
+      row.power_zone_sec_json && typeof row.power_zone_sec_json === 'object'
+        ? (row.power_zone_sec_json as RideActivity['powerZoneSec'])
+        : undefined,
+    physZoneSec:
+      row.phys_zone_sec_json && typeof row.phys_zone_sec_json === 'object'
+        ? (row.phys_zone_sec_json as RideActivity['physZoneSec'])
+        : undefined,
+  };
+}
+
+function mapDbWellnessRow(row: Record<string, unknown>): WellnessEntry | null {
+  if (!row || typeof row.log_date !== 'string') return null;
+  return {
+    date: row.log_date,
+    restingHr: row.resting_hr != null ? Number(row.resting_hr) : null,
+    hrvRmssd: row.hrv_rmssd != null ? Number(row.hrv_rmssd) : null,
+    sleepSec: row.sleep_sec != null ? Number(row.sleep_sec) : null,
+    sleepScore: row.sleep_score != null ? Number(row.sleep_score) : null,
+    readinessScore: row.readiness_score != null ? Number(row.readiness_score) : null,
+    source: row.source === 'garmin' || row.source === 'manual' ? row.source : 'intervals',
+  };
+}
+
+function mapBootstrapIntegrations(raw: unknown): IntegrationsState {
+  const obj = raw && typeof raw === 'object' ? (raw as Partial<IntegrationsState>) : {};
+  return {
+    intervals: { ...DEFAULT_INTEGRATIONS_STATE.intervals, ...(obj.intervals ?? {}) },
+    wahoo: { ...DEFAULT_INTEGRATIONS_STATE.wahoo, ...(obj.wahoo ?? {}) },
+    garmin: { ...DEFAULT_INTEGRATIONS_STATE.garmin, ...(obj.garmin ?? {}) },
+  };
 }
 
 function mapBootstrapToV2(
@@ -375,10 +478,22 @@ function mapBootstrapToV2(
     labelKey: 'custom',
   }));
 
-  const preservedActivities = sanitizeRideActivities(
+  const localActs = sanitizeRideActivities(
     prevActivities && prevActivities.length > 0
       ? prevActivities
       : readLocalActivitiesFallback(resolvedEmail),
+  );
+  const cloudActs = sanitizeRideActivities(
+    (res.rideActivities ?? [])
+      .map((r) => mapDbRideActivityRow(r))
+      .filter((r): r is RideActivity => r !== null),
+  );
+  const mergedActivities = deduplicateActivities(localActs, cloudActs).merged;
+
+  const cloudWellness = sanitizeWellnessHistory(
+    (res.wellnessLogs ?? [])
+      .map((w) => mapDbWellnessRow(w))
+      .filter((w): w is WellnessEntry => w !== null),
   );
 
   return {
@@ -389,7 +504,9 @@ function mapBootstrapToV2(
     logs,
     ftpHistory,
     weightHistory,
-    activities: preservedActivities,
+    activities: mergedActivities,
+    wellnessHistory: cloudWellness,
+    integrations: mapBootstrapIntegrations(res.integrations),
     stravaConnected: Boolean(res.stravaConnected),
     stravaLastSyncedAt: res.stravaLastSyncedAt ?? null,
   };
@@ -438,6 +555,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   const [syncing, setSyncing] = useState<boolean>(false);
   const [todayIso, setTodayIso] = useState<string>(getTodayVN);
   const [stravaToast, setStravaToast] = useState<string | null>(null);
+  const [providerToast, setProviderToast] = useState<ProviderToastState | null>(null);
 
   const bootstrappedUserIdRef = useRef<string | null>(null);
   const bootstrapInFlightUserIdRef = useRef<string | null>(null);
@@ -488,16 +606,41 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     }
   }, [data, authMode]);
 
-  // Detect Strava OAuth return query parameter and normalize to /progress/settings
+  // Detect Strava / Cloud Provider OAuth return query parameter and normalize to /progress/settings
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const status = params.get('strava');
-    if (status === 'connected' || status === 'error') {
-      if (status === 'connected') {
+    let handled = false;
+    const stravaStatus = params.get('strava');
+    if (stravaStatus === 'connected' || stravaStatus === 'error') {
+      if (stravaStatus === 'connected') {
         setData((prev) => ({ ...prev, stravaConnected: true }));
       }
-      setStravaToast(status);
+      setStravaToast(stravaStatus);
+      setProviderToast({ provider: 'strava', status: stravaStatus });
       params.delete('strava');
+      handled = true;
+    }
+    for (const pid of ['intervals', 'wahoo', 'garmin'] as const) {
+      const val = params.get(pid);
+      if (val === 'connected' || val === 'error') {
+        if (val === 'connected') {
+          setData((prev) => ({
+            ...prev,
+            integrations: {
+              ...(prev.integrations ?? DEFAULT_INTEGRATIONS_STATE),
+              [pid]: {
+                ...(prev.integrations?.[pid] ?? DEFAULT_INTEGRATIONS_STATE[pid]),
+                connected: true,
+              },
+            },
+          }));
+        }
+        setProviderToast({ provider: pid, status: val });
+        params.delete(pid);
+        handled = true;
+      }
+    }
+    if (handled) {
       const cleanUrl =
         '/progress/settings' +
         (params.toString() ? `?${params.toString()}` : '');
@@ -612,6 +755,11 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         } else {
           setData((prev) => ({
             ...prev,
+            integrations: mapped.integrations,
+            wellnessHistory:
+              (mapped.wellnessHistory?.length ?? 0) > 0
+                ? mapped.wellnessHistory
+                : prev.wellnessHistory,
             stravaConnected: mapped.stravaConnected,
             stravaLastSyncedAt: mapped.stravaLastSyncedAt,
           }));
@@ -883,6 +1031,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     () =>
       runRiderDiagnostics({
         activities: data.activities ?? [],
+        wellnessHistory: data.wellnessHistory ?? [],
         logs: data.logs,
         weeks,
         profile: data.profile,
@@ -893,6 +1042,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       }),
     [
       data.activities,
+      data.wellnessHistory,
       data.logs,
       weeks,
       data.profile,
@@ -1707,6 +1857,254 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
   const clearStravaToast = useCallback(() => setStravaToast(null), []);
+  const clearProviderToast = useCallback(() => setProviderToast(null), []);
+
+  const connectIntervals = useCallback(
+    async (personalToken: string, athleteId?: string) => {
+      const token = session?.access_token ?? sessionRef.current?.access_token;
+      if (!token) return { ok: false, error: 'not_signed_in' };
+      try {
+        const resp = await fetch('/api/intervals?action=connect', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ personalToken, athleteId }),
+        });
+        const json = (await resp.json().catch(() => ({}))) as {
+          connected?: boolean;
+          authMode?: 'personal_token' | 'oauth2';
+          externalAthleteId?: string;
+          athleteName?: string;
+          error?: string;
+        };
+        if (!resp.ok || !json.connected) {
+          return { ok: false, error: json.error || 'connect_failed' };
+        }
+        setData((prev) => ({
+          ...prev,
+          integrations: {
+            ...(prev.integrations ?? DEFAULT_INTEGRATIONS_STATE),
+            intervals: {
+              ...(prev.integrations?.intervals ?? DEFAULT_INTEGRATIONS_STATE.intervals),
+              connected: true,
+              authMode: json.authMode ?? 'personal_token',
+              externalAthleteId: json.externalAthleteId ?? (athleteId || '0'),
+            },
+          },
+        }));
+        return { ok: true, athleteName: json.athleteName };
+      } catch {
+        return { ok: false, error: 'network_error' };
+      }
+    },
+    [session],
+  );
+
+  const startProviderOAuth = useCallback(
+    async (provider: CloudProviderId) => {
+      const token = session?.access_token ?? sessionRef.current?.access_token;
+      if (!token) return { ok: false, error: 'not_signed_in' };
+      const endpoint =
+        provider === 'intervals'
+          ? '/api/intervals?action=oauth-start'
+          : `/api/${provider}?action=auth`;
+      try {
+        const resp = await fetch(endpoint, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const json = (await resp.json().catch(() => ({}))) as { url?: string; error?: string };
+        if (!resp.ok || !json.url) {
+          return { ok: false, error: json.error || 'oauth_unavailable' };
+        }
+        window.location.href = json.url;
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'network_error' };
+      }
+    },
+    [session],
+  );
+
+  const syncProviderNow = useCallback(
+    async (provider: 'intervals' | 'wahoo') => {
+      const token = session?.access_token ?? sessionRef.current?.access_token;
+      if (!token) return { ok: false, error: 'not_signed_in' };
+      try {
+        const resp = await fetch(`/api/${provider}?action=sync`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const json = (await resp.json().catch(() => ({}))) as {
+          syncedActivities?: number;
+          syncedWellness?: number;
+          lastSyncedAt?: string;
+          rideActivities?: Array<Record<string, unknown>>;
+          wellnessLogs?: Array<Record<string, unknown>>;
+          error?: string;
+        };
+        if (!resp.ok) return { ok: false, error: json.error || 'sync_failed' };
+
+        const incomingActs = sanitizeRideActivities(
+          (json.rideActivities ?? [])
+            .map((r) => mapDbRideActivityRow(r))
+            .filter((r): r is RideActivity => r !== null),
+        );
+        const incomingWell = sanitizeWellnessHistory(
+          (json.wellnessLogs ?? [])
+            .map((w) => mapDbWellnessRow(w))
+            .filter((w): w is WellnessEntry => w !== null),
+        );
+
+        setData((prev) => {
+          const mergedActs = deduplicateActivities(
+            sanitizeRideActivities(prev.activities ?? []),
+            incomingActs,
+          ).merged;
+          const wellMap = new Map<string, WellnessEntry>();
+          for (const w of prev.wellnessHistory ?? []) wellMap.set(w.date, w);
+          for (const w of incomingWell) wellMap.set(w.date, w);
+          const mergedWell = Array.from(wellMap.values()).sort((a, b) =>
+            a.date.localeCompare(b.date),
+          );
+          return {
+            ...prev,
+            activities: mergedActs,
+            wellnessHistory: mergedWell,
+            integrations: {
+              ...(prev.integrations ?? DEFAULT_INTEGRATIONS_STATE),
+              [provider]: {
+                ...(prev.integrations?.[provider] ?? DEFAULT_INTEGRATIONS_STATE[provider]),
+                connected: true,
+                lastSyncedAt: json.lastSyncedAt ?? new Date().toISOString(),
+              },
+            },
+          };
+        });
+        return {
+          ok: true,
+          syncedActivities: json.syncedActivities ?? 0,
+          syncedWellness: json.syncedWellness ?? 0,
+        };
+      } catch {
+        return { ok: false, error: 'network_error' };
+      }
+    },
+    [session],
+  );
+
+  const pushPlanToProvider = useCallback(
+    async (provider: CloudProviderId, daysAhead = 14) => {
+      const token = session?.access_token ?? sessionRef.current?.access_token;
+      if (!token) return { ok: false, error: 'not_signed_in' };
+
+      const cutoffDate = new Date(Date.parse(`${todayIso}T00:00:00Z`) + daysAhead * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      const dict = data.profile.preferredLang === 'en' ? en : vi;
+      const upcoming = weeks
+        .flatMap((w) => w.days)
+        .filter((d) => d.type !== 'rest' && d.date >= todayIso && d.date <= cutoffDate)
+        .slice(0, 21)
+        .map((d) => {
+          const wCopy = dict.workouts[d.archetype];
+          const blocks = d.plannedBlocks ?? [];
+          return {
+            date: d.date,
+            name: wCopy.title,
+            description: `${wCopy.coachTip}${d.indoorInstruction ? ` (${d.indoorInstruction})` : ''}`,
+            isIndoor: d.type === 'indoor',
+            durationMin: d.durationMin,
+            blocks: blocks.map((b) => ({
+              kind: b.kind,
+              durationSec: b.durationSec,
+              powerPctLow: b.powerPctLow,
+              powerPctHigh: b.powerPctHigh,
+              cadenceRpm: b.cadenceRpm,
+            })),
+            zwoXml:
+              blocks.length > 0
+                ? buildZwoContent({
+                    name: wCopy.title,
+                    description: wCopy.coachTip,
+                    blocks,
+                  })
+                : undefined,
+          };
+        });
+
+      if (upcoming.length === 0) {
+        return { ok: false, error: 'no_upcoming_workouts' };
+      }
+
+      try {
+        const resp = await fetch(`/api/${provider}?action=push-plan`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            cycleId: activeCycle.id,
+            workouts: upcoming,
+          }),
+        });
+        const json = (await resp.json().catch(() => ({}))) as {
+          pushedCount?: number;
+          lastSyncedAt?: string;
+          error?: string;
+        };
+        if (!resp.ok) return { ok: false, error: json.error || 'push_failed' };
+
+        setData((prev) => ({
+          ...prev,
+          integrations: {
+            ...(prev.integrations ?? DEFAULT_INTEGRATIONS_STATE),
+            [provider]: {
+              ...(prev.integrations?.[provider] ?? DEFAULT_INTEGRATIONS_STATE[provider]),
+              lastSyncedAt: json.lastSyncedAt ?? new Date().toISOString(),
+            },
+          },
+        }));
+        return { ok: true, pushedCount: json.pushedCount ?? upcoming.length };
+      } catch {
+        return { ok: false, error: 'network_error' };
+      }
+    },
+    [session, todayIso, weeks, activeCycle.id, data.profile.preferredLang],
+  );
+
+  const disconnectProvider = useCallback(
+    async (provider: CloudProviderId) => {
+      const token = session?.access_token ?? sessionRef.current?.access_token;
+      if (!token) return { ok: false, error: 'not_signed_in' };
+      try {
+        const resp = await fetch(`/api/${provider}?action=disconnect`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!resp.ok) return { ok: false, error: 'disconnect_failed' };
+        setData((prev) => ({
+          ...prev,
+          integrations: {
+            ...(prev.integrations ?? DEFAULT_INTEGRATIONS_STATE),
+            [provider]: {
+              ...(prev.integrations?.[provider] ?? DEFAULT_INTEGRATIONS_STATE[provider]),
+              connected: false,
+              authMode: null,
+              externalAthleteId: null,
+              lastSyncedAt: null,
+            },
+          },
+        }));
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'network_error' };
+      }
+    },
+    [session],
+  );
 
   const importRideActivities = useCallback(
     (incoming: RideActivity[]) => {
@@ -1806,6 +2204,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
                 power_zone_sec_json: a.powerZoneSec ?? null,
                 phys_zone_sec_json: a.physZoneSec ?? null,
               })),
+              { onConflict: 'user_id,source,external_id' },
             )
             .then(() => {}, () => {});
         }
@@ -1898,6 +2297,8 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       await client.from('cycles').delete().eq('user_id', userId);
       await client.from('weight_logs').delete().eq('user_id', userId);
       await client.from('ftp_logs').delete().eq('user_id', userId);
+      await client.from('ride_activities').delete().eq('user_id', userId).then(() => {}, () => {});
+      await client.from('wellness_logs').delete().eq('user_id', userId).then(() => {}, () => {});
       const { error: resetPrefErr } = await client
         .from('profiles')
         .update({ onboarded: false, training_prefs_json: {} })
@@ -1928,6 +2329,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       weeklyStreak,
       diagnostics,
       stravaToast,
+      providerToast,
       enterGuestMode,
       openAuthGate,
       clearAuthError,
@@ -1949,9 +2351,15 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       updateProfile,
       connectStrava,
       syncStravaNow,
+      connectIntervals,
+      startProviderOAuth,
+      syncProviderNow,
+      pushPlanToProvider,
+      disconnectProvider,
       importRideActivities,
       deleteRideActivity,
       clearStravaToast,
+      clearProviderToast,
       exportBackupJson,
       importBackupJson,
       resetAllData,
@@ -1975,6 +2383,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       weeklyStreak,
       diagnostics,
       stravaToast,
+      providerToast,
       enterGuestMode,
       openAuthGate,
       clearAuthError,
@@ -1996,9 +2405,15 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       updateProfile,
       connectStrava,
       syncStravaNow,
+      connectIntervals,
+      startProviderOAuth,
+      syncProviderNow,
+      pushPlanToProvider,
+      disconnectProvider,
       importRideActivities,
       deleteRideActivity,
       clearStravaToast,
+      clearProviderToast,
       exportBackupJson,
       importBackupJson,
       resetAllData,

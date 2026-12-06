@@ -55,6 +55,7 @@ import {
 import { parseRideFile } from '../utils/fitImporter';
 import { calcAgeFromBirthYear, calcWPerKg } from '../utils/physiology';
 import { detectPlatformEnv } from '../utils/platform';
+import { CloudSyncSettings } from './CloudSyncSettings';
 import { ShareCardModal } from './ShareCardModal';
 
 const ALL_DAYS: DayOfWeekIndex[] = [1, 2, 3, 4, 5, 6, 7];
@@ -548,6 +549,71 @@ export function ProgressTab({
         {diagnostics.weeklyHoursLast28d}{' '}
         {lang === 'vi' ? 'giờ/tuần' : 'h/wk'}
       </p>
+
+      {diagnostics.wellness.status !== 'no_data' && (
+        <div className="space-y-1.5 border-t border-[var(--rule)] pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[13px] font-semibold text-[var(--text-secondary)]">
+              {t.progress.wellnessTitle}
+            </span>
+            {diagnostics.wellness.latestDate && (
+              <span className="tabular-nums text-[13px] text-[var(--text-muted)]">
+                {formatDateShort(diagnostics.wellness.latestDate, lang)}
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-3 gap-2 pt-0.5 [&>div]:min-w-0">
+            <div>
+              <span className="block text-[13px] text-[var(--text-muted)]">
+                {t.progress.wellnessHrvLabel}
+              </span>
+              <span
+                className={`tabular-nums text-base font-bold ${
+                  diagnostics.wellness.status === 'alert'
+                    ? 'text-[var(--danger)]'
+                    : diagnostics.wellness.status === 'caution'
+                      ? 'text-[var(--amber-text)]'
+                      : 'text-[var(--text-primary)]'
+                }`}
+              >
+                {diagnostics.wellness.latestHrv !== null ? `${diagnostics.wellness.latestHrv} ms` : '--'}
+              </span>
+              {diagnostics.wellness.hrvDeltaPct !== null && (
+                <span className="tabular-nums block text-[12px] text-[var(--text-muted)]">
+                  {diagnostics.wellness.hrvDeltaPct > 0 ? '+' : ''}
+                  {diagnostics.wellness.hrvDeltaPct}% ({t.progress.wellnessBaselineUnit})
+                </span>
+              )}
+            </div>
+            <div>
+              <span className="block text-[13px] text-[var(--text-muted)]">
+                {t.progress.wellnessRhrLabel}
+              </span>
+              <span className="tabular-nums text-base font-bold text-[var(--text-primary)]">
+                {diagnostics.wellness.latestRestingHr !== null
+                  ? `${diagnostics.wellness.latestRestingHr} bpm`
+                  : '--'}
+              </span>
+              {diagnostics.wellness.rhrDeltaBpm !== null && (
+                <span className="tabular-nums block text-[12px] text-[var(--text-muted)]">
+                  {diagnostics.wellness.rhrDeltaBpm > 0 ? '+' : ''}
+                  {diagnostics.wellness.rhrDeltaBpm} bpm ({t.progress.wellnessBaselineUnit})
+                </span>
+              )}
+            </div>
+            <div>
+              <span className="block text-[13px] text-[var(--text-muted)]">
+                {t.progress.wellnessSleepLabel}
+              </span>
+              <span className="tabular-nums text-base font-bold text-[var(--text-primary)]">
+                {diagnostics.wellness.latestSleepHours !== null
+                  ? `${diagnostics.wellness.latestSleepHours}h`
+                  : '--'}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]">
         {diagnostics.gaps.map((gap) => {
@@ -1370,12 +1436,9 @@ export function ProgressTab({
           <p>{t.progress.fitGuideMagene}</p>
           <p>{t.progress.fitGuidePlatforms}</p>
         </div>
-
-        <div className="border-l-2 border-[var(--indoor)] pl-3 py-0.5 text-[13px] text-[var(--text-secondary)]">
-          <strong className="text-[var(--indoor-text)]">{t.progress.upcomingSyncTitle}: </strong>
-          {t.progress.upcomingSyncBody}
-        </div>
       </section>
+
+      <CloudSyncSettings />
 
       {/* Strava Sync Card */}
       <section className="space-y-3 border-b border-[var(--rule)] pb-5">

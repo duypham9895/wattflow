@@ -19,18 +19,18 @@ gantt
 
     section M1 Phase 2 Adaptive Load & Strava
     Supabase Profile Prefs Migration (#19)     :active, m1d, 2026-12-07, 2026-12-10
-    Session/Weekly TSS, IF & Ramp Rate (#16)   :active, m1a, 2026-12-07, 2026-12-11
+    Session/Weekly TSS, IF & Ramp Rate (#16)   :done, m1a, 2026-12-06, 2026-12-07
     Strava 42-60d CTL/ATL/TSB & kJ Burn (#17)  :m1b, 2026-12-10, 2026-12-16
-    Adaptive Yellow/Red Readiness Rules (#18)  :m1c, 2026-12-14, 2026-12-20
+    Adaptive Yellow/Red Readiness Rules (#18)  :done, m1c, 2026-12-06, 2026-12-07
 
     section M2 Workout Blocks & Progression
-    WorkoutBlock[] & SessionTimer Cues (#20)   :m2a, 2026-12-21, 2026-12-25
-    Sweet Spot TiZ Ladder L1-L5 (#21)          :m2b, 2026-12-24, 2026-12-28
-    Threshold Over-Unders & VO2max (#22)       :m2c, 2026-12-27, 2026-12-31
+    WorkoutBlock[] & SessionTimer Cues (#20)   :done, m2a, 2026-12-06, 2026-12-07
+    Sweet Spot TiZ Ladder L1-L5 (#21)          :done, m2b, 2026-12-06, 2026-12-07
+    Threshold Over-Unders & VO2max (#22)       :done, m2c, 2026-12-06, 2026-12-07
     Selectable FTP Test Protocols (#23)        :m2d, 2026-12-30, 2027-01-03
 
     section M3 Physiology & Periodized Fueling
-    Complete 7 Power Zones + Copy Fix (#24)    :m3a, 2027-01-04, 2027-01-08
+    Complete 7 Power Zones + Copy Fix (#24)    :done, m3a, 2026-12-06, 2026-12-07
     Periodized Daily Fueling (#25)             :m3b, 2027-01-07, 2027-01-12
     On-Bike Carbs & Heat Derating (#26)        :m3c, 2027-01-11, 2027-01-17
 
@@ -43,13 +43,13 @@ gantt
 
     section M5 Strength, Mobility & Exports
     Off-Bike Strength & Mobility (#32)         :m5a, 2027-02-08, 2027-02-14
-    One-Tap .zwo / .erg / .mrc Export (#33)    :active, m5b, 2026-12-06, 2026-12-07
+    One-Tap .zwo / .erg / .fit Export (#33)    :done, m5b, 2026-12-06, 2026-12-07
 
     section M6 Sync Hub & Diagnostic Coach
-    Endurance 12W, .FIT & 5-Axis Coach (#38)   :active, m6a, 2026-12-06, 2026-12-07
-    Apply Supabase Migration (#39)             :m6b, 2026-12-07, 2026-12-10
-    Intervals.icu OAuth 2-Way Hub (#40)        :m6c, 2027-02-15, 2027-02-22
-    Garmin Starter & Wahoo Cloud API (#41)     :m6d, 2027-02-21, 2027-02-28
+    Endurance 12W, .FIT & 5-Axis Coach (#38)   :done, m6a, 2026-12-06, 2026-12-07
+    Apply Supabase Migration (#39)             :done, m6b, 2026-12-06, 2026-12-07
+    Intervals.icu OAuth 2-Way Hub (#40)        :done, m6c, 2026-12-06, 2026-12-07
+    Garmin Starter & Wahoo Cloud API (#41)     :active, m6d, 2026-12-06, 2027-02-28
 ```
 
 ---
@@ -74,14 +74,14 @@ gantt
 |---|---|---|---|---|---|
 | M0 | [#15 Core PWA, Design System, Auth & Phase 1 Plan Engine](https://github.com/duypham9895/wattflow/issues/15) | `PR #1–#14` | `2026-12-06` | `2026-12-06` | Closed |
 | M1 | [#19 Apply Supabase migration `20261206_profile_training_prefs.sql`](https://github.com/duypham9895/wattflow/issues/19) | Ops · DB | `2026-12-07` | `2026-12-10` | Open |
-| M1 | [#16 Estimate session/weekly TSS & IF + Ramp Rate](https://github.com/duypham9895/wattflow/issues/16) | `D06` · P5 | `2026-12-07` | `2026-12-11` | Open |
+| M1 | [#16 Estimate session/weekly TSS & IF + Ramp Rate](https://github.com/duypham9895/wattflow/issues/16) | `D06` · P5 | `2026-12-06` | `2026-12-07` | Closed (PR #42) |
 | M1 | [#17 Expand Strava sync (7d transient per Policy + .FIT/Intervals for 42-60d)](https://github.com/duypham9895/wattflow/issues/17) | Phase 2 · P5 | `2026-12-10` | `2026-12-16` | Open (Policy Adjusted) |
-| M1 | [#18 Adaptive Yellow/Red readiness rules from fatigue & missed rides](https://github.com/duypham9895/wattflow/issues/18) | `D07` · P5 | `2026-12-14` | `2026-12-20` | Open |
-| M2 | [#20 Structured `WorkoutBlock[]`, power bar & `SessionTimer` cues](https://github.com/duypham9895/wattflow/issues/20) | `D02` · P2 | `2026-12-21` | `2026-12-25` | Open |
-| M2 | [#21 Sweet Spot weekly TiZ progression ladder (`L1..L5`)](https://github.com/duypham9895/wattflow/issues/21) | `D03` · P2 | `2026-12-24` | `2026-12-28` | Open |
-| M2 | [#22 Threshold Over-Unders & VO2max interval variety](https://github.com/duypham9895/wattflow/issues/22) | `D04` · P2 | `2026-12-27` | `2026-12-31` | Open |
+| M1 | [#18 Adaptive Yellow/Red readiness rules from fatigue & missed rides](https://github.com/duypham9895/wattflow/issues/18) | `D07` · P5 | `2026-12-06` | `2026-12-07` | Closed (PR #42) |
+| M2 | [#20 Structured `WorkoutBlock[]`, power bar & `SessionTimer` cues](https://github.com/duypham9895/wattflow/issues/20) | `D02` · P2 | `2026-12-06` | `2026-12-07` | Closed (PR #42) |
+| M2 | [#21 Sweet Spot weekly TiZ progression ladder (`L1..L5`)](https://github.com/duypham9895/wattflow/issues/21) | `D03` · P2 | `2026-12-06` | `2026-12-07` | Closed (PR #42) |
+| M2 | [#22 Threshold Over-Unders & VO2max interval variety](https://github.com/duypham9895/wattflow/issues/22) | `D04` · P2 | `2026-12-06` | `2026-12-07` | Closed (PR #42) |
 | M2 | [#23 Selectable FTP test protocols (Ramp vs 20m vs Empirical)](https://github.com/duypham9895/wattflow/issues/23) | `D05` · P4 | `2026-12-30` | `2027-01-03` | Open |
-| M3 | [#24 Complete Coggan 7 Power Zones & fix `recovery_sun` copy](https://github.com/duypham9895/wattflow/issues/24) | `D01` · P4 | `2027-01-04` | `2027-01-08` | Open |
+| M3 | [#24 Complete Coggan 7 Power Zones & fix `recovery_sun` copy](https://github.com/duypham9895/wattflow/issues/24) | `D01` · P4 | `2026-12-06` | `2026-12-07` | Closed (PR #42) |
 | M3 | [#25 Periodized daily fueling (Rest / Z2 / Intensity / Long)](https://github.com/duypham9895/wattflow/issues/25) | `D08` · P6 | `2027-01-07` | `2027-01-12` | Open |
 | M3 | [#26 On-bike carb/electrolyte calculator & heat/humidity derating](https://github.com/duypham9895/wattflow/issues/26) | `D09` · P6 | `2027-01-11` | `2027-01-17` | Open |
 | M4 | [#27 Intensity distribution selector (Polarized / Pyramidal / SST)](https://github.com/duypham9895/wattflow/issues/27) | `D10` · P1 | `2027-01-18` | `2027-01-23` | Open |
@@ -90,11 +90,11 @@ gantt
 | M4 | [#30 Fast Group Ride & 4-Week Return-to-Ride plan](https://github.com/duypham9895/wattflow/issues/30) | `D13` · P3 | `2027-01-30` | `2027-02-04` | Open |
 | M4 | [#31 Adaptive `2:1` recovery auto-suggestion for Masters & Female loops](https://github.com/duypham9895/wattflow/issues/31) | `D14` · P3 | `2027-02-03` | `2027-02-07` | Open |
 | M5 | [#32 Off-bike Heavy Strength (Rønnestad) & mobility sessions](https://github.com/duypham9895/wattflow/issues/32) | `D15` · P7 | `2027-02-08` | `2027-02-14` | Open |
-| M5 | [#33 One-tap `.zwo` / `.erg` / `.mrc` structured workout export](https://github.com/duypham9895/wattflow/issues/33) | `D16` · P8 | `2026-12-06` | `2026-12-07` | In Progress (PR) |
-| M6 | [#38 Endurance Build 12W, Client `.FIT`/`.TCX`/`.GPX` & 5-Axis Diagnostic Coach](https://github.com/duypham9895/wattflow/issues/38) | Sprint 1 · Core | `2026-12-06` | `2026-12-07` | In Progress (PR) |
-| M6 | [#39 Apply Supabase migration `20261206_endurance_and_activities.sql`](https://github.com/duypham9895/wattflow/issues/39) | Ops · DB | `2026-12-07` | `2026-12-10` | Open |
-| M6 | [#40 Intervals.icu OAuth 2.0 2-way workout push & Wellness sync](https://github.com/duypham9895/wattflow/issues/40) | `M6` · Sync | `2027-02-15` | `2027-02-22` | Open |
-| M6 | [#41 Garmin Connect Starter & Wahoo Cloud API direct sync](https://github.com/duypham9895/wattflow/issues/41) | `M6` · Sync | `2027-02-21` | `2027-02-28` | Open |
+| M5 | [#33 One-tap `.zwo` / `.erg` / `.fit` structured workout export](https://github.com/duypham9895/wattflow/issues/33) | `D16` · P8 | `2026-12-06` | `2026-12-07` | Closed (PR #42 + .FIT export) |
+| M6 | [#38 Endurance Build 12W, Client `.FIT`/`.TCX`/`.GPX` & 5-Axis Diagnostic Coach](https://github.com/duypham9895/wattflow/issues/38) | Sprint 1 · Core | `2026-12-06` | `2026-12-07` | Closed (PR #42) |
+| M6 | [#39 Apply Supabase migration `20261206_endurance_and_activities.sql` & Cloud Hub schema](https://github.com/duypham9895/wattflow/issues/39) | Ops · DB | `2026-12-06` | `2026-12-06` | Applied Live (Closing in PR) |
+| M6 | [#40 Intervals.icu 2-way workout push & Wellness sync](https://github.com/duypham9895/wattflow/issues/40) | `M6` · Sync | `2026-12-06` | `2026-12-06` | Built & Tested (Closing in PR) |
+| M6 | [#41 Garmin Connect Starter & Wahoo Cloud API direct sync](https://github.com/duypham9895/wattflow/issues/41) | `M6` · Sync | `2026-12-06` | `2027-02-28` | Code Ready (Awaiting Vendor Portal Approval) |
 
 ---
 

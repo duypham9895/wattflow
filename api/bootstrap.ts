@@ -1,5 +1,45 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getSupabaseAdmin, requireAuthUser, UnauthorizedError } from './_lib/supabaseAdmin.js';
+import { dateDaysAgoIso } from './_lib/syncStore.js';
+
+interface ProviderConnectionSummary {
+  provider: string;
+  auth_mode: string;
+  external_athlete_id: string | null;
+  last_synced_at: string | null;
+}
+
+function buildIntegrationsPayload(rows: ProviderConnectionSummary[]) {
+  const byProvider = new Map<string, ProviderConnectionSummary>();
+  for (const r of rows) byProvider.set(r.provider, r);
+  const intervals = byProvider.get('intervals');
+  const wahoo = byProvider.get('wahoo');
+  const garmin = byProvider.get('garmin');
+
+  return {
+    intervals: {
+      connected: Boolean(intervals),
+      authMode: (intervals?.auth_mode as 'personal_token' | 'oauth2' | undefined) ?? null,
+      externalAthleteId: intervals?.external_athlete_id ?? null,
+      lastSyncedAt: intervals?.last_synced_at ?? null,
+      oauthEnabled: Boolean(process.env.INTERVALS_CLIENT_ID && process.env.INTERVALS_CLIENT_SECRET),
+    },
+    wahoo: {
+      connected: Boolean(wahoo),
+      authMode: wahoo ? ('oauth2' as const) : null,
+      externalAthleteId: wahoo?.external_athlete_id ?? null,
+      lastSyncedAt: wahoo?.last_synced_at ?? null,
+      oauthEnabled: Boolean(process.env.WAHOO_CLIENT_ID && process.env.WAHOO_CLIENT_SECRET),
+    },
+    garmin: {
+      connected: Boolean(garmin),
+      authMode: garmin ? ('oauth2' as const) : null,
+      externalAthleteId: garmin?.external_athlete_id ?? null,
+      lastSyncedAt: garmin?.last_synced_at ?? null,
+      oauthEnabled: Boolean(process.env.GARMIN_CLIENT_ID && process.env.GARMIN_CLIENT_SECRET),
+    },
+  };
+}
 
 const DUY_SEED_EMAIL = 'duypham9895@gmail.com';
 const DUY_SEED_NAME_VI = 'Nền tảng & Giảm cân 16 Tuần (Mùa 1)';
@@ -37,35 +77,63 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const userEmail = (user.email ?? '').trim().toLowerCase();
 
     // Fast parallel fetch of all user state in a single hop
-    const [profileRes, cyclesRes, logsRes, weightsRes, ftpsRes, stravaRes] =
-      await Promise.all([
-        admin.from('profiles').select('*').eq('user_id', user.id).maybeSingle(),
-        admin
-          .from('cycles')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: true }),
-        admin
-          .from('workout_logs')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('workout_date', { ascending: true }),
-        admin
-          .from('weight_logs')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('log_date', { ascending: true }),
-        admin
-          .from('ftp_logs')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('log_date', { ascending: true }),
-        admin
-          .from('strava_connections')
-          .select('strava_athlete_id, last_synced_at')
-          .eq('user_id', user.id)
-          .maybeSingle(),
-      ]);
+    const since180d = dateDaysAgoIso(180);
+    const since60d = dateDaysAgoIso(60);
+    const [
+      profileRes,
+      cyclesRes,
+      logsRes,
+      weightsRes,
+      ftpsRes,
+      stravaRes,
+      activitiesRes,
+      wellnessRes,
+      providersRes,
+    ] = await Promise.all([
+      admin.from('profiles').select('*').eq('user_id', user.id).maybeSingle(),
+      admin
+        .from('cycles')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: true }),
+      admin
+        .from('workout_logs')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('workout_date', { ascending: true }),
+      admin
+        .from('weight_logs')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('log_date', { ascending: true }),
+      admin
+        .from('ftp_logs')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('log_date', { ascending: true }),
+      admin
+        .from('strava_connections')
+        .select('strava_athlete_id, last_synced_at')
+        .eq('user_id', user.id)
+        .maybeSingle(),
+      admin
+        .from('ride_activities')
+        .select('*')
+        .eq('user_id', user.id)
+        .gte('workout_date', since180d)
+        .order('start_time_iso', { ascending: false })
+        .limit(200),
+      admin
+        .from('wellness_logs')
+        .select('*')
+        .eq('user_id', user.id)
+        .gte('log_date', since60d)
+        .order('log_date', { ascending: true }),
+      admin
+        .from('provider_connections')
+        .select('provider, auth_mode, external_athlete_id, last_synced_at')
+        .eq('user_id', user.id),
+    ]);
 
     if (profileRes.error) throw profileRes.error;
     if (cyclesRes.error) throw cyclesRes.error;
@@ -73,6 +141,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (weightsRes.error) throw weightsRes.error;
     if (ftpsRes.error) throw ftpsRes.error;
     if (stravaRes.error) throw stravaRes.error;
+    // Gracefully tolerate un-migrated tables during rolling deploys
+    const rideActivitiesData = activitiesRes.error ? [] : (activitiesRes.data ?? []);
+    const wellnessLogsData = wellnessRes.error ? [] : (wellnessRes.data ?? []);
+    const providerConnectionsData = providersRes.error
+      ? []
+      : ((providersRes.data ?? []) as ProviderConnectionSummary[]);
 
     let profileData = profileRes.data;
     let cyclesData = cyclesRes.data ?? [];
@@ -152,6 +226,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         workoutLogs: workoutLogsData,
         weightLogs: weightsData,
         ftpLogs: ftpsRes.data ?? [],
+        rideActivities: rideActivitiesData,
+        wellnessLogs: wellnessLogsData,
+        integrations: buildIntegrationsPayload(providerConnectionsData),
         stravaConnected: Boolean(stravaRes.data?.strava_athlete_id),
         stravaLastSyncedAt: stravaRes.data?.last_synced_at ?? null,
       });
@@ -258,6 +335,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       workoutLogs: logsRes.data ?? [],
       weightLogs: weightsData,
       ftpLogs: ftpsRes.data ?? [],
+      rideActivities: rideActivitiesData,
+      wellnessLogs: wellnessLogsData,
+      integrations: buildIntegrationsPayload(providerConnectionsData),
       stravaConnected: Boolean(stravaRes.data?.strava_athlete_id),
       stravaLastSyncedAt: stravaRes.data?.last_synced_at ?? null,
     });
