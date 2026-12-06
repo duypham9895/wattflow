@@ -37,6 +37,7 @@ import {
   getTodayVN,
 } from '../utils/dates';
 import { calcWPerKg } from '../utils/physiology';
+import { detectPlatformEnv } from '../utils/platform';
 import { ShareCardModal } from './ShareCardModal';
 
 const ALL_DAYS: DayOfWeekIndex[] = [1, 2, 3, 4, 5, 6, 7];
@@ -77,6 +78,7 @@ export function ProgressTab() {
 
   const [view, setView] = useState<'analytics' | 'settings'>('analytics');
   const [scope, setScope] = useState<'current' | 'all'>('current');
+  const platform = useMemo(() => detectPlatformEnv(), []);
   const [weightDate, setWeightDate] = useState(getTodayVN);
   const [weightValue, setWeightValue] = useState(String(currentWeightKg));
   const [importStatus, setImportStatus] = useState<'idle' | 'ok' | 'error'>('idle');
@@ -95,6 +97,26 @@ export function ProgressTab() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const resetDialogRef = useRef<HTMLDialogElement | null>(null);
   const shareDialogRef = useRef<HTMLDialogElement | null>(null);
+  const stravaConnectingRef = useRef(false);
+
+  useEffect(() => {
+    const resetConnectingBusy = () => {
+      if (!stravaConnectingRef.current) return;
+      stravaConnectingRef.current = false;
+      setStravaBusy(false);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        resetConnectingBusy();
+      }
+    };
+    window.addEventListener('pageshow', resetConnectingBusy);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pageshow', resetConnectingBusy);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
 
   const totalSpanDays = Math.max(1, activeCycle.totalWeeks * 7 - 1);
   const cycleEndDate = addDays(activeCycle.startDate, totalSpanDays);
@@ -279,12 +301,18 @@ export function ProgressTab() {
 
   const handleStravaConnect = async () => {
     clearStravaToast();
+    stravaConnectingRef.current = true;
     setStravaBusy(true);
     setStravaMsg(null);
     const res = await connectStrava();
     if (!res.ok) {
+      stravaConnectingRef.current = false;
       setStravaBusy(false);
-      setStravaMsg(t.progress.stravaGuestNotice);
+      setStravaMsg(
+        res.error === 'not_signed_in'
+          ? t.progress.stravaGuestNotice
+          : t.auth.errorGeneric,
+      );
     }
   };
 
@@ -734,6 +762,11 @@ export function ProgressTab() {
                 <span>{t.auth.signInPromptBtn}</span>
               </button>
             </div>
+          )}
+          {platform.isIOSSafariBrowser && (
+            <p className="border-l-2 border-[var(--indoor)] pl-3 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+              {t.progress.iosHomeScreenTip}
+            </p>
           )}
         </section>
 

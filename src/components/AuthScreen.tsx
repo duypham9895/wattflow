@@ -1,5 +1,5 @@
-import { Info, Mail, Smartphone } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Info, KeyRound, Mail, Share, Smartphone } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
   fetchAuthProviderStatus,
@@ -7,6 +7,7 @@ import {
   isSupabaseConfigured,
 } from '../lib/supabase';
 import { useWattFlow } from '../store/useWattFlowStore';
+import { detectPlatformEnv } from '../utils/platform';
 import { Header } from './Header';
 
 function GoogleMark() {
@@ -41,16 +42,21 @@ function GoogleMark() {
 export function AuthScreen() {
   const { t } = useLanguage();
   const { enterGuestMode, authError, clearAuthError } = useWattFlow();
+  const platform = useMemo(() => detectPlatformEnv(), []);
   const [email, setEmail] = useState('');
-  const [busyAction, setBusyAction] = useState<'email' | 'google' | null>(null);
+  const [otpStep, setOtpStep] = useState<'email' | 'verify'>('email');
+  const [otpCode, setOtpCode] = useState('');
+  const [busyAction, setBusyAction] = useState<'send' | 'verify' | 'google' | null>(null);
   const [googleStatus, setGoogleStatus] = useState<
     'checking' | 'enabled' | 'disabled' | 'unknown'
   >('checking');
-  const [sent, setSent] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const isMountedRef = useRef(true);
   const oauthRedirectStartedRef = useRef(false);
   const oauthFallbackTimerRef = useRef<number | null>(null);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const otpInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -65,7 +71,7 @@ export function AuthScreen() {
 
     if (isSupabaseConfigured) {
       fetchAuthProviderStatus().then((status) => {
-        if (cancelled) return;
+        if (cancelled || !isMountedRef.current) return;
         if (status.google === true) setGoogleStatus('enabled');
         else if (status.google === false) setGoogleStatus('disabled');
         else setGoogleStatus('unknown');
@@ -97,24 +103,42 @@ export function AuthScreen() {
     };
   }, []);
 
-  const handleMagicLink = async (e: FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (otpStep === 'verify') {
+      otpInputRef.current?.focus();
+    }
+  }, [otpStep]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
+
+  const sendOtpCode = async () => {
     const client = getSupabaseClient();
-    if (!client || !email.trim() || busyAction !== null) return;
-    setBusyAction('email');
+    const trimmed = email.trim();
+    if (!client || !trimmed || busyAction !== null) return;
+    setBusyAction('send');
     setErrorMsg(null);
-    setSent(false);
     clearAuthError();
     try {
       const { error } = await client.auth.signInWithOtp({
-        email: email.trim(),
-        options: { emailRedirectTo: window.location.origin },
+        email: trimmed,
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: window.location.origin,
+        },
       });
       if (!isMountedRef.current) return;
       if (error) {
         setErrorMsg(t.auth.errorGeneric);
       } else {
-        setSent(true);
+        setOtpStep('verify');
+        setOtpCode('');
+        setResendCooldown(30);
       }
     } catch {
       if (isMountedRef.current) {
@@ -127,6 +151,56 @@ export function AuthScreen() {
     }
   };
 
+  const handleSendOtp = async (e: FormEvent) => {
+    e.preventDefault();
+    await sendOtpCode();
+  };
+
+  const handleVerifyOtp = async (e: FormEvent) => {
+    e.preventDefault();
+    const client = getSupabaseClient();
+    const trimmedEmail = email.trim();
+    const trimmedCode = otpCode.trim();
+    if (!client || !trimmedEmail || trimmedCode.length < 6 || busyAction !== null) return;
+    setBusyAction('verify');
+    setErrorMsg(null);
+    clearAuthError();
+    try {
+      const { error } = await client.auth.verifyOtp({
+        email: trimmedEmail,
+        token: trimmedCode,
+        type: 'email',
+      });
+      if (!isMountedRef.current) return;
+      if (error) {
+        setErrorMsg(
+          /invalid|expired|token/i.test(error.message)
+            ? t.auth.otpInvalidError
+            : t.auth.errorGeneric,
+        );
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setErrorMsg(t.auth.errorGeneric);
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setBusyAction(null);
+      }
+    }
+  };
+
+  const handleChangeEmail = () => {
+    setOtpStep('email');
+    setOtpCode('');
+    setResendCooldown(0);
+    setErrorMsg(null);
+    clearAuthError();
+    window.requestAnimationFrame(() => {
+      emailInputRef.current?.focus();
+    });
+  };
+
   const handleGoogleSignIn = async () => {
     const client = getSupabaseClient();
     if (!client || busyAction !== null) return;
@@ -137,7 +211,6 @@ export function AuthScreen() {
     }
     setBusyAction('google');
     setErrorMsg(null);
-    setSent(false);
     clearAuthError();
     try {
       const status = await fetchAuthProviderStatus({
@@ -209,57 +282,128 @@ export function AuthScreen() {
       <Header />
 
       <main className="wf-panel mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-4 py-8">
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-[var(--text-primary)]">
             {t.auth.heroTitle}
           </h1>
           <p className="text-[15px] leading-relaxed text-[var(--text-secondary)]">
             {t.auth.heroSub}
           </p>
+
+          {platform.isIOSSafariBrowser && (
+            <aside className="border-l-2 border-[var(--indoor)] pl-3 space-y-1">
+              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--indoor-text)]">
+                <Share className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t.auth.iosInstallTitle}</span>
+              </div>
+              <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                {t.auth.iosInstallBody}
+              </p>
+            </aside>
+          )}
         </div>
 
         <div className="space-y-5 border-t border-[var(--rule)] pt-5">
           {isSupabaseConfigured ? (
             <>
-              <form onSubmit={handleMagicLink} className="space-y-3">
-                <label
-                  htmlFor="magic-email-input"
-                  className="block text-[13px] font-semibold text-[var(--text-secondary)]"
-                >
-                  {t.auth.magicLinkLabel}
-                </label>
-                <input
-                  id="magic-email-input"
-                  type="email"
-                  required
-                  disabled={busyAction !== null}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={t.auth.magicLinkPlaceholder}
-                  className="min-h-[48px] w-full px-3.5 disabled:opacity-60"
-                />
-                <button
-                  type="submit"
-                  disabled={busyAction !== null}
-                  aria-busy={busyAction === 'email'}
-                  className="wf-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-volt)] px-4 text-[15px] font-bold text-[var(--accent-volt-ink)] disabled:opacity-60"
-                >
-                  <Mail className="h-4 w-4" />
-                  <span>
-                    {busyAction === 'email'
-                      ? t.auth.magicLinkSending
-                      : t.auth.magicLinkBtn}
-                  </span>
-                </button>
-              </form>
+              {otpStep === 'email' ? (
+                <form onSubmit={handleSendOtp} className="space-y-3">
+                  <label
+                    htmlFor="magic-email-input"
+                    className="block text-[13px] font-semibold text-[var(--text-secondary)]"
+                  >
+                    {t.auth.magicLinkLabel}
+                  </label>
+                  <input
+                    ref={emailInputRef}
+                    id="magic-email-input"
+                    type="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    required
+                    disabled={busyAction !== null}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={t.auth.magicLinkPlaceholder}
+                    className="min-h-[48px] w-full px-3.5 disabled:opacity-60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busyAction !== null}
+                    aria-busy={busyAction === 'send'}
+                    className="wf-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-volt)] px-4 text-[15px] font-bold text-[var(--accent-volt-ink)] disabled:opacity-60"
+                  >
+                    <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {busyAction === 'send' ? t.auth.magicLinkSending : t.auth.magicLinkBtn}
+                    </span>
+                  </button>
+                </form>
+              ) : (
+                <div className="space-y-3">
+                  <p
+                    role="status"
+                    className="border-l-2 border-[var(--outdoor)] pl-3 text-[13px] leading-relaxed text-[var(--outdoor-text)]"
+                  >
+                    {t.auth.magicLinkSent.replace('{email}', email.trim())}
+                  </p>
 
-              {sent && (
-                <p
-                  role="status"
-                  className="border-l-2 border-[var(--outdoor)] pl-3 text-[13px] leading-relaxed text-[var(--outdoor-text)]"
-                >
-                  {t.auth.magicLinkSent}
-                </p>
+                  <form onSubmit={handleVerifyOtp} className="space-y-3">
+                    <label
+                      htmlFor="auth-otp-input"
+                      className="block text-[13px] font-semibold text-[var(--text-secondary)]"
+                    >
+                      {t.auth.otpCodeLabel}
+                    </label>
+                    <input
+                      ref={otpInputRef}
+                      id="auth-otp-input"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]*"
+                      maxLength={8}
+                      required
+                      disabled={busyAction !== null}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                      placeholder={t.auth.otpCodePlaceholder}
+                      className="tabular-nums min-h-[48px] w-full px-3.5 text-center text-xl font-bold tracking-[0.28em] disabled:opacity-60"
+                    />
+                    <button
+                      type="submit"
+                      disabled={otpCode.length < 6 || busyAction !== null}
+                      aria-busy={busyAction === 'verify'}
+                      className="wf-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-volt)] px-4 text-[15px] font-bold text-[var(--accent-volt-ink)] disabled:opacity-60"
+                    >
+                      <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>
+                        {busyAction === 'verify' ? t.auth.otpVerifying : t.auth.otpVerifyBtn}
+                      </span>
+                    </button>
+                  </form>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      disabled={resendCooldown > 0 || busyAction !== null}
+                      onClick={() => void sendOtpCode()}
+                      className="wf-btn flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--bg-surface)] px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface disabled:opacity-60"
+                    >
+                      {resendCooldown > 0
+                        ? t.auth.otpResendWait.replace('{s}', String(resendCooldown))
+                        : t.auth.otpResendBtn}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={handleChangeEmail}
+                      className="wf-btn flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--bg-surface)] px-3 text-[13px] font-semibold text-[var(--text-secondary)] wf-hover-surface disabled:opacity-60"
+                    >
+                      {t.auth.otpChangeEmailBtn}
+                    </button>
+                  </div>
+                </div>
               )}
 
               {displayError && (
@@ -300,7 +444,7 @@ export function AuthScreen() {
             </>
           ) : (
             <div className="flex items-start gap-2.5 border-l-2 border-[var(--indoor)] pl-3 text-[13px] leading-relaxed text-[var(--text-secondary)]">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--indoor-text)]" />
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--indoor-text)]" aria-hidden="true" />
               <span>{t.auth.supabaseMissingNote}</span>
             </div>
           )}
@@ -316,7 +460,7 @@ export function AuthScreen() {
                   : 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
               }`}
             >
-              <Smartphone className="h-4 w-4" />
+              <Smartphone className="h-4 w-4" aria-hidden="true" />
               <span>{t.auth.guestBtn}</span>
             </button>
             <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">
