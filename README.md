@@ -16,12 +16,22 @@ npm install
 npm run dev
 ```
 
-Verify TypeScript across client + Vercel `/api` + production PWA bundle:
+Verify TypeScript, UI/copy & email audits, and production PWA bundle:
 
 ```bash
+npm run build:emails
+npm run audit
 npm run typecheck
 npm run build
 ```
+
+## Design System & Branded Auth Emails
+
+- **Tokens & Spec:** [`src/design/tokens.json`](./src/design/tokens.json) and [`docs/DESIGN-SYSTEM.md`](./docs/DESIGN-SYSTEM.md)
+- **Interactive Preview & Copy Workbench:** [`docs/design-system-preview.html`](./docs/design-system-preview.html)
+- **Auth Templates (`Magic Link`, `Confirm signup`, `Email change`, `Recovery`, `Invite`, `Reauthentication`):** [`supabase/templates/`](./supabase/templates/) & [`supabase/config.toml`](./supabase/config.toml)
+- **Reusable Email Signatures (`Brand` & `Personal`):** [`emails/dist/signature.html`](./emails/dist/signature.html) & [`emails/dist/signature-personal.html`](./emails/dist/signature-personal.html)
+- **Supabase Dashboard & Custom SMTP Guide:** [`docs/SUPABASE-EMAIL-SETUP.md`](./docs/SUPABASE-EMAIL-SETUP.md)
 
 ## 4-Step Cloud & Vercel Deployment
 

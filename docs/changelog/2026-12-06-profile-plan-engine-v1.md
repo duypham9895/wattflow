@@ -1,0 +1,88 @@
+# 2026-12-06: Tinh gọn Hồ sơ, Phân vùng Đa mốc & Nâng cấp Engine Lịch tập (`feat/profile-plan-engine-v1`)
+
+[Tiếng Việt](#tieng-viet) | [English](#english) | [CHANGELOG](../../CHANGELOG.md) | [Changelog Rule](../CHANGELOG-RULE.md)
+
+Đối chiếu bản gốc **`origin/main` (`e3d5301`, Trước sửa)** và nhánh **`feat/profile-plan-engine-v1` (Sau sửa)** trên **14 tệp mã nguồn và migration SQL**. Toàn bộ ảnh chụp trên khung di động iPhone `390px` (`@2x`, `has_touch=True`) với cùng bộ dữ liệu mẫu (`startDate: 2026-11-30`, chế độ Khách, không phát sinh lỗi console hay pageerror).
+
+---
+
+## Tiếng Việt {#tieng-viet}
+
+### Tóm tắt nhanh các nhóm nâng cấp
+
+| Hạng mục | Trước (`origin/main`) | Sau (`feat/profile-plan-engine-v1`) | Tệp chính |
+|---|---|---|---|
+| Tinh gọn Cài đặt & Onboarding | Lặp `Ngôn ngữ` và `Max HR` ở Cài đặt; luôn hiện `App Indoor` kể cả khi chọn chỉ đạp ngoài trời; Onboarding Step 2 có ô `Tên xe / thiết bị` nhưng không ảnh hưởng kế hoạch tập; chưa tách thông số lịch tập khỏi chỉ số cơ thể | Bỏ trường trùng ở Cài đặt và ô `Tên xe` chết ở Onboarding; ẩn `App Indoor` khi `rideMode === 'outdoor'`; tách rõ nhóm `Lịch tập & Hồi phục` với nhóm gập mặc định `Dinh dưỡng & Chỉ số cơ thể`; gom toàn bộ mốc FTP và nhịp tim sang tab `Vùng tập` | [ProgressTab.tsx](../../src/components/ProgressTab.tsx), [OnboardingWizard.tsx](../../src/components/OnboardingWizard.tsx), [ZonesTab.tsx](../../src/components/ZonesTab.tsx) |
+| Phân vùng Nhịp tim & Công suất | Mọi hồ sơ HR bị khoá ở công thức `220 - age` (Fox) cố định `refYear = 2026` và chia 5 vùng `%HRmax` phẳng; gói Indoor/Outdoor dùng chung 1 mức FTP | Tự ưu tiên mốc chuẩn nhất theo thứ tự `%LTHR (Coggan)` > `%HRR (Karvonen)` > `Tanaka (208 - 0.7 × age)` theo năm hiện hành (`new Date().getFullYear()`); hỗ trợ `Indoor FTP (tuỳ chọn)` và nút chuyển `Outdoor \| Indoor` ngay trên phổ 6 vùng Power | [physiology.ts](../../src/utils/physiology.ts), [ZonesTab.tsx](../../src/components/ZonesTab.tsx), [TodayTab.tsx](../../src/components/TodayTab.tsx), [PlanTab.tsx](../../src/components/PlanTab.tsx) |
+| Engine Lịch tập & Ràng buộc thời lượng | Chế độ `outdoor` mất sạch bài cường độ (`sweet_spot`, `threshold`, `vo2max`) và bài test; người dùng `hr`/`rpe` vẫn bị xếp `Ramp Test` (power); tắt `Gom cụm` vẫn cho ra y hệt lịch gom cụm `[1,2,4,6,7]`; thời lượng cứng bỏ qua khung rảnh | Bổ sung đầy đủ bài cường độ ngoài trời (`outdoor_sweet_spot`, `outdoor_threshold`, `outdoor_vo2max`), buổi hồi phục/nền tách biệt (`outdoor_recovery`, `outdoor_endurance`) và 4 bài test đúng môi trường + cảm biến (`Ramp Test`, `Test FTP 20p Ngoài trời`, `LTHR Field Test 30'`, `Talk Test`); sửa nhánh `clusterHybrid: false` (T7/CN đạp ngoài trời, ngày thường indoor); chặn trần `weekdayCapMin` / `weekendCapMin`, `baselineVolume` và nhịp xả tải `3:1` hoặc `2:1` (tự mặc định `2:1` cho tuổi `>= 40` khi hoàn tất Onboarding và hiện gợi ý ở Cài đặt) | [cycleGenerator.ts](../../src/data/cycleGenerator.ts) |
+| Calo nền NEAT & Chốt an toàn REDs | `TDEE` dùng hệ số `ridesPerWeek` thô và trừ cứng `-550 kcal/ngày` ở chu kỳ giảm cân bất kể tốc độ giảm kg hay tuổi tác | Tách nền ngoài giờ đạp (`NEAT`: `ít vận động` / `vừa` / `năng động`) cộng kcal đạp thực ước tính từ FTP/trọng lượng; giới hạn thâm hụt an toàn tối đa `0.7% BW/tuần` kèm cảnh báo giảm quá gắt (`> 0.85% BW/tuần`) và nâng đạm cho chu kỳ cắt calo hoặc nhóm tuổi `>= 40` | [physiology.ts](../../src/utils/physiology.ts), [ZonesTab.tsx](../../src/components/ZonesTab.tsx) |
+| Đồng bộ & An toàn dữ liệu | Schema `profiles` chưa có cột chứa 8 tuỳ chọn mới | Bổ sung `training_prefs_json jsonb` trong schema + migration SQL; đọc từ Supabase kèm fallback sang `localStorage` và tự lưu nhánh fallback nếu DB live chưa chạy migration | [storageMigration.ts](../../src/store/storageMigration.ts), [useWattFlowStore.tsx](../../src/store/useWattFlowStore.tsx), [20261206_profile_training_prefs.sql](../../supabase/migrations/20261206_profile_training_prefs.sql) |
+
+### Đối chiếu từng màn hình (`390px @ 2x`)
+
+#### 1. Tab Cài đặt (`ProgressTab`): Tinh gọn & Thêm khung rảnh / xả tải
+
+![Before vs After Progress Settings](./assets/2026-12-06/p1-ba-01-settings.png)
+
+- **Bỏ lặp và phân tầng rõ**: Khối cũ gộp `Ngôn ngữ hiển thị`, `Giới tính`, `Năm sinh`, `Chiều cao`, `Max HR` chung với lịch đạp. Bản mới đổi nhóm thành `Lịch tập & Hồi phục`, bỏ hai ô trùng (`Ngôn ngữ` đã nằm trên Header, `Max HR` chuyển sang tab `Vùng tập`), đồng thời tách `Giới tính`, `Năm sinh`, `Chiều cao` và `Mức vận động ngoài giờ đạp (NEAT)` vào thẻ gập mặc định `Dinh dưỡng & Chỉ số cơ thể`.
+- **Thêm 3 đòn bẩy lịch tập trực tiếp**: Chọn 2 cột `Rảnh ngày thường (phút)` (`60 phút`) và `Rảnh cuối tuần (phút)` (`120 phút`), `Tải nền hiện tại` (`3–6 giờ / tuần`), và `Nhịp xả tải` (`3:1 · Chuẩn (xả mỗi tuần 4)` hoặc `2:1 · Hồi phục dày`). Kèm ghi chú dẫn người tập chỉnh FTP/LTHR/HR nghỉ trực tiếp tại `Vùng tập`.
+- *Lưu ý khung chụp*: Khi chụp `full_page=True`, thanh điều hướng `position: fixed` nằm ngang vùng giữa ảnh (`Cảm biến`), che phần nhãn trên của `<select>` như các bản chụp toàn trang trước đây; ngoài trình duyệt di động thanh này cố định dưới đáy màn hình. Thẻ `Dinh dưỡng & Chỉ số cơ thể` mặc định gập gọn trong ảnh và đã qua kiểm tra mở/đóng `Playwright`.
+
+#### 2. Tab Vùng tập (`ZonesTab`): Indoor FTP & Nhịp tim Đa mốc (`LTHR` / `HRR` / `Tanaka`)
+
+![Before vs After ZonesTab](./assets/2026-12-06/p1-ba-02-zones.png)
+
+- **Chỉnh FTP trong nhà độc lập cho Hybrid**: Khi chọn chế độ `Kết hợp Indoor + Outdoor` kèm Power Meter, mục `Ngưỡng công suất FTP` hiển thị thêm ô `Indoor FTP (tuỳ chọn)` (`205 W`), kèm bộ chuyển `Outdoor | Indoor` đặt ngay dưới tiêu đề `6 Vùng Công Suất (Power)` để xem nhanh hai bộ vùng Watt riêng biệt.
+- **Nâng cấp bảng 5 Vùng Nhịp tim**: Hiện huy hiệu phương pháp đang áp dụng (`%LTHR (Coggan)`, `%HRR (Karvonen)` hoặc `%HRmax (mặc định)`), 3 ô nhập song song `LTHR (bpm)` (`170`), `HR nghỉ (bpm)` (`54`), `Max HR (bpm)` (`191`), thanh phổ `<68–120% LTHR · Z5 →` và dải nhịp tim Coggan chuẩn (`< 116 bpm` đến `> 180 bpm`).
+- **Tách rõ Calo nền + Calo đạp**: Ô `TDEE` hiển thị dòng phụ `Nền 2.146 + Đạp ~353 kcal` thay vì một con số mờ nguồn.
+
+#### 3. Tab Hôm nay (`TodayTab`): Buổi cường độ Outdoor & Bài test đúng cảm biến
+
+![Before vs After Today Outdoor HR](./assets/2026-12-06/p1-ba-03-today-outdoor.png)
+
+- **Sửa lỗi mất bài chất lượng ở chế độ `Chỉ đạp Outdoor`**: Cùng cấu hình `Chỉ đạp Outdoor` + `Dây nhịp tim (HR)` (`T2` Tuần 2), bản cũ tụt về bài chung chung `Sáng sớm: Z2 + 2×10p Tempo` (`75m`, HR `115–153 bpm`), còn bản mới sinh đúng `05:00–06:00` `Ngoài trời: Sweet Spot Intervals` (`25–28 km · 60m`) bị chặn gọn trong `weekdayCapMin = 60 phút`, với bài `3×10p` vùng Sweet Spot (`143–179 bpm` theo Coggan LTHR).
+- **Chấm trạng thái 7 ngày rõ màu**: Hàng `T2..CN` hiển thị đầy đủ viền nút `T2` rõ nét và chấm màu theo loại buổi tập.
+
+#### 4. Onboarding Bước 2 (`OnboardingWizard`): Trần thời lượng & Tải nền
+
+![Before vs After Onboarding Step 2](./assets/2026-12-06/p1-ba-04-onboarding-step2.png)
+
+- **Thu thập thông số quyết định lịch tập ngay từ đầu**: Thay thế ô `Tên xe / ghi chú thiết bị (tuỳ chọn)` không dùng tới bằng cặp chọn `Thời lượng ngày thường` (`60 phút`), `Thời lượng cuối tuần` (`120 phút`) và danh sách 3 mức `Tải đạp hiện tại (4 tuần qua)`.
+- **Đồng nhất viền và nền chọn**: Nhóm `Tải đạp hiện tại` dùng chung viền chia `divide-y border-y` và vạch chọn trái màu xanh volt kèm nền `--bg-surface` giống `Hình thức tập` và `Cảm biến đang có`. Bước 1 Onboarding (nằm trước khung chụp này) tự tính `Max HR` theo Tanaka và tự mặc định nhịp xả tải `2:1` khi người dùng từ `40` tuổi trở lên hoàn tất Onboarding (kèm dòng gợi ý hiển thị trong `Cài đặt`).
+
+### Cải tiến nền (Phía sau giao diện & Độ tin cậy)
+
+- **Công thức sinh lý (`src/utils/physiology.ts`)**: `calcAgeFromBirthYear` dùng `new Date().getFullYear()` thay vì `2026` cố định; thêm `estimateMaxHrTanaka`, `getEffectiveFtp`, `resolveHrZones` (ưu tiên `lthr > hrr > hrmax`), `calcHrRange` và `formatTargetHrRange` hỗ trợ `HrZoneAnchorInput`; `calcNutrition` kết hợp `NEAT`, công ước tính theo `ftpWatts`/`weightKg`, trần giảm cân `<= 0.7% BW/tuần`, cảnh báo `aggressiveCutWarning` và nâng protein theo tuổi/thâm hụt.
+- **Sửa lỗi Engine lịch tập (`src/data/cycleGenerator.ts`)**: Thêm `assignDayTypes` tách nhánh `clusterHybrid: false` (T7/CN outdoor, ngày thường indoor); ưu tiên đặt `recoveryDay` sau ngày đạp dài hoặc ngay sau ngày cường độ cao trên ngày thường; thêm `outdoor_recovery` và `outdoor_endurance` tách biệt cho buổi nhẹ/nền ngoài trời; `isDeloadWeek` hỗ trợ `2:1` và `3:1`; map đủ 4 bài test theo `rideMode` + `sensorTier` (`ramp_test` trong nhà, `outdoor_ftp_test` ngoài trời cho Power, `lthr_field_test` cho HR, `talk_test_benchmark` cho RPE); hàm `scaleDuration` giữ nguyên phút tập `<= weekdayCapMin` / `<= weekendCapMin` (kể cả khi chuyển mưa sang `indoor_equiv`), tính lại `timeWindow` và quãng đường outdoor, đồng thời bảo toàn nguyên văn đường dẫn `MyWhoosh`.
+- **Tương thích Cloud & LocalStorage (`src/store/storageMigration.ts`, `src/store/useWattFlowStore.tsx`, `supabase/migrations/20261206_profile_training_prefs.sql`)**: Đóng gói 8 trường mới trong `training_prefs_json` trên bảng `profiles`. Nếu cơ sở dữ liệu live chưa chạy migration SQL mới, `updateProfile` và `completeOnboarding` tự động fallback ghi không kèm cột mới và giữ trọn vẹn cấu hình qua `localStorage`.
+- **Kiểm chứng**: `npm run typecheck`, `npm run build`, `npm run audit` (`27 src files verified, 0 violations`), 8 assertion logic (`verify_logic`) và kiểm tra bố cục Playwright trên `390×844`, `1280×800`, `667×375` (`21 viewport-screens verified, 0 errors, 0 overlaps, 0 overflow`) đều đạt trước khi gửi PR.
+
+---
+
+## English {#english}
+
+Visual and physiological engine upgrade comparing **`origin/main` (`e3d5301`, Before)** against **`feat/profile-plan-engine-v1` (After)** across **14 source and SQL migration files**. Captured on a `390px` mobile iPhone viewport (`2x` DPR, `has_touch=True`) with identical seeded Guest fixtures (`startDate: 2026-11-30`) and zero console or page errors.
+
+### Executive Summary
+
+| Area | Before (`origin/main`) | After (`feat/profile-plan-engine-v1`) | Key Files |
+|---|---|---|---|
+| Settings & Onboarding Cleanup | Duplicated `Language` and `Max HR` in Settings; exposed `Indoor App` even in Outdoor-only mode; collected dead `Bike / Equipment` text in Onboarding Step 2; mixed training schedule inputs with body metrics | Removed duplicate `Language` and `Max HR` in Settings plus dead `bikeInfo` field in Onboarding; hid `Indoor App` when `rideMode === 'outdoor'`; separated `Schedule & Recovery` from collapsible `Nutrition & Body Metrics`; consolidated FTP and HR anchors into `ZonesTab` | [ProgressTab.tsx](../../src/components/ProgressTab.tsx), [OnboardingWizard.tsx](../../src/components/OnboardingWizard.tsx), [ZonesTab.tsx](../../src/components/ZonesTab.tsx) |
+| Multi-Anchor HR & Dual-FTP Zones | Locked HR profiles to Fox `220 - age` with hardcoded `refYear = 2026` and flat `%HRmax` bands; shared one FTP across indoor trainer and road bike | Prioritizes `%LTHR (Coggan)` > `%HRR (Karvonen)` > `Tanaka (208 - 0.7 × age)` using current year; adds optional `Indoor FTP` override and an `Outdoor \| Indoor` switch on the 6-Zone Power view | [physiology.ts](../../src/utils/physiology.ts), [ZonesTab.tsx](../../src/components/ZonesTab.tsx), [TodayTab.tsx](../../src/components/TodayTab.tsx), [PlanTab.tsx](../../src/components/PlanTab.tsx) |
+| Cycle Generator Defects & Time Caps | `outdoor` mode dropped threshold tests and all quality sessions (`sweet_spot`, `threshold`, `vo2max`); `hr`/`rpe` athletes received power-only `Ramp Test`; `clusterHybrid: false` produced identical days; ignored schedule time caps | Restored `outdoor_sweet_spot`, `outdoor_threshold`, and `outdoor_vo2max` plus dedicated `outdoor_recovery` and `outdoor_endurance` sessions; matched all 4 threshold benchmarks to environment and sensor (`Ramp Test`, `20m FTP Field Test`, `30m LTHR Field Test`, `Talk Test Benchmark`); fixed `clusterHybrid: false` (Sat/Sun outdoor, weekdays indoor); enforces `weekdayCapMin`, `weekendCapMin`, `baselineVolume`, and `3:1` / `2:1` deload cadence | [cycleGenerator.ts](../../src/data/cycleGenerator.ts) |
+| NEAT TDEE & REDs Safety Cap | Static `ridesPerWeek` PAL factor and hardcoded `-550 kcal/day` cut deficit regardless of target pace or age | Separates off-bike `NEAT` multiplier (`sedentary` / `moderate` / `active`) from ride expenditure estimated via FTP/weight; caps cut deficit at `<= 0.7% BW/wk`, warns on aggressive targets (`> 0.85% BW/wk`), and scales protein up for deficits or age `>= 40` | [physiology.ts](../../src/utils/physiology.ts), [ZonesTab.tsx](../../src/components/ZonesTab.tsx) |
+| Schema & Backward Compatibility | `profiles` lacked storage for the 8 new training preferences | Added `training_prefs_json jsonb` to schema + idempotent SQL migration; falls back cleanly to same-account `localStorage` if live database has not yet applied the column migration | [storageMigration.ts](../../src/store/storageMigration.ts), [useWattFlowStore.tsx](../../src/store/useWattFlowStore.tsx), [20261206_profile_training_prefs.sql](../../supabase/migrations/20261206_profile_training_prefs.sql) |
+
+### Screen-by-Screen Changes (`390px @ 2x`)
+
+1. **Progress Settings (`ProgressTab`)** ([p1-ba-01-settings.png](./assets/2026-12-06/p1-ba-01-settings.png)): Renamed section to `Schedule & Recovery`, removed duplicate `Language` and `Max HR`, hid `Indoor App` in outdoor mode, added 2-column `Weekday Cap (min)` (`60`) and `Weekend Cap (min)` (`120`), `Current Volume`, and `Deload Rhythm` (`3:1` / `2:1`), and moved `Gender`, `Birth Year`, `Height`, and `Daily Non-Ride Activity (NEAT)` into a collapsed-by-default `Nutrition & Body Metrics` disclosure panel. *(Playwright `full_page=True` snapshots render the `position: fixed` bottom navigation bar mid-page across the `Sensor Tier` row; mobile devices anchor it at the viewport bottom. The folded Nutrition disclosure passed Playwright open-state checks.)*
+2. **Zones (`ZonesTab`)** ([p1-ba-02-zones.png](./assets/2026-12-06/p1-ba-02-zones.png)): Added optional `Indoor FTP` (`205 W`) under FTP telemetry and an `Outdoor | Indoor` toggle cleanly placed below the `6 Power Zones` header/subtitle so the title stays single-line (visible in Power + Hybrid mode). Upgraded `5 Heart Rate Zones` with an active-method badge (`%LTHR (Coggan)`, `%HRR (Karvonen)`, or `%HRmax (fallback)`), 3-column inputs (`LTHR` `170`, `Resting HR` `54`, `Max HR` `191`), `<68–120% LTHR · Z5 →` bar, and Coggan bpm ranges (`< 116` through `> 180 bpm`), plus TDEE breakdown (`Base 2.146 + Ride ~353 kcal`).
+3. **Today (`TodayTab`: Outdoor + HR Week 2 Mon)** ([p1-ba-03-today-outdoor.png](./assets/2026-12-06/p1-ba-03-today-outdoor.png)): With `rideMode: 'outdoor'` and `sensorTier: 'hr'`, Week 2 Monday upgrades from the old generic `75m` endurance fallback (`115–153 bpm`) to a capped `05:00–06:00` `Outdoor: Sweet Spot Intervals` (`25–28 km · 60m`, `3×10m` at `143–179 bpm` Coggan LTHR, RPE `7/10`).
+4. **Onboarding Step 2 (`OnboardingWizard`)** ([p1-ba-04-onboarding-step2.png](./assets/2026-12-06/p1-ba-04-onboarding-step2.png)): Removed the unused `Bike / equipment` text input above navigation CTAs, added `Weekday Time Cap` / `Weekend Time Cap` selects plus a 3-option `Current Volume (past 4 wks)` radio group styled with matching `divide-y border-y`, lime left bar, and `--bg-surface` active highlight. *(Step 1 sits prior to this screen: it auto-estimates Tanaka Max HR and defaults `deloadCadence` to `2:1` on completion for athletes aged `>= 40`, while the Masters `40+` advisory shows in Settings.)*
+
+### Under-the-Hood Changes
+
+- **Physiology Engine ([physiology.ts](../../src/utils/physiology.ts))**: Dynamic current-year age in `calcAgeFromBirthYear`, `estimateMaxHrTanaka`, `getEffectiveFtp`, prioritized `resolveHrZones` (`lthr` > `hrr` > `hrmax`), generalized `calcHrRange` / `formatTargetHrRange`, and `NEAT` + FTP-scaled `calcNutrition` with safe `<= 0.7% BW/wk` cap and REDs warning (`> 0.85% BW/wk`).
+- **Cycle Generator Fixes ([cycleGenerator.ts](../../src/data/cycleGenerator.ts))**: Distinct `clusterHybrid: false` day assignment, weekday preference when placing `recoveryDay` before non-deload weekends, dedicated `outdoor_recovery` and `outdoor_endurance` templates, `2:1` vs `3:1` deload weeks, environment- and sensor-matched Week 1/9/16 benchmarks (`ramp_test` indoor / `outdoor_ftp_test` outdoor / `lthr_field_test` / `talk_test_benchmark`), fixed-protocol length preservation on tests, `scaleDuration` enforcing `weekdayCapMin` / `weekendCapMin` (including `rainMode: 'indoor_equiv'`), and verbatim preservation of `MyWhoosh` paths.
+- **Storage & Migration Resilience ([storageMigration.ts](../../src/store/storageMigration.ts), [useWattFlowStore.tsx](../../src/store/useWattFlowStore.tsx), [20261206_profile_training_prefs.sql](../../supabase/migrations/20261206_profile_training_prefs.sql))**: Stores all 8 preferences inside `training_prefs_json` on `public.profiles` with automatic fallback writes, email-isolated same-account `localStorage` fallback when DB migration is pending, clean reset of `training_prefs_json` on `resetAllData`, and `localStorage` preservation.
+- **Verification**: `npm run typecheck`, `npm run build`, `npm run audit` (`27 src files verified, 0 violations`), expanded deterministic unit assertions, and Playwright layout checks (`21 viewport-screens` across `390×844`, `1280×800`, and `667×375` with `0` console/page errors, `0` overlaps, and `0` overflow).

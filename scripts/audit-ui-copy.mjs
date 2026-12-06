@@ -119,10 +119,176 @@ for (const requiredPath of ['Workouts → Sweet Spot', 'Workouts → Testing →
   }
 }
 
+// Design token parity between src/design/tokens.json and src/index.css
+const tokensPath = path.join(srcDir, 'design', 'tokens.json');
+const tokens = JSON.parse(fs.readFileSync(tokensPath, 'utf8'));
+const cssVars = new Map();
+for (const match of cssText.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/gi)) {
+  cssVars.set(match[1], match[2].trim());
+}
+const expectedCssTokenMap = {
+  '--bg-app': tokens.color.surface.app,
+  '--bg-chrome': tokens.color.surface.chrome,
+  '--bg-surface': tokens.color.surface.card,
+  '--bg-surface-subtle': tokens.color.surface.cardSubtle,
+  '--bg-elevated': tokens.color.surface.elevated,
+  '--bg-hover': tokens.color.surface.hover,
+  '--rule': tokens.color.border.rule,
+  '--rule-ui': tokens.color.border.control,
+  '--dot-rest': tokens.color.border.dotRest,
+  '--text-primary': tokens.color.ink.primary,
+  '--text-secondary': tokens.color.ink.secondary,
+  '--text-muted': tokens.color.ink.muted,
+  '--accent-volt': tokens.color.brand.volt,
+  '--accent-volt-ink': tokens.color.brand.voltInk,
+  '--accent-volt-border': tokens.color.border.volt,
+  '--indoor': tokens.color.mode.indoor.base,
+  '--indoor-text': tokens.color.mode.indoor.text,
+  '--indoor-bg': tokens.color.mode.indoor.bg,
+  '--outdoor': tokens.color.mode.outdoor.base,
+  '--outdoor-text': tokens.color.mode.outdoor.text,
+  '--outdoor-bg': tokens.color.mode.outdoor.bg,
+  '--recovery': tokens.color.mode.recovery.base,
+  '--recovery-text': tokens.color.mode.recovery.text,
+  '--recovery-bg': tokens.color.mode.recovery.bg,
+  '--amber': tokens.color.status.amber.base,
+  '--amber-text': tokens.color.status.amber.text,
+  '--amber-bg': tokens.color.status.amber.bg,
+  '--danger': tokens.color.status.danger.base,
+  '--danger-border': tokens.color.border.danger,
+  '--danger-fill': tokens.color.status.danger.fill,
+  '--strava': tokens.color.partner.strava.base,
+  '--strava-text': tokens.color.partner.strava.text,
+  '--zone-z1': tokens.color.zones.Z1,
+  '--zone-z2': tokens.color.zones.Z2,
+  '--zone-z3': tokens.color.zones.Z3,
+  '--zone-ss': tokens.color.zones.SS,
+  '--zone-z4': tokens.color.zones.Z4,
+  '--zone-z5': tokens.color.zones.Z5,
+};
+for (const [cssVar, expectedVal] of Object.entries(expectedCssTokenMap)) {
+  const actual = cssVars.get(cssVar);
+  if (!actual || actual.toLowerCase() !== expectedVal.toLowerCase()) {
+    errors.push(
+      `src/index.css ${cssVar} (${actual ?? 'missing'}) drifted from src/design/tokens.json (${expectedVal})`,
+    );
+  }
+}
+
+// Email PNG asset verification
+const emailPngRel = 'public/email/wattflow-mark-96.png';
+const emailPngAbs = path.join(root, emailPngRel);
+if (!fs.existsSync(emailPngAbs)) {
+  errors.push(`Missing email raster asset: ${emailPngRel}`);
+} else {
+  const buf = fs.readFileSync(emailPngAbs);
+  const isPng =
+    buf.length > 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47;
+  if (!isPng) {
+    errors.push(`${emailPngRel} is not a valid PNG file`);
+  }
+}
+
+// Auth email templates & reusable signature audits
+const EM_DASH_RE = /—/;
+const CLICHE_RE = /\b(delve|seamless|elevate|tapestry|reimagined|tailored)\b|bức tranh toàn cảnh|đối phương|thông minh cho mọi cấp độ|\bBền vững\b/i;
+const VI_NOM_RE = /(?<![\p{L}\p{N}_])(việc|sự|quá trình)(?![\p{L}\p{N}_])/iu;
+
+const authTemplateExpectations = {
+  'supabase/templates/magic_link.html': ['{{ .ConfirmationURL }}', '{{ .Token }}'],
+  'supabase/templates/confirmation.html': ['{{ .ConfirmationURL }}', '{{ .Token }}'],
+  'supabase/templates/email_change.html': ['{{ .ConfirmationURL }}', '{{ .NewEmail }}'],
+  'supabase/templates/recovery.html': ['{{ .ConfirmationURL }}'],
+  'supabase/templates/invite.html': ['{{ .ConfirmationURL }}'],
+  'supabase/templates/reauthentication.html': ['{{ .Token }}'],
+};
+const emailSignatureFiles = [
+  'emails/dist/signature.html',
+  'emails/dist/signature-personal.html',
+];
+const allEmailFiles = [
+  ...Object.keys(authTemplateExpectations),
+  ...emailSignatureFiles,
+];
+
+for (const rel of allEmailFiles) {
+  const full = path.join(root, rel);
+  if (!fs.existsSync(full)) {
+    errors.push(`Missing generated email artifact: ${rel}`);
+    continue;
+  }
+  const html = fs.readFileSync(full, 'utf8');
+  const bytes = Buffer.byteLength(html, 'utf8');
+  if (bytes >= 25000) {
+    errors.push(`${rel} is ${bytes} bytes (must stay under 25000 bytes)`);
+  }
+  if (/supabase/i.test(html)) {
+    errors.push(`${rel} leaks third-party auth brand text`);
+  }
+  if (/magic\s+link/i.test(html)) {
+    errors.push(`${rel} contains dev jargon ("magic link")`);
+  }
+  if (/<svg/i.test(html) || /data:image\//i.test(html)) {
+    errors.push(`${rel} contains <svg> or data:image/ URI (unsafe for mail clients)`);
+  }
+  if (TRANSITION_ALL_RE.test(html)) {
+    errors.push(`${rel} contains transition: all`);
+  }
+  if (DINGBAT_RE.test(html)) {
+    errors.push(`${rel} contains Unicode dingbat`);
+  }
+  if (EM_DASH_RE.test(html)) {
+    errors.push(`${rel} contains prose em-dash`);
+  }
+  if (CLICHE_RE.test(html)) {
+    errors.push(`${rel} contains banned AI cliché`);
+  }
+  const textOnly = html
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\{\{[\s\S]*?\}\}/g, ' ');
+  if (VI_NOM_RE.test(textOnly)) {
+    errors.push(`${rel} contains VI nominalization (việc/sự/quá trình)`);
+  }
+  for (const required of ['WattFlow', 'wattflow.duypham.me', 'wattflow-mark-96.png']) {
+    if (!html.includes(required)) {
+      errors.push(`${rel} missing required brand token "${required}"`);
+    }
+  }
+  if (rel.startsWith('supabase/templates/')) {
+    const ifCount = (html.match(/\{\{\s*if\b/g) ?? []).length;
+    const endCount = (html.match(/\{\{\s*end\s*\}\}/g) ?? []).length;
+    if (ifCount !== endCount || ifCount === 0) {
+      errors.push(`${rel} has unbalanced Go template blocks (if=${ifCount}, end=${endCount})`);
+    }
+    for (const reqVar of authTemplateExpectations[rel]) {
+      if (!html.includes(reqVar)) {
+        errors.push(`${rel} missing required Go variable ${reqVar}`);
+      }
+    }
+  }
+}
+
+const previewPath = path.join(root, 'docs/design-system-preview.html');
+if (!fs.existsSync(previewPath)) {
+  errors.push('Missing docs/design-system-preview.html');
+} else {
+  const previewHtml = fs.readFileSync(previewPath, 'utf8');
+  if (DINGBAT_RE.test(previewHtml)) errors.push('docs/design-system-preview.html contains Unicode dingbat');
+  if (EM_DASH_RE.test(previewHtml)) errors.push('docs/design-system-preview.html contains em-dash');
+  if (FONT_CDN_RE.test(previewHtml)) errors.push('docs/design-system-preview.html references external font CDN');
+  if (TRANSITION_ALL_RE.test(previewHtml)) errors.push('docs/design-system-preview.html contains transition: all');
+  if (VW_100_RE.test(previewHtml)) errors.push('docs/design-system-preview.html contains 100vw');
+}
+
 if (errors.length > 0) {
   console.error(`audit-ui-copy FAIL (${errors.length} issue(s)):`);
   for (const e of errors) console.error(' -', e);
   process.exit(1);
 }
 
-console.log(`audit-ui-copy PASS (${srcFiles.length} src files verified, 0 violations)`);
+console.log(`audit-ui-copy PASS (${srcFiles.length} src files, ${allEmailFiles.length} email files, token parity verified)`);

@@ -348,7 +348,11 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                             )}
                             {week.hasFtpTest && (
                               <span className="text-[13px] font-semibold text-[var(--indoor-text)]">
-                                {t.plan.ftpTag}
+                                {data.profile.sensorTier === 'hr'
+                                  ? t.plan.lthrTag
+                                  : data.profile.sensorTier === 'rpe'
+                                    ? t.plan.rpeTag
+                                    : t.plan.ftpTag}
                               </span>
                             )}
                           </div>

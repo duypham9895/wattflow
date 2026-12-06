@@ -1,12 +1,15 @@
 import { CYCLE_DEFAULTS, generateCycle, makeLogKey } from '../data/cycleGenerator';
 import type {
+  BaselineVolume,
   CycleRecord,
   CycleType,
   DayOfWeekIndex,
+  DeloadCadence,
   FtpEntry,
   Gender,
   IndoorApp,
   Language,
+  NeatLevel,
   RideMode,
   SensorTier,
   UserProfile,
@@ -106,11 +109,92 @@ export function clearLocalUserData(): void {
   }
 }
 
+export interface TrainingPrefs {
+  lthr: number | null;
+  restingHr: number | null;
+  indoorFtp: number | null;
+  weekdayCapMin: number;
+  weekendCapMin: number;
+  baselineVolume: BaselineVolume;
+  deloadCadence: DeloadCadence;
+  neatLevel: NeatLevel;
+}
+
+export const DEFAULT_TRAINING_PREFS: TrainingPrefs = {
+  lthr: null,
+  restingHr: null,
+  indoorFtp: null,
+  weekdayCapMin: 60,
+  weekendCapMin: 120,
+  baselineVolume: 'moderate',
+  deloadCadence: '3:1',
+  neatLevel: 'sedentary',
+};
+
+const VALID_BASELINES: BaselineVolume[] = ['low', 'moderate', 'high'];
+const VALID_DELOADS: DeloadCadence[] = ['3:1', '2:1'];
+const VALID_NEATS: NeatLevel[] = ['sedentary', 'moderate', 'active'];
+
+function clampNullableInt(val: unknown, min: number, max: number, fallback: number | null): number | null {
+  if (val === null) return null;
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return Math.max(min, Math.min(max, Math.round(val)));
+  }
+  return fallback;
+}
+
+function clampInt(val: unknown, min: number, max: number, fallback: number): number {
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return Math.max(min, Math.min(max, Math.round(val)));
+  }
+  return fallback;
+}
+
+export function parseTrainingPrefs(
+  raw: unknown,
+  fallback: TrainingPrefs = DEFAULT_TRAINING_PREFS,
+): TrainingPrefs {
+  if (!raw || typeof raw !== 'object') {
+    return { ...fallback };
+  }
+  const obj = raw as Partial<TrainingPrefs>;
+  return {
+    lthr: clampNullableInt(obj.lthr, 110, 210, fallback.lthr),
+    restingHr: clampNullableInt(obj.restingHr, 32, 110, fallback.restingHr),
+    indoorFtp: clampNullableInt(obj.indoorFtp, 50, 600, fallback.indoorFtp),
+    weekdayCapMin: clampInt(obj.weekdayCapMin, 30, 120, fallback.weekdayCapMin),
+    weekendCapMin: clampInt(obj.weekendCapMin, 45, 240, fallback.weekendCapMin),
+    baselineVolume: VALID_BASELINES.includes(obj.baselineVolume as BaselineVolume)
+      ? (obj.baselineVolume as BaselineVolume)
+      : fallback.baselineVolume,
+    deloadCadence: VALID_DELOADS.includes(obj.deloadCadence as DeloadCadence)
+      ? (obj.deloadCadence as DeloadCadence)
+      : fallback.deloadCadence,
+    neatLevel: VALID_NEATS.includes(obj.neatLevel as NeatLevel)
+      ? (obj.neatLevel as NeatLevel)
+      : fallback.neatLevel,
+  };
+}
+
+export function serializeTrainingPrefs(profile: UserProfile): TrainingPrefs {
+  return {
+    lthr: profile.lthr,
+    restingHr: profile.restingHr,
+    indoorFtp: profile.indoorFtp,
+    weekdayCapMin: profile.weekdayCapMin,
+    weekendCapMin: profile.weekendCapMin,
+    baselineVolume: profile.baselineVolume,
+    deloadCadence: profile.deloadCadence,
+    neatLevel: profile.neatLevel,
+  };
+}
+
 export const DEFAULT_USER_PROFILE: UserProfile = {
   gender: 'male',
   heightCm: 175,
   birthYear: 1999,
   maxHr: 191,
+  ...DEFAULT_TRAINING_PREFS,
   sensorTier: 'power',
   rideMode: 'hybrid',
   indoorApp: 'MyWhoosh',
@@ -294,12 +378,14 @@ export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
     ? (p.weeklyDays.filter((d) => [1, 2, 3, 4, 5, 6, 7].includes(d)) as DayOfWeekIndex[])
     : ([1, 2, 4, 6, 7] as DayOfWeekIndex[]);
 
+  const prefs = parseTrainingPrefs(p, DEFAULT_TRAINING_PREFS);
   const profile: UserProfile = {
     email: typeof p.email === 'string' ? p.email : undefined,
     gender: VALID_GENDERS.includes(p.gender) ? p.gender : 'male',
     heightCm: isPosNum(p.heightCm) ? Math.round(p.heightCm) : 175,
     birthYear: isPosNum(p.birthYear) ? Math.round(p.birthYear) : 1999,
     maxHr: isPosNum(p.maxHr) ? Math.round(p.maxHr) : 191,
+    ...prefs,
     sensorTier: VALID_SENSORS.includes(p.sensorTier) ? p.sensorTier : 'power',
     rideMode: VALID_MODES.includes(p.rideMode) ? p.rideMode : 'hybrid',
     indoorApp: VALID_APPS.includes(p.indoorApp) ? p.indoorApp : 'MyWhoosh',

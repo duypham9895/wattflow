@@ -1,3 +1,4 @@
+import { WattFlowMark } from '../design/WattFlowMark';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
 
@@ -16,30 +17,7 @@ export function Header() {
     <header className="sticky top-0 z-30 border-b border-[var(--rule)] bg-[var(--bg-chrome)] backdrop-blur-md pt-safe">
       <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 pb-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <svg
-            width="30"
-            height="30"
-            viewBox="0 0 512 512"
-            fill="none"
-            aria-hidden="true"
-            className="shrink-0 rounded-lg"
-          >
-            <rect width="512" height="512" rx="112" fill="#15171A" />
-            <path
-              d="M126 328C96 270 104 196 150 148C198 98 274 92 332 132"
-              stroke="#38BDF8"
-              strokeWidth="30"
-              strokeLinecap="round"
-            />
-            <path
-              d="M278 134L198 266H262L234 378L318 242H252L278 134Z"
-              fill="#D4F34A"
-              stroke="#D4F34A"
-              strokeWidth="10"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          </svg>
+          <WattFlowMark size={30} className="shrink-0 rounded-lg" />
           <span className="font-display truncate text-[18px] font-bold tracking-tight text-[var(--text-primary)]">
             {t.app.name}
           </span>
