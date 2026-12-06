@@ -1,8 +1,8 @@
-# 2026-12-06: Gỡ Trùng Mùa 1 & Làm Rõ Lộ Trình Đa Chu Kỳ (`fix/multi-cycle-clarity-and-dedupe`)
+# 2026-12-06: Gỡ Trùng Mùa 1 & Làm Rõ Lộ Trình Đa Chu Kỳ (PR #10)
 
 [Tiếng Việt](#tieng-viet) | [English](#english) | [CHANGELOG](../../CHANGELOG.md) | [Changelog Rule](../CHANGELOG-RULE.md)
 
-Đối chiếu hai bản build **`6b9f929` (Trước cập nhật)** và nhánh **`fix/multi-cycle-clarity-and-dedupe` (Sau cập nhật)** trên **9 tệp mã nguồn** (`+338 / -52` dòng) cùng **5 cặp ảnh đối chiếu** chụp trên khung iPhone `390×844` (`@2x`) với cùng bộ dữ liệu mẫu.
+Đối chiếu hai bản build **`6b9f929` (Trước cập nhật)** và nhánh **`fix/multi-cycle-clarity-and-dedupe` (Sau cập nhật, PR #10)** trên **9 tệp mã nguồn** (`+338 / -52` dòng) cùng **5 cặp ảnh đối chiếu** chụp trên khung iPhone `390×844` (`@2x`) với cùng bộ dữ liệu mẫu.
 
 ---
 
@@ -62,7 +62,7 @@
 
 ## English {#english}
 
-Visual and functional comparison between **`6b9f929` (Before)** and **`fix/multi-cycle-clarity-and-dedupe` (After)** across **9 source files** (`+338 / -52` lines) and **5 paired composites** captured on a `390×844` (`@2x`) mobile viewport with identical fixture data.
+Visual and functional comparison between **`6b9f929` (Before)** and **`fix/multi-cycle-clarity-and-dedupe` (After, PR #10)** across **9 source files** (`+338 / -52` lines) and **5 paired composites** captured on a `390×844` (`@2x`) mobile viewport with identical fixture data.
 
 ### Executive Summary
 
