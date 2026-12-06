@@ -71,6 +71,7 @@ function WattFlowShell() {
             dateStatus={todayLookup.status}
             onSelectDay={setSelectedDayKey}
             onGoToZones={() => handleSelectTab('zones')}
+            onGoToPlan={() => handleSelectTab('plan')}
           />
         )}
 

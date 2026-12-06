@@ -3,6 +3,12 @@
 Quy chuẩn bắt buộc cho mọi lần nâng cấp, sửa UI/UX hoặc refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 Mandatory standard for every feature update, UI/UX polish, or refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 
+## 2026-12-06 · PR #10 (`fix/multi-cycle-clarity-and-dedupe`): Dọn Trùng Mùa 1 & Làm Rõ Lộ Trình Đa Chu Kỳ / Season 1 Dedupe & Multi-Cycle UX Clarity
+
+- **Tiếng Việt:** Tự dọn an toàn các bản sao Mùa 1 rỗng trên máy chủ (`api/bootstrap.ts`), khoá quy tắc chỉ một chu kỳ `Đang chạy` khi tạo mùa mới kèm kiểm lỗi trước khi ghi, biến tên mùa ở tab Hôm nay thành nút mở Lộ trình giữ nguyên nút Chính không bị che, thêm dòng ngày tháng và mục tiêu cân nặng ở danh sách mùa, thêm khối hướng dẫn cuối tuần 16 / chế độ tự lặp 4 tuần, cảnh báo giữ dữ liệu và vá submit `maintenance_4w` trong modal tạo chu kỳ, cùng nhãn `Lặp 4 tuần` ở Onboarding.
+- **English:** Added safe zero-data-loss deduplication for empty Season 1 auto-seed clones (`api/bootstrap.ts`), enforced the single-active-cycle invariant with pre-insert error checks in `createNewCycle()`, linked Today's season label to Plan without clipping the primary CTA, added season date/weight metadata, post-Week-16 / repeating-loop guidance, early-close history warnings and `maintenance_4w` submit hardening in `NewCycleModal`, and localized Onboarding Step 3 loop badges.
+- **Đối chiếu Before & After / Full Visual Comparison (5 màn hình / 5 screens):** [docs/changelog/2026-12-06-multi-cycle-clarity-and-dedupe.md](./docs/changelog/2026-12-06-multi-cycle-clarity-and-dedupe.md)
+
 ## 2026-12-06 · PR #8 (`fix/css-border-audit`): Fix Viền T2 & Audit Toàn Bộ CSS / T2 Border Clipping Fix & Full CSS Audit
 
 - **Tiếng Việt:** Sửa dứt điểm lỗi cắt viền trái nút `T2 7` (chuyển từ `ring-1` sang `border` 1px kèm đệm scrollport 4px) và khử vệt cong góc ở thẻ bài tập; bọc chuẩn `@layer base / utilities / components` cho Tailwind v4, nâng tương phản `--rule-ui` (`#6B7585`) và `--text-muted` (`#8C95A3`), chặn lem viền `divide-y` ở `PlanTab` / `NewCycleModal`, bỏ `100vw`, giữ hàng 7 ngày thẳng một dòng và bổ sung rào kiểm CSS trong `npm run audit`.

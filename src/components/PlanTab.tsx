@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type { DayKey, PhaseId, PlannedDay } from '../types/wattflow';
-import { formatDateRange, formatDateShort } from '../utils/dates';
+import { addDays, formatDateFull, formatDateRange, formatDateShort, getTodayVN } from '../utils/dates';
 import { downloadCycleIcs } from '../utils/icsExport';
 import { NewCycleModal } from './NewCycleModal';
 
@@ -49,6 +49,15 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
   const newCycleRef = useRef<HTMLDialogElement | null>(null);
 
   const uniquePhases = Array.from(new Set(weeks.map((w) => w.phase))) as PhaseId[];
+  const lastWeek = weeks[weeks.length - 1];
+  const nextStartDate = lastWeek ? addDays(lastWeek.endDate, 1) : activeCycle.startDate;
+  const todayIso = getTodayVN();
+  const isNearOrPastEnd =
+    Boolean(lastWeek) &&
+    !activeCycle.isRepeating &&
+    (todayIso >= lastWeek.startDate ||
+      currentWeekNumber >= activeCycle.totalWeeks ||
+      activeCycle.status === 'completed');
 
   const handleToggleWeek = (weekNum: number, isOpen: boolean) => {
     setOpenWeeks((prev) => {
@@ -107,6 +116,19 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                   ? t.plan.statusCompleted
                   : t.plan.statusArchived;
             const isSelected = c.id === activeCycle.id;
+            const cEndDate = addDays(
+              c.startDate,
+              Math.max(1, c.totalWeeks) * 7 - 1,
+            );
+            const metaText = c.isRepeating
+              ? t.plan.seasonMetaRepeating
+                  .replace('{start}', formatDateFull(c.startDate, lang))
+                  .replace('{weight}', c.targetWeightKg.toFixed(1))
+              : t.plan.seasonMetaFixed
+                  .replace('{start}', formatDateFull(c.startDate, lang))
+                  .replace('{end}', formatDateFull(cEndDate, lang))
+                  .replace('{from}', c.startWeightKg.toFixed(1))
+                  .replace('{to}', c.targetWeightKg.toFixed(1));
             return (
               <button
                 key={c.id}
@@ -119,9 +141,21 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                     : 'border-l-transparent wf-hover-surface'
                 }`}
               >
-                <span className="min-w-0 text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
-                  {title}
-                </span>
+                <div className="min-w-0">
+                  <span className="block text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
+                    {title}
+                  </span>
+                  <span className="tabular-nums mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-[var(--text-secondary)]">
+                    {metaText.split(' · ').map((part, idx) => (
+                      <span
+                        key={part}
+                        className={idx > 0 ? 'whitespace-nowrap' : undefined}
+                      >
+                        {idx > 0 ? `· ${part}` : part}
+                      </span>
+                    ))}
+                  </span>
+                </div>
                 <span
                   className={`shrink-0 text-[13px] font-semibold ${
                     c.status === 'active'
@@ -395,6 +429,47 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
         <p className="border-t border-[var(--rule)] py-6 text-center text-[14px] text-[var(--text-secondary)]">
           {t.plan.filters.emptyFiltered}
         </p>
+      )}
+
+      {filter === 'all' && weeks.length > 0 && (
+        activeCycle.isRepeating ? (
+          <section
+            aria-label={t.plan.repeatingLoopHeading}
+            className="space-y-1.5 border-l-2 border-[var(--outdoor)] py-1 pl-3.5"
+          >
+            <h2 className="text-[15px] font-bold text-[var(--outdoor-text)]">
+              {t.plan.repeatingLoopHeading}
+            </h2>
+            <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+              {t.plan.repeatingLoopBody}
+            </p>
+          </section>
+        ) : (
+          <section
+            aria-label={t.plan.afterCycleHeading
+              .replace('{weeks}', String(activeCycle.totalWeeks))
+              .replace('{date}', formatDateFull(nextStartDate, lang))}
+            className="space-y-2.5 border-l-2 border-[var(--accent-volt)] py-1 pl-3.5"
+          >
+            <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
+              {t.plan.afterCycleHeading
+                .replace('{weeks}', String(activeCycle.totalWeeks))
+                .replace('{date}', formatDateFull(nextStartDate, lang))}
+            </h2>
+            <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+              {t.plan.afterCycleBody}
+            </p>
+            {isNearOrPastEnd && (
+              <button
+                type="button"
+                onClick={() => newCycleRef.current?.showModal()}
+                className="wf-btn inline-flex min-h-[44px] items-center rounded-xl bg-[var(--accent-volt)] px-4 text-[13px] font-bold text-[var(--accent-volt-ink)]"
+              >
+                {t.plan.afterCycleCta}
+              </button>
+            )}
+          </section>
+        )
       )}
 
       <NewCycleModal dialogRef={newCycleRef} />
