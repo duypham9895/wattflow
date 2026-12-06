@@ -2,7 +2,7 @@
 
 [Tiếng Việt](#tieng-viet) | [English](#english) | [CHANGELOG](../../CHANGELOG.md) | [Changelog Rule](../CHANGELOG-RULE.md)
 
-Đối chiếu hai bản build **`dd07637` (Trước, `origin/main` trước PR #9–#10)** và nhánh **`fix/ios-pwa-auth-flow` (Sau)**, tổng cộng **7 tệp mã nguồn** (`+514 / -123` dòng) cùng tài liệu đối chiếu. Toàn bộ ảnh chụp trên khung iPhone Safari giả lập `390x844 @ 2x` với cùng bộ dữ liệu mẫu.
+Đối chiếu **`3f172b6` (Trước, `origin/main`)** và nhánh **`fix/ios-pwa-auth-flow` (Sau)**, tổng cộng **7 tệp mã nguồn** (`+514 / -123` dòng) cùng tài liệu đối chiếu. Toàn bộ ảnh chụp trên khung iPhone Safari giả lập `390x844 @ 2x` với cùng bộ dữ liệu mẫu (khung trước chụp từ `dd07637`, giữ nguyên hoàn toàn giao diện `AuthScreen` và mục Tài khoản ở `3f172b6`).
 
 ---
 
@@ -49,7 +49,7 @@
 
 ## English {#english}
 
-Visual and architectural comparison between **`dd07637` (Before, `origin/main` prior to PR #9–#10)** and **`fix/ios-pwa-auth-flow` (After)** across **7 modified source files** (`+514 / -123` lines), captured on an emulated `390x844 @ 2x` iPhone Safari viewport with identical fixture data and zero console/page errors.
+Visual and architectural comparison between **`3f172b6` (Before, `origin/main`)** and **`fix/ios-pwa-auth-flow` (After)** across **7 modified source files** (`+514 / -123` lines), captured on an emulated `390x844 @ 2x` iPhone Safari viewport with identical fixture data and zero console/page errors (Baseline screenshots captured at `dd07637`, whose `AuthScreen` and Account settings UI are identical in `3f172b6`).
 
 ### Executive Summary
 

@@ -3,7 +3,6 @@
 Quy chuẩn bắt buộc cho mọi lần nâng cấp, sửa UI/UX hoặc refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 Mandatory standard for every feature update, UI/UX polish, or refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 
-<<<<<<< HEAD
 ## 2026-12-06 (`fix/ios-pwa-auth-flow`): Sửa Lưu Phiên iOS Home Screen, Đăng Nhập OTP 6 Số & Đồng Bộ Strava / iOS Home Screen Auth, 6-Digit Email OTP & Strava Foreground Re-Sync
 
 - **Tiếng Việt:** Thêm `isUntouchedDefaultState()` tự dọn cache rỗng tồn đọng trên iOS Home Screen (giữ nguyên dữ liệu Guest/onboard), chuyển đăng nhập email sang mã OTP 6 số ngay trong app (`verifyOtp` + `autoComplete="one-time-code"`) để không bị văng ra Safari, thêm hướng dẫn iPhone Safari ([platform.ts](./src/utils/platform.ts)), bổ sung tái đồng bộ ngầm khi quay lại app qua `visibilitychange`, và sửa kẹt nút Strava `stravaBusy` khi đóng `SFSafariViewController`.
