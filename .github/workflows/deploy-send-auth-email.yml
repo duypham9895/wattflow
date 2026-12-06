@@ -46,4 +46,16 @@ jobs:
             echo "::notice::Skipping CI Edge Function deploy (use supabase_mcp deploy_edge_function or enable CI deploy)."
             exit 0
           fi
-          supabase functions deploy send-auth-email --no-verify-jwt --remote="$SUPABASE_PROJECT_REF" --yes --use-api
+          deploy_log="$(mktemp)"
+          trap 'rm -f "$deploy_log"' EXIT
+          set +e
+          supabase functions deploy send-auth-email --no-verify-jwt --remote="$SUPABASE_PROJECT_REF" --yes --use-api 2>&1 | tee "$deploy_log"
+          deploy_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$deploy_status" -ne 0 ]; then
+            if [ "$EVENT_NAME" != "workflow_dispatch" ] && grep -q "edge_functions_write" "$deploy_log"; then
+              echo "::notice::Skipping CI Edge Function deploy on push (CI lacks edge_functions_write permission; use supabase_mcp deploy_edge_function)."
+              exit 0
+            fi
+            exit "$deploy_status"
+          fi
