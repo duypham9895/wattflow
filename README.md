@@ -11,8 +11,8 @@ Multi-user mobile-first PWA for structured Indoor + Outdoor cycling and sustaina
 
 ## Roadmap & Milestones
 
-- **Visual Gantt & Issue Map (`M0–M5`):** [`docs/ROADMAP.md`](./docs/ROADMAP.md)
-- **Live GitHub Tracking:** [Milestones (`M0`–`M5`)](https://github.com/duypham9895/wattflow/milestones) · [Coaching Backlog (`D01–D16`)](./docs/coaching-research/BACKLOG.md)
+- **GitHub Project v2 Roadmap (`M0–M5`):** [WattFlow Roadmap (`#2`)](https://github.com/users/duypham9895/projects/2/views/1) · [Repo Projects](https://github.com/duypham9895/wattflow/projects)
+- **Visual Gantt & Issue Map:** [`docs/ROADMAP.md`](./docs/ROADMAP.md) · [Milestones](https://github.com/duypham9895/wattflow/milestones) · [Coaching Backlog (`D01–D16`)](./docs/coaching-research/BACKLOG.md)
 
 ## Local Development
 

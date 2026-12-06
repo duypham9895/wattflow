@@ -1,8 +1,8 @@
 # WattFlow Product Roadmap (VI | EN)
 
-Bản đồ trực quan toàn bộ các cột mốc phát triển (`M0–M5`) của **`duypham9895/wattflow`**, đồng bộ trực tiếp với [GitHub Milestones](https://github.com/duypham9895/wattflow/milestones), [GitHub Issues](https://github.com/duypham9895/wattflow/issues) và [Coaching Research Backlog](./coaching-research/BACKLOG.md).
+Bản đồ trực quan toàn bộ các cột mốc phát triển (`M0–M5`) của **`duypham9895/wattflow`**, đồng bộ trực tiếp với [GitHub Project #2 Roadmap](https://github.com/users/duypham9895/projects/2/views/1) ([Projects trong repo](https://github.com/duypham9895/wattflow/projects)), [GitHub Milestones](https://github.com/duypham9895/wattflow/milestones), [GitHub Issues](https://github.com/duypham9895/wattflow/issues) và [Coaching Research Backlog](./coaching-research/BACKLOG.md).
 
-Visual roadmap across all delivery milestones (`M0–M5`) for **`duypham9895/wattflow`**, backed directly by live [GitHub Milestones](https://github.com/duypham9895/wattflow/milestones), [GitHub Issues](https://github.com/duypham9895/wattflow/issues), and the [Coaching Research Backlog](./coaching-research/BACKLOG.md).
+Visual roadmap across all delivery milestones (`M0–M5`) for **`duypham9895/wattflow`**, backed directly by the live [GitHub Project #2 Roadmap](https://github.com/users/duypham9895/projects/2/views/1) ([repo Projects tab](https://github.com/duypham9895/wattflow/projects)), [GitHub Milestones](https://github.com/duypham9895/wattflow/milestones), [GitHub Issues](https://github.com/duypham9895/wattflow/issues), and the [Coaching Research Backlog](./coaching-research/BACKLOG.md).
 
 ---
 
@@ -87,6 +87,10 @@ gantt
 
 ---
 
-## 4. Đồng bộ lên GitHub Projects v2 Roadmap Layout
+## 4. GitHub Projects v2 Roadmap (`#2`)
 
-Các Milestone và Issue trên GitHub đã ghi sẵn cặp mốc **`Start`** và **`Target`** trong phần mô tả. Khi phiên CLI `gh` được cấp thêm quyền `project` (`gh auth refresh -s project`), có thể tạo trực tiếp bảng **GitHub Projects v2** với view **`ROADMAP_LAYOUT`** (`createProjectV2View` -> `layout: ROADMAP_LAYOUT`), thêm hai trường ngày `Start` / `Target` và gắn toàn bộ `#15`–`#33` lên timeline tương tác của GitHub.
+Toàn bộ `19` Issue (`#15–#33`) đã được gắn vào bảng **[WattFlow Roadmap (M0–M5)](https://github.com/users/duypham9895/projects/2/views/1)** và liên kết trực tiếp trong tab [Projects · duypham9895/wattflow](https://github.com/duypham9895/wattflow/projects) kèm đủ ngày `Start date`, `Target date`, `Status` và `Phase / Pillar`:
+
+- **View 1 · `Roadmap` (`ROADMAP_LAYOUT`):** [projects/2/views/1](https://github.com/users/duypham9895/projects/2/views/1)
+- **View 2 · `Milestones Table` (`TABLE_LAYOUT`):** [projects/2/views/2](https://github.com/users/duypham9895/projects/2/views/2)
+- **View 3 · `Status Board` (`BOARD_LAYOUT`):** [projects/2/views/3](https://github.com/users/duypham9895/projects/2/views/3)
