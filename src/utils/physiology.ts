@@ -72,7 +72,7 @@ export const LTHR_HR_ZONES: LthrZoneDef[] = [
   { id: 'Z2', minPct: 69, maxPct: 83, color: TOKENS.color.zones.Z2 },
   { id: 'Z3', minPct: 84, maxPct: 94, color: TOKENS.color.zones.Z3 },
   { id: 'Z4', minPct: 95, maxPct: 105, color: TOKENS.color.zones.Z4 },
-  { id: 'Z5', minPct: 106, maxPct: null, color: TOKENS.color.zones.Z5 },
+  { id: 'Z5', minPct: 105, maxPct: null, color: TOKENS.color.zones.Z5 },
 ];
 
 export function getIndoorFolderForZone(

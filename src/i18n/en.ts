@@ -434,7 +434,7 @@ export const en: TranslationSchema = {
       structure: '10m easy spin + steady relaxed Z1–Z2 cadence + 5m cool-down',
       fuelReminder: 'Water bottle and optional light snack before rolling out.',
       rpeText: 'Very easy legs (RPE 3-4/10): nose-breathing pace, finish fresher than you started.',
-      coachTip: 'Spin lightly above 85 rpm to flush leg fatigue without adding stress.',
+      coachTip: 'Spin lightly above 85 rpm to promote blood flow without adding training stress.',
     },
     outdoor_endurance: {
       title: 'Outdoor: Steady Z2 Aerobic Ride',
@@ -472,8 +472,8 @@ export const en: TranslationSchema = {
     recovery_sun: {
       title: 'Active Recovery Spin',
       gearing: 'Small chainring, easy cassette (light ERG)',
-      rpeText: 'Very easy flush (RPE 2-3/10): light leg turnover with zero breathing strain.',
-      coachTip: 'Spin smoothly to flush legs and prime fresh energy for the new training week.',
+      rpeText: 'Very easy spin (RPE 2-3/10): light leg turnover with zero breathing strain.',
+      coachTip: 'Spin smoothly to promote blood flow and restore fresh legs for the new training week.',
     },
     indoor_tempo_equiv: {
       title: 'Rain Swap: Indoor Tempo 50m',
