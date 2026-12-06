@@ -843,7 +843,7 @@ export const vi: TranslationSchema = {
     recovery_sun: {
       title: 'Phục hồi nhẹ trên Trainer',
       gearing: 'Đĩa nhỏ, líp lớn/giữa (ERG mode rất nhẹ)',
-      rpeText: 'Rất nhẹ (RPE 2-3/10): xoay chân xả axit lactic, không thở dốc.',
+      rpeText: 'Rất nhẹ (RPE 2-3/10): xoay chân tăng tuần hoàn và thả lỏng cơ, thở êm không dốc.',
       coachTip: 'Đạp tròn chân, nhịp thở êm như đi bộ nhanh để tái tạo năng lượng cho tuần mới.',
     },
     indoor_tempo_equiv: {
@@ -944,7 +944,7 @@ export const vi: TranslationSchema = {
     indoorFtpPlaceholder: 'Mặc định theo FTP chính',
     previewOutdoor: 'Outdoor',
     previewIndoor: 'Indoor',
-    powerZonesTitle: '6 Vùng Công Suất (Power)',
+    powerZonesTitle: '7 Vùng Công Suất (Coggan)',
     powerZonesSub: 'Tính tự động theo FTP và khớp với mục bài tập trong {app}.',
     spectrumTitle: 'Phổ phân bổ vùng tập',
     enterFtpPrompt: 'Nhập FTP ở trên để hiện dải Watt chính xác từng vùng.',
@@ -989,8 +989,8 @@ export const vi: TranslationSchema = {
         benefit: 'Tăng sức chịu đựng cơ bắp cho các đoạn gió ngược hoặc đường trường.',
       },
       SS: {
-        name: 'Sweet Spot (Điểm ngọt)',
-        benefit: 'Cải thiện ngưỡng FTP hiệu quả mà ít gây quá tải.',
+        name: 'Sweet Spot · Giao Z3–Z4',
+        benefit: 'Nằm giữa đỉnh Z3 và đáy Z4; tăng ngưỡng FTP hiệu quả mà ít gây quá tải.',
       },
       Z4: {
         name: 'Z4 · Ngưỡng Lactate (Threshold)',
@@ -999,6 +999,14 @@ export const vi: TranslationSchema = {
       Z5: {
         name: 'Z5 · VO2max',
         benefit: 'Mở rộng trần hấp thụ oxy tối đa bằng các tổ kéo dài 2-4 phút.',
+      },
+      Z6: {
+        name: 'Z6 · Công suất kỵ khí',
+        benefit: 'Chịu các pha bứt tốc gắt 30 giây đến 2 phút và vượt dốc ngắn.',
+      },
+      Z7: {
+        name: 'Z7 · Thần kinh cơ (Sprint)',
+        benefit: 'Bứt tốc tối đa dưới 15 giây, huy động tối đa sợi cơ nhanh.',
       },
     },
     hrZoneMeta: {
