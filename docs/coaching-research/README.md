@@ -18,35 +18,37 @@ Khung chuẩn dùng để tìm hiểu khoa học huấn luyện đạp xe và ch
 
 - [README.md](./README.md): Quy ước vận hành, chuẩn nguồn và cổng kiểm định.
 - [TEMPLATE.md](./TEMPLATE.md): Mẫu hồ sơ nghiên cứu bắt buộc 12 mục cho mỗi chuyên đề.
-- [BACKLOG.md](./BACKLOG.md): Chẩn đoán lỗ hổng hiện tại, 8 trụ cột giáo án (`P1..P8`) và hàng đợi nâng cấp theo ngày (`D01..D16`).
-- `entries/YYYY-MM-DD-<id>-<slug>.md`: Từng hồ sơ nghiên cứu hoàn chỉnh theo ngày (tạo mới khi bắt đầu `D01`).
+- [BACKLOG.md](./BACKLOG.md): Hiện trạng codebase, 8 trụ cột giáo án (`P1..P8`) và hàng đợi nâng cấp theo ngày (`D01..D16`).
+- `entries/YYYY-MM-DD-<id>-<slug>.md`: Từng hồ sơ nghiên cứu hoàn chỉnh theo ngày.
 - `evidence/`: Sổ cái bằng chứng tích luỹ (`sources.jsonl`, `research-lessons.jsonl`) phục vụ tự hoàn thiện 2 tầng.
 
 ## 3. Vòng lặp hằng ngày (Daily Research -> Enhance Loop)
 
-Mỗi lượt chạy hằng ngày (`D01..D16`) kích hoạt skill `vibe-research-enforcer` (hoặc chạy qua cronjob sau khi các nhánh đang mở hợp nhất vào `main`) theo đúng 6 bước:
+Mỗi lượt chạy hằng ngày (`D05`, `D08..D15`) kích hoạt skill `vibe-research-enforcer` (tự động từ `10:00` đến `23:00` `Asia/Ho_Chi_Minh` qua cổng T0 catch-up 0-token) theo đúng 7 bước:
 
+0. **Preflight Baseline Sync:** Chạy `git fetch origin main`, kiểm `gh pr list --state open`, và đọc trực tiếp diff cùng các file cốt lõi trên `origin/main` (`src/utils/physiology.ts`, `src/data/cycleGenerator.ts`, `src/utils/workoutBlocks.ts`, `src/utils/diagnostics.ts`, `src/utils/rideAnalytics.ts`) để chỉ triển khai phần chưa ship.
 1. **Tạo worktree sạch từ `origin/main`:** Đặt nhánh `feat/coach-<id>-<slug>` trong `/tmp/`, tuyệt đối không sửa trực tiếp trên working tree chính.
 2. **Chọn đúng 1 mục `todo` đầu tiên** trong [BACKLOG.md](./BACKLOG.md) và đọc trước `docs/coaching-research/evidence/` để kế thừa nguồn sạch cùng danh sách domain cần tránh.
-3. **Nghiên cứu, phản biện và khoá cổng `T0`:** Thu thập số liệu từ nguồn `Tier A` và `Tier B` (có URL/DOI và trích dẫn nguyên văn ngắn), điền đủ 12 mục theo [TEMPLATE.md](./TEMPLATE.md), lưu tại `docs/coaching-research/entries/YYYY-MM-DD-<id>-<slug>.md`, rồi chạy kiểm định bắt buộc (thay `../scripts` bằng `/Users/edwardpham/Documents/Programming/Vibe/scripts` khi chạy trong worktree `/tmp/`):
+3. **Nghiên cứu, phản biện và khoá cổng `T0`:** Thu thập số liệu từ nguồn `Tier A` và `Tier B` (có URL/DOI và trích dẫn nguyên văn `>= 12` ký tự), kèm phản biện `kill-argument` (`fix_if_any`), điền đủ 12 mục theo [TEMPLATE.md](./TEMPLATE.md), lưu tại `docs/coaching-research/entries/YYYY-MM-DD-<id>-<slug>.md`, rồi chạy kiểm định bắt buộc (thay `../scripts` bằng `/Users/edwardpham/Documents/Programming/Vibe/scripts` khi chạy trong worktree `/tmp/`):
    ```bash
    node ../scripts/validate-research.mjs validate --template docs/coaching-research/TEMPLATE.md --report <entry> --vault docs/coaching-research/evidence --strict-vi
    ```
 4. **Cập nhật tự hoàn thiện 2 tầng sau khi `PASS`:**
    - Chạy `sync-vault` và `log-lesson` vào thư mục `docs/coaching-research/evidence/`.
-   - Chạy `ratchet-check`; chỉ mở PR riêng chỉnh `SKILL.md` / `validate-research.mjs` khi đạt ngưỡng `STATUS: RATCHET_READY` và chờ duyệt tay.
+   - Chạy `ratchet-check`; chỉ ghi nhận đề xuất vào báo cáo PR và mở PR riêng chỉnh `SKILL.md` / `validate-research.mjs` khi đạt ngưỡng `STATUS: RATCHET_READY` và chờ duyệt tay.
 5. **Triển khai đúng 1 nâng cấp gọn & kiểm định:**
    - Sửa mã nguồn cho lát cắt có giá trị cao nhất trong Mục 11 của hồ sơ, giữ tương thích ngược dữ liệu `wattflow_data_v2` và `supabase/schema.sql`.
-   - Chạy `npm run typecheck`, `npm run build`, `npm run audit`.
+   - Chạy `npm run test:engine`, `npm run typecheck`, `npm run build`, `npm run audit`.
    - Kiểm tra trực quan mobile `390×844` và desktop nếu có thay đổi UI/copy.
    - Bổ sung bản ghi Before & After song ngữ theo [docs/CHANGELOG-RULE.md](../CHANGELOG-RULE.md) cho mọi PR sửa code, UI hoặc câu chữ.
    - Rà lại toàn bộ danh sách Coaching Sanity Check ở Mục 12 của [TEMPLATE.md](./TEMPLATE.md).
 6. **Cập nhật trạng thái và mở PR:** Đánh dấu `done` cùng đường dẫn bài nghiên cứu và số PR trong [BACKLOG.md](./BACKLOG.md), push nhánh và mở PR vào `main`.
 
-## 4. Chế độ giao hàng (Delivery Gate)
+## 4. Chế độ giao hàng và Lịch tự động (Delivery Gate)
 
-- **Tuần đầu (D01–D07):** Mở PR chờ Duy duyệt tay trước khi merge để kiểm soát độ chuẩn sinh lý học và trải nghiệm mobile.
-- **Từ tuần thứ hai trở đi:** Chỉ chuyển sang auto-merge khi CI, QA và phản biện cùng xanh và có lệnh xác nhận mới từ Duy.
+- **Lịch chạy tự động:** Quét đầu mỗi giờ từ `10:00` đến `23:00` (`Asia/Ho_Chi_Minh`) qua cổng T0 catch-up 0-token. Mỗi ngày tối đa 1 lượt chạy; nếu hôm đó đã có bài hoặc PR, đang có PR `feat/coach-*` mở chờ duyệt với CI xanh, hoặc đã hết mục `todo` thì script thoát ngay mà không mở phiên AI.
+- **7 lượt chạy tự động đầu tiên (`D05`, `D08` đến `D13`):** Mở PR chờ CI xanh và giữ nguyên trạng thái mở chờ Duy duyệt tay trước khi merge (không tự bật `--auto` merge).
+- **Từ lượt thứ 8 trở đi (`D14` trở về sau):** Chỉ bật auto-merge khi CI, QA, fresh-context review cùng xanh và có lệnh xác nhận mới từ Duy.
 
 ## 5. Chuẩn nguồn khoa học (Anti-Bro-Science)
 
