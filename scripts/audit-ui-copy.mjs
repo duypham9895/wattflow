@@ -193,13 +193,20 @@ for (const [cssVar, expectedVal] of Object.entries(expectedCssTokenMap)) {
   }
 }
 
-// Email PNG asset verification
-const emailPngRel = 'public/email/wattflow-mark-96.png';
-const emailPngAbs = path.join(root, emailPngRel);
-if (!fs.existsSync(emailPngAbs)) {
-  errors.push(`Missing email raster asset: ${emailPngRel}`);
-} else {
-  const buf = fs.readFileSync(emailPngAbs);
+// Raster brand, favicon, BIMI & HTML head icon verification
+for (const pngRel of [
+  'public/email/wattflow-mark-96.png',
+  'public/email/wattflow-avatar-512.png',
+  'public/favicon-32x32.png',
+  'public/favicon-48x48.png',
+  'public/favicon-96x96.png',
+]) {
+  const pngAbs = path.join(root, pngRel);
+  if (!fs.existsSync(pngAbs)) {
+    errors.push(`Missing raster asset: ${pngRel}`);
+    continue;
+  }
+  const buf = fs.readFileSync(pngAbs);
   const isPng =
     buf.length > 8 &&
     buf[0] === 0x89 &&
@@ -207,7 +214,70 @@ if (!fs.existsSync(emailPngAbs)) {
     buf[2] === 0x4e &&
     buf[3] === 0x47;
   if (!isPng) {
-    errors.push(`${emailPngRel} is not a valid PNG file`);
+    errors.push(`${pngRel} is not a valid PNG file`);
+  }
+}
+
+const icoRel = 'public/favicon.ico';
+const icoAbs = path.join(root, icoRel);
+if (!fs.existsSync(icoAbs)) {
+  errors.push(`Missing favicon ICO asset: ${icoRel}`);
+} else {
+  const icoBuf = fs.readFileSync(icoAbs);
+  const isIco =
+    icoBuf.length > 100 &&
+    icoBuf[0] === 0x00 &&
+    icoBuf[1] === 0x00 &&
+    icoBuf[2] === 0x01 &&
+    icoBuf[3] === 0x00;
+  if (!isIco) {
+    errors.push(`${icoRel} is not a valid ICO file`);
+  }
+}
+
+const bimiRel = 'public/email/wattflow-bimi.svg';
+const bimiAbs = path.join(root, bimiRel);
+if (!fs.existsSync(bimiAbs)) {
+  errors.push(`Missing BIMI SVG asset: ${bimiRel}`);
+} else {
+  const bimiSvg = fs.readFileSync(bimiAbs, 'utf8');
+  if (Buffer.byteLength(bimiSvg, 'utf8') >= 32768) {
+    errors.push(`${bimiRel} must stay under 32768 bytes`);
+  }
+  for (const required of [
+    'version="1.2"',
+    'baseProfile="tiny-ps"',
+    'viewBox="0 0 512 512"',
+    '<title>WattFlow</title>',
+    '<rect width="512" height="512" fill="#0C0D0F"/>',
+  ]) {
+    if (!bimiSvg.includes(required)) {
+      errors.push(`${bimiRel} missing BIMI Tiny-PS requirement "${required}"`);
+    }
+  }
+  if (/<script|<style|<image|xlink:href/i.test(bimiSvg)) {
+    errors.push(`${bimiRel} contains disallowed BIMI SVG element/attribute`);
+  }
+  const svgOpenTag = bimiSvg.match(/<svg\b[^>]*>/i)?.[0] ?? '';
+  if (/\s[xy]=/i.test(svgOpenTag)) {
+    errors.push(`${bimiRel} root <svg> must not specify x= or y=`);
+  }
+}
+
+const indexHtmlPath = path.join(root, 'index.html');
+if (!fs.existsSync(indexHtmlPath)) {
+  errors.push('Missing index.html');
+} else {
+  const indexHtml = fs.readFileSync(indexHtmlPath, 'utf8');
+  for (const required of [
+    '/favicon.ico',
+    '/favicon-96x96.png',
+    '/favicon.svg',
+    'https://wattflow.duypham.me/email/wattflow-avatar-512.png',
+  ]) {
+    if (!indexHtml.includes(required)) {
+      errors.push(`index.html missing icon/OG reference "${required}"`);
+    }
   }
 }
 

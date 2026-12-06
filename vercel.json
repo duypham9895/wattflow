@@ -3,13 +3,20 @@
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/privacy", "destination": "/privacy.html" },
     { "source": "/terms", "destination": "/terms.html" },
-    { "source": "/((?!api/|privacy(?:\\.html)?$|terms(?:\\.html)?$).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|email/|privacy(?:\\.html)?$|terms(?:\\.html)?$|favicon[^/]*$|apple-touch-icon\\.png$|pwa-[^/]+\\.png$|manifest\\.webmanifest$|sw\\.js$|registerSW\\.js$).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
       "source": "/assets/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/email/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Cache-Control", "value": "public, max-age=86400, must-revalidate" }
       ]
     },
     {

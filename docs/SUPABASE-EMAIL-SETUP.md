@@ -83,3 +83,34 @@ To install in **Gmail** or **Apple Mail**:
 1. Open [`docs/design-system-preview.html`](./design-system-preview.html#signature).
 2. Pick `Brand` or `Personal` and `VI` or `EN`.
 3. Click **Copy Rich Signature** and paste directly into your email client's signature settings box.
+
+---
+
+## Step 4: Inbox Sender Avatar & BIMI Setup (`wattflow.duypham.me`)
+
+### Why Some Mail Apps Showed the `duypham.me` Favicon
+
+When an email comes from `noreply@wattflow.duypham.me` and the mail client checks external avatar or domain-logo sources before showing a sender icon:
+1. Missing `/favicon.ico` on `wattflow.duypham.me` caused Vercel's SPA rewrite to return `index.html` (`text/html`) instead of an image, so favicon aggregators (Google Favicon V2, DuckDuckGo) returned `404`.
+2. Without a Gravatar profile on `noreply@wattflow.duypham.me` or subdomain DMARC + BIMI records (`_dmarc.wattflow.duypham.me` and `default._bimi.wattflow.duypham.me`), domain enrichment falls back to the parent domain `duypham.me`.
+
+### Hosted Brand Assets Ready on `wattflow.duypham.me`
+
+- Multi-resolution ICO (`16x16`, `32x32`, `48x48`): `https://wattflow.duypham.me/favicon.ico`
+- PNG favicons: `https://wattflow.duypham.me/favicon-96x96.png`, `https://wattflow.duypham.me/favicon-48x48.png`, `https://wattflow.duypham.me/favicon-32x32.png`
+- BIMI SVG Tiny 1.2 PS logo (solid `#0C0D0F` square): `https://wattflow.duypham.me/email/wattflow-bimi.svg`
+- Full-bleed `512x512` avatar for Gravatar / Apple Business Connect / OpenGraph: `https://wattflow.duypham.me/email/wattflow-avatar-512.png`
+
+### DNS Records for `wattflow.duypham.me`
+
+Add these `TXT` records on your DNS zone (`duypham.me`):
+
+- `_dmarc.wattflow.duypham.me` (`TXT`): `v=DMARC1; p=quarantine; pct=100; adkim=r; aspf=r;`
+- `default._bimi.wattflow.duypham.me` (`TXT`): `v=BIMI1; l=https://wattflow.duypham.me/email/wattflow-bimi.svg;`
+
+### Per-Client Sender Avatar Behavior
+
+- **Spark Mail:** Resolves `Local Contacts -> Gravatar (exact sender address noreply@wattflow.duypham.me) -> Domain enrichment/favicon`. Setting a Gravatar for `noreply@wattflow.duypham.me` with `wattflow-avatar-512.png` overrides parent-domain `duypham.me` fallback for all Spark users. Receiving the Gravatar verification email on `noreply@wattflow.duypham.me` requires an `MX` record on `wattflow.duypham.me` (replace the `CNAME` on `wattflow.duypham.me` with Vercel's `A` record first, then enable Cloudflare Email Routing for the subdomain or Resend Receiving). To flush cached avatars locally in Spark: open **Settings → Appearance → Show Avatars → Off**, restart Spark, then switch **Show Avatars** back **On**.
+- **Fastmail / Yahoo / AOL:** Honor self-asserted BIMI (`default._bimi.wattflow.duypham.me` paired with DMARC `p=quarantine` or `p=reject`) at zero cost.
+- **Apple Mail:** Uses **Apple Business Connect (Branded Mail)** or a VMC.
+- **Gmail:** Requires a BIMI **CMC** or **VMC** certificate for third-party SMTP/API senders such as Resend.
