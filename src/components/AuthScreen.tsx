@@ -470,6 +470,21 @@ export function AuthScreen() {
           </div>
         </div>
       </main>
+
+      <footer className="mx-auto flex w-full max-w-md flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-[var(--rule)] px-4 py-3 text-[13px] text-[var(--text-muted)]">
+        <a
+          href="/privacy"
+          className="inline-flex min-h-[44px] items-center underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+        >
+          {t.auth.privacyLink}
+        </a>
+        <a
+          href="/terms"
+          className="inline-flex min-h-[44px] items-center underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+        >
+          {t.auth.termsLink}
+        </a>
+      </footer>
     </div>
   );
 }
