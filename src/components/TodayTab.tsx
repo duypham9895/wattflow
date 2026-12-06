@@ -24,7 +24,7 @@ import { buildSeasonSummary } from '../data/cycleGenerator';
 import { TOKENS } from '../design/tokens';
 import { useLanguage } from '../i18n/LanguageContext';
 import { hasDayActivity, useWattFlow } from '../store/useWattFlowStore';
-import type { DayKey, PlannedDay } from '../types/wattflow';
+import type { DayKey, FtpTestProtocol, PlannedDay } from '../types/wattflow';
 import {
   diffDays,
   formatDateFull,
@@ -38,6 +38,8 @@ import {
 } from '../utils/physiology';
 import { downloadWorkoutFile } from '../utils/workoutExport';
 import { SessionTimer } from './SessionTimer';
+
+const FTP_PROTOCOLS: FtpTestProtocol[] = ['ramp', 'coggan_20m', 'kolie_moore'];
 
 const loadNewCycleModal = () => import('./NewCycleModal');
 const NewCycleModal = lazy(() =>
@@ -101,6 +103,7 @@ export function TodayTab({
     swapWeekDays,
     undoWeekSwap,
     setRainOverride,
+    updateProfile,
   } = useWattFlow();
 
   const selectedDay = allDaysMap.get(selectedDayKey) ?? weeks[0].days[0];
@@ -552,6 +555,75 @@ export function TodayTab({
             </p>
           </div>
 
+          {selectedDay.isFtpTest && sensorTier === 'power' && (() => {
+            const isOutdoorDay = selectedDay.type === 'outdoor';
+            const savedProto: FtpTestProtocol = data.profile.ftpTestProtocol ?? 'ramp';
+            const activeProto: FtpTestProtocol =
+              selectedDay.archetype === 'kolie_moore_ftp_test'
+                ? 'kolie_moore'
+                : selectedDay.archetype === 'outdoor_ftp_test'
+                  ? 'coggan_20m'
+                  : 'ramp';
+            return (
+              <div className="space-y-2 border-t border-[var(--rule)] pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    id="today-ftp-protocol-label"
+                    className="text-[13px] font-semibold text-[var(--text-secondary)]"
+                  >
+                    {t.today.ftpProtocolLabel}
+                  </span>
+                  <span className="tabular-nums text-[13px] font-medium text-[var(--accent-volt)]">
+                    {t.zones.ftpProtocols[activeProto].formula}
+                  </span>
+                </div>
+                <div
+                  role="group"
+                  aria-labelledby="today-ftp-protocol-label"
+                  className="flex flex-wrap gap-2"
+                >
+                  {FTP_PROTOCOLS.map((proto) => {
+                    const active = activeProto === proto;
+                    const disabledOutdoorRamp = isOutdoorDay && proto === 'ramp';
+                    const meta = t.zones.ftpProtocols[proto];
+                    return (
+                      <button
+                        key={proto}
+                        type="button"
+                        disabled={disabledOutdoorRamp}
+                        aria-pressed={active}
+                        onClick={() => updateProfile({ ftpTestProtocol: proto })}
+                        className={`wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-2 text-[13px] font-semibold whitespace-nowrap ${
+                          disabledOutdoorRamp
+                            ? 'cursor-not-allowed border-[var(--rule)] bg-transparent text-[var(--text-muted)] opacity-50'
+                            : active
+                              ? 'border-[var(--accent-volt-border)] bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                              : 'border-[var(--rule-ui)] bg-transparent text-[var(--text-secondary)] wf-hover-elevated'
+                        }`}
+                      >
+                        <span>{meta.label}</span>
+                        <span
+                          className={`tabular-nums text-[12px] ${
+                            active && !disabledOutdoorRamp
+                              ? 'text-[var(--accent-volt-ink)] opacity-80'
+                              : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {meta.duration}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {isOutdoorDay && savedProto === 'ramp' && (
+                  <p className="text-[13px] text-[var(--text-muted)]">
+                    {t.today.ftpProtocolOutdoorHint}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Quick Metrics Strip */}
           <div className="grid grid-cols-2 gap-4 border-t border-[var(--rule)] pt-3.5 sm:grid-cols-3">
             <div className="min-w-0">
@@ -957,7 +1029,7 @@ export function TodayTab({
                     <dd className="mt-0.5 text-[var(--text-primary)]">{workoutCopy.gearing}</dd>
                   </div>
                 )}
-                {selectedDay.type === 'outdoor' && workoutCopy.structure && (
+                {(selectedDay.type === 'outdoor' || selectedDay.isFtpTest) && workoutCopy.structure && (
                   <div className="py-2 first:pt-0 last:pb-0">
                     <dt className="text-[13px] font-medium text-[var(--text-muted)]">
                       {t.today.structureLabel}
@@ -965,7 +1037,7 @@ export function TodayTab({
                     <dd className="mt-0.5 text-[var(--text-primary)]">{workoutCopy.structure}</dd>
                   </div>
                 )}
-                {selectedDay.type === 'outdoor' && workoutCopy.fuelReminder && (
+                {(selectedDay.type === 'outdoor' || selectedDay.isFtpTest) && workoutCopy.fuelReminder && (
                   <div className="py-2 first:pt-0 last:pb-0">
                     <dt className="text-[13px] font-medium text-[var(--text-muted)]">
                       {t.today.fuelReminderLabel}

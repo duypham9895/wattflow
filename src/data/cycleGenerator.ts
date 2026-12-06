@@ -129,6 +129,8 @@ function formatIndoorInstruction(
   app: IndoorApp,
   slot:
     | 'ramp_test'
+    | 'coggan_20m'
+    | 'kolie_moore'
     | 'lthr_test'
     | 'talk_test'
     | 'sweet_spot'
@@ -142,6 +144,8 @@ function formatIndoorInstruction(
   if (app === 'MyWhoosh') {
     const paths: Record<typeof slot, string> = {
       ramp_test: 'Workouts → Testing → Ramp Test',
+      coggan_20m: 'Workouts → Testing → FTP Test (20m) · or Free Ride 10m Z2 + 5m blowout + 5m Z1 + 20m TT',
+      kolie_moore: 'Free Ride / Import .ZWO · 10m Z1-Z2 + 10m 90-95% + 15m 100% + 10m push + 8m Z1',
       lthr_test: 'Free Ride · 15m warm-up + 30m steady all-out (lap @ 10m)',
       talk_test: 'Free Ride · Step up effort every 4m until speech breaks',
       sweet_spot: 'Workouts → Sweet Spot',
@@ -157,6 +161,8 @@ function formatIndoorInstruction(
   if (app === 'Zwift') {
     const paths: Record<typeof slot, string> = {
       ramp_test: 'Workouts → FTP Tests → Ramp Test',
+      coggan_20m: 'Workouts → FTP Tests → FTP Test (20m)',
+      kolie_moore: 'Import .ZWO (or Free Ride: 10m Z1-Z2 + 10m 90-95% + 15m 100% + 10m push + 8m Z1)',
       lthr_test: 'Free Ride · 15m warm-up + 30m steady all-out (lap @ 10m)',
       talk_test: 'Free Ride · Step up effort every 4m until speech breaks',
       sweet_spot: 'Workouts → Sweet Spot',
@@ -171,6 +177,8 @@ function formatIndoorInstruction(
   }
   const structured: Record<typeof slot, string> = {
     ramp_test: `${app}: 10m 50% FTP warm-up + Ramp +20W/min to exhaustion`,
+    coggan_20m: `${app}: 10m Z2 + 5m blowout + 5m Z1 + 20m steady all-out (95% = FTP) + 10m Z1`,
+    kolie_moore: `${app}: 10m Z1-Z2 + 10m 90-95% + 15m 100% + 10m push to exhaustion + 8m Z1`,
     lthr_test: `${app}: 15m easy warm-up + 30m steady all-out TT (last 20m avg HR = LTHR)`,
     talk_test: `${app}: 10m easy + 4m progressive blocks noting breathing & speech`,
     sweet_spot: `${app}: 10m 55% + 3×10m 88–93% FTP (3m Z1 rest) + 8m 50%`,
@@ -456,16 +464,48 @@ function buildThresholdTestTemplate(
     };
   }
 
-  if (dayType === 'outdoor') {
-    const durationMin = scaleDuration(45, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+  const protocol = profile.ftpTestProtocol ?? 'ramp';
+
+  if (protocol === 'kolie_moore') {
+    const durationMin = scaleDuration(53, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
     return {
-      type: 'outdoor',
+      type: dayType,
+      archetype: 'kolie_moore_ftp_test',
+      timeWindow: formatTimeWindow(startClock, durationMin),
+      durationMin,
+      distanceKm:
+        dayType === 'outdoor'
+          ? estimateOutdoorDistanceLabel(durationMin, 'key_intensity', isDeload)
+          : undefined,
+      indoorInstruction:
+        dayType === 'indoor'
+          ? formatIndoorInstruction(profile.indoorApp, 'kolie_moore')
+          : undefined,
+      powerZones: ['SS', 'Z4'],
+      hrZones: ['Z3', 'Z4'],
+      cadenceTarget: '85–92 rpm',
+      isFtpTest: true,
+      checklistKeys,
+    };
+  }
+
+  if (dayType === 'outdoor' || protocol === 'coggan_20m') {
+    const durationMin = scaleDuration(50, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+    return {
+      type: dayType,
       archetype: 'outdoor_ftp_test',
       timeWindow: formatTimeWindow(startClock, durationMin),
       durationMin,
-      distanceKm: estimateOutdoorDistanceLabel(durationMin, 'key_intensity', isDeload),
-      powerZones: ['Z2', 'Z4'],
-      hrZones: ['Z2', 'Z4'],
+      distanceKm:
+        dayType === 'outdoor'
+          ? estimateOutdoorDistanceLabel(durationMin, 'key_intensity', isDeload)
+          : undefined,
+      indoorInstruction:
+        dayType === 'indoor'
+          ? formatIndoorInstruction(profile.indoorApp, 'coggan_20m')
+          : undefined,
+      powerZones: ['Z2', 'Z4', 'Z5'],
+      hrZones: ['Z2', 'Z4', 'Z5'],
       cadenceTarget: '85–95 rpm',
       isFtpTest: true,
       checklistKeys,

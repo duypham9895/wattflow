@@ -486,6 +486,15 @@ export function buildWorkoutBlocks(params: {
       makeBlock('ftp20-cd', 'cooldown', 'Thả lỏng', 'Cool-down', 600, 45, 55, '85 rpm'),
     ];
     summaryText = '10m Z2 + 5m blowout + 5m Z1 + 20m steady TT + 10m Z1';
+  } else if (archetype === 'kolie_moore_ftp_test') {
+    blocks = [
+      makeBlock('km-wu', 'warmup', 'Khởi động kỹ 10p', 'Warm-up 10m', 600, 50, 65, '85-95 rpm'),
+      makeBlock('km-s1', 'work', 'Ổn định 10p (90–95%)', 'Settle 10m (90–95%)', 600, 90, 95, '85-92 rpm'),
+      makeBlock('km-s2', 'work', 'Giữ ngưỡng 15p (100%)', 'Target FTP 15m (100%)', 900, 98, 102, '85-92 rpm'),
+      makeBlock('km-s3', 'work', 'Đẩy tới cạn lực 10p', 'Push to TTE 10m', 600, 102, 108, '88-95 rpm'),
+      makeBlock('km-cd', 'cooldown', 'Thả lỏng 8p', 'Cool-down 8m', 480, 45, 55, '85 rpm'),
+    ];
+    summaryText = '10m Z1-Z2 + 10m 90-95% + 15m 100% + 10m push to exhaustion + 8m Z1';
   } else if (archetype === 'lthr_field_test') {
     blocks = [
       makeBlock('lthr-wu', 'warmup', 'Khởi động 10p', 'Warm-up', 600, 55, 70, '85-95 rpm'),
