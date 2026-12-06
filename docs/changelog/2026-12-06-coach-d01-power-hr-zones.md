@@ -1,8 +1,8 @@
-# 2026-12-06: D01 Chuẩn Hoá 7 Vùng Công Suất Coggan, Biên LTHR & Sửa Copy Phục Hồi (PR #TBD)
+# 2026-12-06: D01 Chuẩn Hoá 7 Vùng Công Suất Coggan, Biên LTHR & Sửa Copy Phục Hồi (PR #36)
 
 [Tiếng Việt](#tieng-viet) | [English](#english) | [CHANGELOG](../../CHANGELOG.md) | [Changelog Rule](../CHANGELOG-RULE.md)
 
-Đối chiếu hai bản build **`44e37fd` (Trước cập nhật)** và nhánh **`feat/coach-d01-power-hr-zones` (Sau cập nhật, PR #TBD)** trên **9 tệp mã nguồn & cấu hình** (`+131 / -71` dòng), hồ sơ nghiên cứu [CR-2026-12-06-D01](../coaching-research/entries/2026-12-06-d01-power-hr-zones.md), cùng **3 cặp ảnh đối chiếu** chụp trên khung di động `390px` (`@2x`, ẩn thanh điều hướng cố định khi chụp từng khối) với cùng bộ dữ liệu mẫu (`FTP = 220 W`, `LTHR = 170 bpm`, `HR nghỉ = 54 bpm`, `Max HR = 188 bpm`).
+Đối chiếu hai bản build **`44e37fd` (Trước cập nhật)** và nhánh **`feat/coach-d01-power-hr-zones` (Sau cập nhật, PR #36)** trên **9 tệp mã nguồn & cấu hình** (`+131 / -71` dòng), hồ sơ nghiên cứu [CR-2026-12-06-D01](../coaching-research/entries/2026-12-06-d01-power-hr-zones.md), cùng **3 cặp ảnh đối chiếu** chụp trên khung di động `390px` (`@2x`, ẩn thanh điều hướng cố định khi chụp từng khối) với cùng bộ dữ liệu mẫu (`FTP = 220 W`, `LTHR = 170 bpm`, `HR nghỉ = 54 bpm`, `Max HR = 188 bpm`).
 
 ---
 
@@ -48,7 +48,7 @@
 
 ## English {#english}
 
-Visual and functional comparison between **`44e37fd` (Before)** and **`feat/coach-d01-power-hr-zones` (After, PR #TBD)** across **9 source/config files** (`+131 / -71` lines), research entry [CR-2026-12-06-D01](../coaching-research/entries/2026-12-06-d01-power-hr-zones.md), and **3 paired composites** captured at `390px` (`@2x`, fixed chrome hidden per section) with identical seeded data (`FTP = 220 W`, `LTHR = 170 bpm`, `Resting HR = 54 bpm`, `Max HR = 188 bpm`).
+Visual and functional comparison between **`44e37fd` (Before)** and **`feat/coach-d01-power-hr-zones` (After, PR #36)** across **9 source/config files** (`+131 / -71` lines), research entry [CR-2026-12-06-D01](../coaching-research/entries/2026-12-06-d01-power-hr-zones.md), and **3 paired composites** captured at `390px` (`@2x`, fixed chrome hidden per section) with identical seeded data (`FTP = 220 W`, `LTHR = 170 bpm`, `Resting HR = 54 bpm`, `Max HR = 188 bpm`).
 
 ### Executive Summary
 

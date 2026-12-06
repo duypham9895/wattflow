@@ -3,7 +3,7 @@
 Quy chuẩn bắt buộc cho mọi lần nâng cấp, sửa UI/UX hoặc refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 Mandatory standard for every feature update, UI/UX polish, or refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 
-## 2026-12-06 · PR #TBD (`feat/coach-d01-power-hr-zones`): D01 Chuẩn Hoá 7 Vùng Coggan, Biên LTHR & Copy Phục Hồi / D01 Coggan 7 Power Zones, LTHR Boundary Fix & Recovery Copy
+## 2026-12-06 · PR #36 (`feat/coach-d01-power-hr-zones`): D01 Chuẩn Hoá 7 Vùng Coggan, Biên LTHR & Copy Phục Hồi / D01 Coggan 7 Power Zones, LTHR Boundary Fix & Recovery Copy
 
 - **Tiếng Việt:** Vá khe hở `94% FTP` bằng bảng 7 vùng công suất Coggan liên tục (`Z1–Z7`) và tách dải tham chiếu `Sweet Spot` (`88–94% FTP`) qua `getPowerZoneDef()`, bổ sung `--zone-z6` / `--zone-z7` và ánh xạ thư mục `MyWhoosh`/`Zwift`, sửa biên `LTHR Z5` từ `> 106%` về `> 105%`, cập nhật câu chữ phục hồi `recovery_sun` / `outdoor_recovery` theo sinh lý tuần hoàn máu hiện đại (bỏ *"xả axit lactic"*), kèm hồ sơ nghiên cứu [CR-D01](./docs/coaching-research/entries/2026-12-06-d01-power-hr-zones.md).
 - **English:** Closed the `94% FTP` gap with continuous 7-zone Coggan bands (`Z1–Z7`) plus separated `Sweet Spot` (`88–94% FTP`) lookup via `getPowerZoneDef()`, added `--zone-z6` / `--zone-z7` tokens and `MyWhoosh`/`Zwift` folder mappings, fixed the `LTHR Z5` cutoff from `> 106%` to `> 105%`, replaced outdated lactic-acid flush phrasing across `recovery_sun` / `outdoor_recovery` with circulation-accurate recovery cues, and logged research entry [CR-D01](./docs/coaching-research/entries/2026-12-06-d01-power-hr-zones.md).
