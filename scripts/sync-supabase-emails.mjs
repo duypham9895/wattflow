@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT_DIR = path.resolve(__dirname, '..');
-const MAX_TEMPLATE_BYTES = 25000;
+const MAX_TEMPLATE_BYTES = 12000;
 const REQUEST_TIMEOUT_MS = 20000;
 const MAX_ERROR_SNIPPET_CHARS = 500;
 const ALLOWED_PAYLOAD_KEY_RE = /^mailer_(subjects|templates)_[a-z_]+$/;

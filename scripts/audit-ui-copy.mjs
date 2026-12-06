@@ -311,8 +311,9 @@ for (const rel of allEmailFiles) {
   }
   const html = fs.readFileSync(full, 'utf8');
   const bytes = Buffer.byteLength(html, 'utf8');
-  if (bytes >= 25000) {
-    errors.push(`${rel} is ${bytes} bytes (must stay under 25000 bytes)`);
+  const maxBytes = rel.startsWith('supabase/templates/') ? 12000 : 25000;
+  if (bytes >= maxBytes) {
+    errors.push(`${rel} is ${bytes} bytes (must stay under ${maxBytes} bytes)`);
   }
   if (/supabase/i.test(html)) {
     errors.push(`${rel} leaks third-party auth brand text`);
@@ -348,6 +349,13 @@ for (const rel of allEmailFiles) {
     }
   }
   if (rel.startsWith('supabase/templates/')) {
+    const markOccurrences = html.split('wattflow-mark-96.png').length - 1;
+    if (markOccurrences !== 1) {
+      errors.push(`${rel} must reference wattflow-mark-96.png exactly once (found ${markOccurrences})`);
+    }
+    if (/>[^<]*\{\{\s*\.ConfirmationURL\s*\}\}/.test(html)) {
+      errors.push(`${rel} prints raw {{ .ConfirmationURL }} inside visible HTML text`);
+    }
     const ifCount = (html.match(/\{\{\s*if\b/g) ?? []).length;
     const endCount = (html.match(/\{\{\s*end\s*\}\}/g) ?? []).length;
     if (ifCount !== endCount || ifCount === 0) {
@@ -477,6 +485,13 @@ if (!fs.existsSync(edgeTemplatesAbs)) {
         if (!html.includes(required)) {
           errors.push(`${edgeTemplatesRel} [${slot}.${lang}] missing brand token "${required}"`);
         }
+      }
+      const markOccurrences = html.split('wattflow-mark-96.png').length - 1;
+      if (markOccurrences !== 1) {
+        errors.push(`${edgeTemplatesRel} [${slot}.${lang}] must reference wattflow-mark-96.png exactly once (found ${markOccurrences})`);
+      }
+      if (/>[^<]*\{\{\s*\.ConfirmationURL\s*\}\}/.test(html)) {
+        errors.push(`${edgeTemplatesRel} [${slot}.${lang}] prints raw {{ .ConfirmationURL }} inside visible HTML text`);
       }
       for (const reqVar of reqVars) {
         if (!html.includes(reqVar)) {

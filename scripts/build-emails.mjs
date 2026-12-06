@@ -20,81 +20,70 @@ const AUTH_EMAIL_SPECS = [
   {
     key: 'magic_link',
     label: 'Magic Link (Sign In)',
-    subjectVi: 'Mã & liên kết đăng nhập WattFlow',
-    subjectEn: 'Your WattFlow sign-in code & link',
-    preheaderVi:
-      'Đăng nhập tài khoản {{ .Email }} trên WattFlow bằng nút hoặc mã 6 số.',
-    preheaderEn:
-      'Sign in to {{ .Email }} on WattFlow using the button or 6-digit code.',
-    headingVi: 'Đăng nhập vào WattFlow',
+    subjectVi: 'Mã đăng nhập WattFlow',
+    subjectEn: 'Your WattFlow sign-in code',
+    preheaderVi: 'Mã xác nhận của bạn là {{ .Token }}. Hết hạn sau 1 giờ.',
+    preheaderEn: 'Your code is {{ .Token }}. Expires in 1 hour.',
+    headingVi: 'Đăng nhập WattFlow',
     headingEn: 'Sign in to WattFlow',
     bodyHtmlVi:
-      'Bạn vừa yêu cầu đăng nhập tài khoản <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> trên <strong style="color:#F4F5F7;font-weight:600;">WattFlow</strong> (lịch đạp xe và theo dõi cân nặng tại wattflow.duypham.me). Nhập mã 6 số bên dưới vào ứng dụng WattFlow (nhất là khi mở từ Màn hình chính iPhone) hoặc bấm nút để đăng nhập ngay trên trình duyệt.',
+      'Nhập mã dưới đây cho <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> hoặc bấm nút để mở ngay.',
     bodyHtmlEn:
-      'You requested access for <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> on <strong style="color:#F4F5F7;font-weight:600;">WattFlow</strong> (your cycling and weight tracker at wattflow.duypham.me). Enter the 6-digit code inside the WattFlow app (recommended on iPhone Home Screen) or tap the button below in your browser.',
+      'Enter this code for <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong>, or tap below to sign in.',
     ctaLabelVi: 'Đăng nhập WattFlow',
     ctaLabelEn: 'Sign in to WattFlow',
     showButton: true,
     showOtp: true,
-    otpLabelVi: 'Mã xác nhận 6 số (nhập trong ứng dụng WattFlow)',
-    otpLabelEn: '6-digit code (enter inside the WattFlow app)',
     securityVi:
-      'Liên kết và mã xác nhận này chỉ dùng một lần và tự hết hạn sau 1 giờ. Nếu bạn không yêu cầu đăng nhập WattFlow, hãy bỏ qua thư này.',
+      'Hết hạn sau 1 giờ · dùng một lần. Bỏ qua thư này nếu bạn không yêu cầu.',
     securityEn:
-      'This link and code work once and expire after 1 hour. If you did not request WattFlow access, you can safely ignore this email.',
-    showFallbackUrl: true,
+      'Expires in 1 hour · single use. Ignore this email if you did not request it.',
   },
   {
     key: 'confirmation',
     label: 'Confirm Signup (New User)',
-    subjectVi: 'Xác nhận email cho WattFlow',
-    subjectEn: 'Confirm your email for WattFlow',
+    subjectVi: 'Xác nhận email WattFlow',
+    subjectEn: 'Confirm your WattFlow email',
     preheaderVi:
-      'Xác nhận địa chỉ {{ .Email }} để bắt đầu lịch đạp xe trên WattFlow.',
+      'Mã xác nhận của bạn là {{ .Token }}. Dùng một lần để hoàn tất đăng ký.',
     preheaderEn:
-      'Confirm {{ .Email }} to start tracking your rides on WattFlow.',
-    headingVi: 'Xác nhận email cho WattFlow',
-    headingEn: 'Confirm your email for WattFlow',
+      'Your confirmation code is {{ .Token }}. Use it to finish signing up.',
+    headingVi: 'Xác nhận email',
+    headingEn: 'Confirm your email',
     bodyHtmlVi:
-      'Bạn đang tạo tài khoản <strong style="color:#F4F5F7;font-weight:600;">WattFlow</strong> với email <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> để lưu lịch tập trong nhà, ngoài trời, vùng công suất Watt và cân nặng. Nhập mã 6 số trong ứng dụng WattFlow hoặc bấm nút bên dưới để hoàn tất.',
+      'Nhập mã dưới đây để xác nhận <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> hoặc bấm nút để mở WattFlow.',
     bodyHtmlEn:
-      'You are setting up a <strong style="color:#F4F5F7;font-weight:600;">WattFlow</strong> account for <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> to sync indoor and outdoor rides, power zones, and weight progress. Enter the 6-digit code in the WattFlow app or tap the button below to finish.',
-    ctaLabelVi: 'Xác nhận & mở WattFlow',
-    ctaLabelEn: 'Confirm & open WattFlow',
+      'Enter this code to confirm <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong>, or tap below to open WattFlow.',
+    ctaLabelVi: 'Xác nhận email',
+    ctaLabelEn: 'Confirm email',
     showButton: true,
     showOtp: true,
-    otpLabelVi: 'Mã xác nhận 6 số (nhập trong ứng dụng WattFlow)',
-    otpLabelEn: '6-digit code (enter inside the WattFlow app)',
     securityVi:
-      'Mã và liên kết xác nhận chỉ dùng một lần. Nếu bạn chưa từng mở WattFlow (wattflow.duypham.me), đừng bấm liên kết và hãy bỏ qua thư này.',
+      'Hết hạn sau 1 giờ · dùng một lần. Bỏ qua thư này nếu bạn chưa từng đăng ký.',
     securityEn:
-      'This confirmation works once. If you never signed up on WattFlow (wattflow.duypham.me), ignore this message without clicking the link.',
-    showFallbackUrl: true,
+      'Expires in 1 hour · single use. Ignore this email if you did not sign up.',
   },
   {
     key: 'email_change',
     label: 'Email Change',
     subjectVi: 'Xác nhận đổi email WattFlow',
     subjectEn: 'Confirm your new WattFlow email',
-    preheaderVi:
-      'Xác nhận đổi email WattFlow sang {{ .NewEmail }}.',
-    preheaderEn:
-      'Confirm changing your WattFlow email to {{ .NewEmail }}.',
-    headingVi: 'Xác nhận địa chỉ email mới trên WattFlow',
-    headingEn: 'Confirm your new WattFlow email',
+    preheaderVi: 'Xác nhận đổi email tài khoản sang {{ .NewEmail }}.',
+    preheaderEn: 'Confirm changing your account email to {{ .NewEmail }}.',
+    headingVi: 'Xác nhận email mới',
+    headingEn: 'Confirm new email',
     bodyHtmlVi:
-      'Tài khoản <strong style="color:#F4F5F7;font-weight:600;">WattFlow</strong> của bạn đang yêu cầu đổi địa chỉ đăng nhập từ <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> sang <strong style="color:#F4F5F7;font-weight:600;">{{ .NewEmail }}</strong>. Bấm nút bên dưới để xác nhận.',
+      'Bấm nút bên dưới để đổi email đăng nhập từ <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> sang <strong style="color:#F4F5F7;font-weight:600;">{{ .NewEmail }}</strong>.',
     bodyHtmlEn:
-      'Your <strong style="color:#F4F5F7;font-weight:600;">WattFlow</strong> account requested an email update from <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> to <strong style="color:#F4F5F7;font-weight:600;">{{ .NewEmail }}</strong>. Tap below to confirm.',
+      'Tap below to update your sign-in email from <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> to <strong style="color:#F4F5F7;font-weight:600;">{{ .NewEmail }}</strong>.',
     ctaLabelVi: 'Xác nhận đổi email',
     ctaLabelEn: 'Confirm new email',
     showButton: true,
     showOtp: false,
     securityVi:
-      'Địa chỉ cũ chỉ thay đổi sau khi bạn bấm xác nhận. Nếu bạn không gửi yêu cầu này, hãy bỏ qua thư và giữ nguyên mật khẩu.',
+      'Email cũ giữ nguyên cho đến khi bạn xác nhận. Bỏ qua thư này nếu không phải bạn.',
     securityEn:
-      'Your sign-in email stays unchanged until you confirm. If you did not ask for this update, ignore this email.',
-    showFallbackUrl: true,
+      'Your email stays unchanged until confirmed. Ignore this if you did not request it.',
   },
   {
     key: 'recovery',
@@ -102,74 +91,66 @@ const AUTH_EMAIL_SPECS = [
     subjectVi: 'Đặt lại mật khẩu WattFlow',
     subjectEn: 'Reset your WattFlow password',
     preheaderVi:
-      'Liên kết đặt lại mật khẩu cho {{ .Email }} trên WattFlow.',
-    preheaderEn:
-      'Password reset link for {{ .Email }} on WattFlow.',
-    headingVi: 'Đặt lại mật khẩu WattFlow',
-    headingEn: 'Reset your WattFlow password',
+      'Liên kết đặt lại mật khẩu cho {{ .Email }}. Hết hạn sau 1 giờ.',
+    preheaderEn: 'Password reset link for {{ .Email }}. Expires in 1 hour.',
+    headingVi: 'Đặt lại mật khẩu',
+    headingEn: 'Reset your password',
     bodyHtmlVi:
-      'Hệ thống nhận được yêu cầu đặt lại mật khẩu cho tài khoản <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> trên <strong style="color:#F4F5F7;font-weight:600;">WattFlow</strong>. Bấm nút bên dưới để tạo mật khẩu mới.',
+      'Bấm nút bên dưới để tạo mật khẩu mới cho tài khoản <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong>.',
     bodyHtmlEn:
-      'We received a request to reset the password for <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> on <strong style="color:#F4F5F7;font-weight:600;">WattFlow</strong>. Tap below to choose a new password.',
+      'Tap below to choose a new password for <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong>.',
     ctaLabelVi: 'Đặt lại mật khẩu',
     ctaLabelEn: 'Reset password',
     showButton: true,
     showOtp: false,
     securityVi:
-      'Liên kết đặt lại chỉ dùng một lần và tự hết hạn sau 1 giờ. Nếu bạn không yêu cầu đổi mật khẩu, tài khoản vẫn an toàn khi bỏ qua thư này.',
+      'Hết hạn sau 1 giờ · dùng một lần. Bỏ qua thư này nếu bạn không yêu cầu.',
     securityEn:
-      'This reset link expires after one use and 1 hour. If you did not request a reset, your account remains safe and you can ignore this email.',
-    showFallbackUrl: true,
+      'Expires in 1 hour · single use. Ignore this email if you did not request a reset.',
   },
   {
     key: 'invite',
     label: 'Invite User',
     subjectVi: 'Lời mời tham gia WattFlow',
     subjectEn: 'You are invited to WattFlow',
-    preheaderVi:
-      'Mở tài khoản WattFlow cho {{ .Email }} để theo dõi lịch đạp xe.',
-    preheaderEn:
-      'Accept your WattFlow invite for {{ .Email }}.',
-    headingVi: 'Bạn được mời tham gia WattFlow',
-    headingEn: 'You are invited to WattFlow',
+    preheaderVi: 'Bấm để kích hoạt tài khoản WattFlow cho {{ .Email }}.',
+    preheaderEn: 'Tap to accept your WattFlow invite for {{ .Email }}.',
+    headingVi: 'Lời mời tham gia',
+    headingEn: 'You are invited',
     bodyHtmlVi:
-      'Địa chỉ <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> vừa nhận lời mời dùng <strong style="color:#F4F5F7;font-weight:600;">WattFlow</strong> để lên lịch đạp xe trong nhà, ngoài trời và theo dõi cân nặng. Bấm nút bên dưới để kích hoạt.',
+      '<strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> được mời tham gia WattFlow. Bấm nút bên dưới để kích hoạt tài khoản.',
     bodyHtmlEn:
-      '<strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> has been invited to <strong style="color:#F4F5F7;font-weight:600;">WattFlow</strong> to plan indoor and outdoor rides, power zones, and weight progress. Tap below to accept.',
+      '<strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong> has been invited to WattFlow. Tap below to get started.',
     ctaLabelVi: 'Chấp nhận lời mời',
     ctaLabelEn: 'Accept invite',
     showButton: true,
     showOtp: false,
     securityVi:
-      'Lời mời này dành riêng cho địa chỉ email nhận thư và tự hết hạn sau khi kích hoạt.',
+      'Lời mời chỉ dành cho địa chỉ email này và tự hết hạn sau khi kích hoạt.',
     securityEn:
-      'This invitation is scoped to the recipient email above and expires once accepted.',
-    showFallbackUrl: true,
+      'This invite is tied to this email address and expires once accepted.',
   },
   {
     key: 'reauthentication',
     label: 'Reauthentication (OTP)',
-    subjectVi: 'Mã xác minh bảo mật WattFlow',
+    subjectVi: 'Mã xác minh WattFlow',
     subjectEn: 'Your WattFlow verification code',
     preheaderVi:
-      'Mã 6 số xác minh thao tác bảo mật trên WattFlow cho {{ .Email }}.',
+      'Mã xác minh của bạn là {{ .Token }}. Không chia sẻ mã này.',
     preheaderEn:
-      '6-digit security verification code for {{ .Email }} on WattFlow.',
-    headingVi: 'Mã xác minh tài khoản WattFlow',
-    headingEn: 'Verify your WattFlow action',
+      'Your verification code is {{ .Token }}. Never share this code.',
+    headingVi: 'Mã xác minh',
+    headingEn: 'Verification code',
     bodyHtmlVi:
-      'Nhập mã 6 số bên dưới vào màn hình đang mở trên <strong style="color:#F4F5F7;font-weight:600;">WattFlow</strong> để hoàn tất bước xác minh cho tài khoản <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong>.',
+      'Nhập mã dưới đây vào màn hình đang mở để xác minh tài khoản <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong>.',
     bodyHtmlEn:
-      'Enter the 6-digit code below inside your open <strong style="color:#F4F5F7;font-weight:600;">WattFlow</strong> session to verify this security step for <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong>.',
+      'Enter this code in your open session to verify <strong style="color:#F4F5F7;font-weight:600;">{{ .Email }}</strong>.',
     showButton: false,
     showOtp: true,
-    otpLabelVi: 'Mã xác minh bảo mật',
-    otpLabelEn: 'Security verification code',
     securityVi:
-      'Không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện thao tác bảo mật trên WattFlow, hãy bỏ qua thư này.',
+      'Không chia sẻ mã này cho ai. Bỏ qua thư này nếu bạn không thực hiện thao tác này.',
     securityEn:
-      'Never share this code with anyone. If you did not trigger this check on WattFlow, ignore this email.',
-    showFallbackUrl: false,
+      'Never share this code. Ignore this email if you did not trigger this check.',
   },
 ];
 
@@ -850,7 +831,7 @@ function buildDesignSystemPreviewHtml(renderedTemplates) {
     #email-iframe {
       width: 600px;
       max-width: 100%;
-      height: 760px;
+      height: 500px;
       border: 0;
       border-radius: 14px;
       background: transparent;
@@ -1055,7 +1036,7 @@ function buildDesignSystemPreviewHtml(renderedTemplates) {
 
     <section id="emails">
       <h2>Auth Email Templates Studio</h2>
-      <p class="section-desc">Branded transactional templates replacing the default mailer screen. Both sign-in and signup confirmation carry the 6-digit app code and 1-tap browser link.</p>
+      <p class="section-desc">Minimal Carbon Obsidian auth emails replacing the default mailer. Sign-in and signup place the 6-digit code first, then one Volt CTA.</p>
 
       <div class="toolbar">
         <div class="seg-group" id="tpl-tabs" role="group" aria-label="Email template selector"></div>
@@ -1339,11 +1320,8 @@ for (const spec of AUTH_EMAIL_SPECS) {
     ctaLabelEn: spec.ctaLabelEn,
     showButton: spec.showButton,
     showOtp: spec.showOtp,
-    otpLabelVi: spec.otpLabelVi,
-    otpLabelEn: spec.otpLabelEn,
     securityVi: spec.securityVi,
     securityEn: spec.securityEn,
-    showFallbackUrl: spec.showFallbackUrl,
     tokens,
   });
   renderedTemplates[spec.key] = html;
@@ -1384,11 +1362,8 @@ function buildEdgeFunctionTemplatesModule() {
       ctaLabelEn: spec.ctaLabelEn,
       showButton: spec.showButton,
       showOtp: spec.showOtp,
-      otpLabelVi: spec.otpLabelVi,
-      otpLabelEn: spec.otpLabelEn,
       securityVi: spec.securityVi,
       securityEn: spec.securityEn,
-      showFallbackUrl: spec.showFallbackUrl,
       tokens,
     };
 
