@@ -3,7 +3,15 @@
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/privacy", "destination": "/privacy.html" },
     { "source": "/terms", "destination": "/terms.html" },
-    { "source": "/((?!api/|email/|privacy(?:\\.html)?$|terms(?:\\.html)?$|favicon[^/]*$|apple-touch-icon\\.png$|pwa-[^/]+\\.png$|manifest\\.webmanifest$|sw\\.js$|registerSW\\.js$).*)", "destination": "/index.html" }
+    { "source": "/home", "destination": "/index.html" },
+    { "source": "/app", "destination": "/app.html" },
+    { "source": "/app/(.*)", "destination": "/app.html" },
+    { "source": "/today", "destination": "/app.html" },
+    { "source": "/plan", "destination": "/app.html" },
+    { "source": "/zones", "destination": "/app.html" },
+    { "source": "/progress", "destination": "/app.html" },
+    { "source": "/progress/(.*)", "destination": "/app.html" },
+    { "source": "/((?!api/|email/|privacy(?:\\.html)?$|terms(?:\\.html)?$|home(?:\\.html)?$|index\\.html$|app\\.html$|favicon[^/]*$|apple-touch-icon\\.png$|pwa-[^/]+\\.png$|manifest\\.webmanifest$|sw\\.js$|registerSW\\.js$).*)", "destination": "/app.html" }
   ],
   "headers": [
     {

@@ -179,6 +179,7 @@ export const en: TranslationSchema = {
       'Sign-in and cloud sync are unavailable right now. You can still use WattFlow and save data on this device.',
     signOutBtn: 'Sign Out',
     signInPromptBtn: 'Sign in for Cloud Sync & Strava',
+    homeLink: 'Overview',
     privacyLink: 'Privacy Policy',
     termsLink: 'Terms of Use',
     errorCancelled:

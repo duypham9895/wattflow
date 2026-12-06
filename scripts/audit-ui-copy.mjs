@@ -381,6 +381,52 @@ if (!fs.existsSync(previewPath)) {
   if (VW_100_RE.test(previewHtml)) errors.push('docs/design-system-preview.html contains 100vw');
 }
 
+// Public landing page (index.html) & PWA shell entry (app.html)
+const DEV_COPY_LEAK_RE = /biến môi trường|environment variable|supabase|\bsql\b|api key|magic link|\bPWA\b/i;
+for (const entryRel of ['index.html', 'app.html']) {
+  const entryAbs = path.join(root, entryRel);
+  if (!fs.existsSync(entryAbs)) {
+    errors.push(`Missing MPA entry HTML: ${entryRel}`);
+    continue;
+  }
+  const html = fs.readFileSync(entryAbs, 'utf8');
+  if (DINGBAT_RE.test(html)) errors.push(`${entryRel} contains Unicode dingbat`);
+  if (TRANSITION_ALL_RE.test(html)) errors.push(`${entryRel} contains transition: all`);
+  if (FONT_CDN_RE.test(html)) errors.push(`${entryRel} references external font CDN`);
+  if (VW_100_RE.test(html)) errors.push(`${entryRel} contains forbidden 100vw`);
+
+  if (entryRel === 'index.html') {
+    const bodyWithoutStyle = html
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/\/\*[\s\S]*?\*\//g, ' ');
+    const visibleText = bodyWithoutStyle
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ');
+    if (EM_DASH_RE.test(bodyWithoutStyle)) {
+      errors.push('index.html contains prose em-dash (—)');
+    }
+    if (CLICHE_RE.test(bodyWithoutStyle)) {
+      errors.push('index.html contains banned AI cliché');
+    }
+    if (VI_NOM_RE.test(visibleText)) {
+      errors.push('index.html visible HTML contains VI nominalization (việc/sự/quá trình)');
+    }
+    const scriptMatch = html.match(/<script>[\s\S]*COPY\s*=\s*([\s\S]*?);\s*var ZONES/);
+    if (scriptMatch) {
+      const copyBlock = scriptMatch[1];
+      if (VI_NOM_RE.test(copyBlock)) {
+        errors.push('index.html COPY dictionary contains VI nominalization (việc/sự/quá trình)');
+      }
+      if (DEV_COPY_LEAK_RE.test(copyBlock)) {
+        errors.push('index.html COPY dictionary leaks dev/infra jargon');
+      }
+    }
+    if (DEV_COPY_LEAK_RE.test(visibleText)) {
+      errors.push('index.html visible copy leaks dev/infra jargon');
+    }
+  }
+}
+
 // Edge Function generated templates module audit
 const edgeTemplatesRel = 'supabase/functions/send-auth-email/templates.generated.js';
 const edgeTemplatesAbs = path.join(root, edgeTemplatesRel);
