@@ -220,84 +220,73 @@ export function buildPlainTextEmail({
   if (!tpl) {
     throw new Error(`Unsupported email slot: ${slot}`);
   }
-  const isEn = lang === 'en';
+  const resolvedLang = lang === 'en' ? 'en' : 'vi';
+  const isEn = resolvedLang === 'en';
   const lines = [
-    `WattFlow - ${tpl.heading[lang]}`,
+    `WattFlow - ${tpl.heading[resolvedLang]}`,
     '',
   ];
 
   if (slot === 'magic_link') {
     lines.push(
       isEn
-        ? `Sign in to ${email} on WattFlow (wattflow.duypham.me).`
-        : `Đăng nhập tài khoản ${email} trên WattFlow (wattflow.duypham.me).`,
+        ? `Sign in to ${email}:`
+        : `Đăng nhập tài khoản ${email}:`,
     );
   } else if (slot === 'confirmation') {
     lines.push(
       isEn
-        ? `Confirm ${email} to set up your WattFlow account (wattflow.duypham.me).`
-        : `Xác nhận email ${email} để hoàn tất tài khoản WattFlow (wattflow.duypham.me).`,
+        ? `Confirm ${email} on WattFlow:`
+        : `Xác nhận email ${email} trên WattFlow:`,
     );
   } else if (slot === 'email_change') {
     lines.push(
       isEn
-        ? `Confirm updating your WattFlow email from ${email} to ${newEmail}.`
-        : `Xác nhận đổi email WattFlow từ ${email} sang ${newEmail}.`,
+        ? `Update sign-in email from ${email} to ${newEmail}:`
+        : `Đổi email đăng nhập từ ${email} sang ${newEmail}:`,
     );
   } else if (slot === 'recovery') {
     lines.push(
       isEn
-        ? `Reset your WattFlow password for ${email}.`
-        : `Đặt lại mật khẩu tài khoản ${email} trên WattFlow.`,
+        ? `Reset password for ${email}:`
+        : `Đặt lại mật khẩu cho ${email}:`,
     );
   } else if (slot === 'invite') {
     lines.push(
       isEn
-        ? `${email} has been invited to WattFlow (wattflow.duypham.me).`
-        : `${email} vừa nhận lời mời tham gia WattFlow (wattflow.duypham.me).`,
+        ? `${email} was invited to WattFlow:`
+        : `${email} được mời tham gia WattFlow:`,
     );
   } else if (slot === 'reauthentication') {
     lines.push(
       isEn
-        ? `Verify your open WattFlow session for ${email}.`
-        : `Xác minh thao tác bảo mật trên WattFlow cho tài khoản ${email}.`,
+        ? `Verify action for ${email}:`
+        : `Xác minh thao tác cho ${email}:`,
     );
   }
 
   if (tpl.showOtp && token) {
     lines.push('');
-    if (slot === 'reauthentication') {
-      lines.push(
-        isEn
-          ? `Security verification code: ${token}`
-          : `Mã xác minh bảo mật: ${token}`,
-      );
-    } else {
-      lines.push(
-        isEn
-          ? `6-digit code: ${token}`
-          : `Mã xác nhận 6 số: ${token}`,
-      );
-    }
+    lines.push(
+      isEn
+        ? `Code: ${token}`
+        : `Mã xác nhận: ${token}`,
+    );
   }
 
   if (tpl.showButton && confirmationUrl) {
     lines.push('');
     lines.push(
       isEn
-        ? `Open confirmation link: ${confirmationUrl}`
-        : `Liên kết xác nhận: ${confirmationUrl}`,
+        ? `Link: ${confirmationUrl}`
+        : `Liên kết: ${confirmationUrl}`,
     );
   }
 
   lines.push('');
-  lines.push(tpl.security[lang]);
+  lines.push(tpl.security[resolvedLang]);
   lines.push('');
-  lines.push(
-    isEn
-      ? `WattFlow - Indoor + outdoor cycling & weight tracker\n${BRAND_SITE_URL}`
-      : `WattFlow - Lịch đạp xe & theo dõi cân nặng\n${BRAND_SITE_URL}`,
-  );
+  lines.push(`WattFlow · ${BRAND_SITE_URL}`);
 
   return lines.join('\n');
 }
