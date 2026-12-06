@@ -165,6 +165,8 @@ const expectedCssTokenMap = {
   '--zone-ss': tokens.color.zones.SS,
   '--zone-z4': tokens.color.zones.Z4,
   '--zone-z5': tokens.color.zones.Z5,
+  '--zone-z6': tokens.color.zones.Z6,
+  '--zone-z7': tokens.color.zones.Z7,
 };
 for (const [cssVar, expectedVal] of Object.entries(expectedCssTokenMap)) {
   const actual = cssVars.get(cssVar);

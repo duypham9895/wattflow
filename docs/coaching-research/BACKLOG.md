@@ -35,7 +35,7 @@ Tài liệu gốc theo dõi các khoảng trống huấn luyện và danh sách 
 
 | ID | Trụ cột | Chuyên đề Research | Nâng cấp 1 PR cho WattFlow | Status | Report | PR |
 |---|---|---|---|---|---|---|
-| `D01` | P4 | Coggan 7 Power Zones, Friel `%LTHR` / Karvonen `%HRR` & rà soát lỗi copy sinh lý | Vá khoảng hở 94% FTP, thêm `Z6/Z7`, thêm tuỳ chọn `%LTHR` trong `physiology.ts` và sửa copy `recovery_sun`. | `todo` | - | - |
+| `D01` | P4 | Coggan 7 Power Zones, Friel `%LTHR` / Karvonen `%HRR` & rà soát lỗi copy sinh lý | Vá khoảng hở 94% FTP, thêm `Z6/Z7`, thêm tuỳ chọn `%LTHR` trong `physiology.ts` và sửa copy `recovery_sun`. | `done` | [CR-D01](./entries/2026-12-06-d01-power-hr-zones.md) | [#36](https://github.com/duypham9895/wattflow/pull/36) |
 | `D02` | P2 | Cấu trúc khối bài tập (`WorkoutBlock[]`) & dẫn nhịp theo pha | Thêm schema khối công suất + thanh biểu đồ khối trên `TodayTab.tsx` và nối pha vào `SessionTimer.tsx`. | `todo` | - | - |
 | `D03` | P2 | Sweet Spot Progression (`L1..L5`: TiZ từ 30p lên 60p) | Thay chuỗi Sweet Spot tĩnh bằng thang tăng dần theo tuần trong `cycleGenerator.ts`. | `todo` | - | - |
 | `D04` | P2 | Threshold, Over-Unders (`95%/105%`) & VO2max (`4×4m`, `30/15`, Hard-Start) | Đa dạng hoá bài nặng pha Build và Peak kèm tiến triển theo tuần. | `todo` | - | - |

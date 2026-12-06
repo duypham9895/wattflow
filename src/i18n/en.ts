@@ -95,7 +95,7 @@ export const en: TranslationSchema = {
     },
     power: {
       title: 'Smart Trainer / Power Meter',
-      desc: 'Full 6 Power Zones (Watts), HR Zones, FTP history & W/kg.',
+      desc: 'Full 7 Power Zones (Watts), HR Zones, FTP history & W/kg.',
     },
   },
   rideModes: {
@@ -417,7 +417,7 @@ export const en: TranslationSchema = {
       structure: '10m easy spin + steady relaxed Z1–Z2 cadence + 5m cool-down',
       fuelReminder: 'Water bottle and optional light snack before rolling out.',
       rpeText: 'Very easy legs (RPE 3-4/10): nose-breathing pace, finish fresher than you started.',
-      coachTip: 'Spin lightly above 85 rpm to flush leg fatigue without adding stress.',
+      coachTip: 'Spin lightly above 85 rpm to promote blood flow without adding training stress.',
     },
     outdoor_endurance: {
       title: 'Outdoor: Steady Z2 Aerobic Ride',
@@ -455,8 +455,8 @@ export const en: TranslationSchema = {
     recovery_sun: {
       title: 'Active Recovery Spin',
       gearing: 'Small chainring, easy cassette (light ERG)',
-      rpeText: 'Very easy flush (RPE 2-3/10): light leg turnover with zero breathing strain.',
-      coachTip: 'Spin smoothly to flush legs and prime fresh energy for the new training week.',
+      rpeText: 'Very easy spin (RPE 2-3/10): light leg turnover with zero breathing strain.',
+      coachTip: 'Spin smoothly to promote blood flow and restore fresh legs for the new training week.',
     },
     indoor_tempo_equiv: {
       title: 'Rain Swap: Indoor Tempo 50m',
@@ -556,7 +556,7 @@ export const en: TranslationSchema = {
     indoorFtpPlaceholder: 'Same as main FTP',
     previewOutdoor: 'Outdoor',
     previewIndoor: 'Indoor',
-    powerZonesTitle: '6 Power Zones',
+    powerZonesTitle: '7 Power Zones (Coggan)',
     powerZonesSub: 'Calculated from FTP and matched to {app} workout structure.',
     spectrumTitle: 'Zone Distribution Spectrum',
     enterFtpPrompt: 'Enter your FTP above to unlock exact Watt targets for every zone.',
@@ -601,8 +601,8 @@ export const en: TranslationSchema = {
         benefit: 'Builds muscular endurance for steady headwinds and rolling terrain.',
       },
       SS: {
-        name: 'Sweet Spot',
-        benefit: 'Best return on time for raising FTP while keeping fatigue manageable.',
+        name: 'Sweet Spot · Z3–Z4 Overlap',
+        benefit: 'Spans upper Z3 and lower Z4 to raise FTP with lower fatigue than full threshold.',
       },
       Z4: {
         name: 'Z4 · Lactate Threshold',
@@ -611,6 +611,14 @@ export const en: TranslationSchema = {
       Z5: {
         name: 'Z5 · VO2max',
         benefit: 'Expands peak aerobic ceiling with hard 2-4 minute intervals.',
+      },
+      Z6: {
+        name: 'Z6 · Anaerobic Capacity',
+        benefit: 'Builds tolerance for hard 30s to 2m surges, attacks, and punchy climbs.',
+      },
+      Z7: {
+        name: 'Z7 · Neuromuscular Power',
+        benefit: 'All-out sprints under 15s for peak force and fast-twitch recruitment.',
       },
     },
     hrZoneMeta: {

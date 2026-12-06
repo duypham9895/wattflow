@@ -4,7 +4,7 @@ export type TabId = 'today' | 'plan' | 'zones' | 'progress';
 
 export type WorkoutType = 'indoor' | 'outdoor' | 'rest';
 
-export type PowerZoneId = 'Z1' | 'Z2' | 'Z3' | 'SS' | 'Z4' | 'Z5';
+export type PowerZoneId = 'Z1' | 'Z2' | 'Z3' | 'SS' | 'Z4' | 'Z5' | 'Z6' | 'Z7';
 
 export type HrZoneId = 'Z1' | 'Z2' | 'Z3' | 'Z4' | 'Z5';
 
