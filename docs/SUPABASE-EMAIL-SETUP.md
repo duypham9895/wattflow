@@ -15,11 +15,11 @@ Because both come from the shared mailer rather than the app code, branding the 
 > **Important:** When a new user requests email sign-in (`signInWithOtp`) for the first time, Supabase triggers the **Confirm signup** template rather than **Magic Link**. Update **both** templates so first-time and returning riders get identical WattFlow branding.
 
 Both `magic_link.html` and `confirmation.html` include:
-- Hosted PNG brand mark (`https://wattflow.duypham.me/email/wattflow-mark-96.png`) and HTML `WattFlow` wordmark header
+- Minimal `WattFlow` brand header with hosted PNG mark (`https://wattflow.duypham.me/email/wattflow-mark-96.png`)
 - Bilingual Go template switching (`VI` default, `EN` when `.Data.preferred_lang == "en"`)
-- **Primary Volt CTA button** (`{{ .ConfirmationURL }}`) for 1-tap desktop/browser login
-- **6-digit verification code box** (`{{ .Token }}`) so iPhone Home Screen users can also copy and enter the code in-app
-- Reusable WattFlow email signature and clean footer with zero third-party auth branding
+- **Centered 6-digit verification code box first** (`{{ .Token }}`) so iPhone Home Screen riders can grab and enter the code in-app immediately
+- **Full-width Volt CTA button** (`{{ .ConfirmationURL }}`) for 1-tap desktop/browser login without exposing raw verify URLs
+- Quiet expiry footnote and minimal single-line footer (`WattFlow · wattflow.duypham.me`) with zero third-party auth branding
 
 ### Option A: Paste in Supabase Dashboard
 
@@ -27,12 +27,12 @@ Open **Authentication → Email Templates** and apply all 6 templates from `supa
 
 | Template Slot | HTML File | Subject Expression |
 |---|---|---|
-| **Magic Link** | [`supabase/templates/magic_link.html`](../supabase/templates/magic_link.html) | `{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Your WattFlow sign-in code & link{{ else }}Mã & liên kết đăng nhập WattFlow{{ end }}{{ else }}Mã & liên kết đăng nhập WattFlow{{ end }}` |
-| **Confirm signup** | [`supabase/templates/confirmation.html`](../supabase/templates/confirmation.html) | `{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Confirm your email for WattFlow{{ else }}Xác nhận email cho WattFlow{{ end }}{{ else }}Xác nhận email cho WattFlow{{ end }}` |
+| **Magic Link** | [`supabase/templates/magic_link.html`](../supabase/templates/magic_link.html) | `{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Your WattFlow sign-in code{{ else }}Mã đăng nhập WattFlow{{ end }}{{ else }}Mã đăng nhập WattFlow{{ end }}` |
+| **Confirm signup** | [`supabase/templates/confirmation.html`](../supabase/templates/confirmation.html) | `{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Confirm your WattFlow email{{ else }}Xác nhận email WattFlow{{ end }}{{ else }}Xác nhận email WattFlow{{ end }}` |
 | **Change Email Address** | [`supabase/templates/email_change.html`](../supabase/templates/email_change.html) | `{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Confirm your new WattFlow email{{ else }}Xác nhận đổi email WattFlow{{ end }}{{ else }}Xác nhận đổi email WattFlow{{ end }}` |
 | **Reset Password** | [`supabase/templates/recovery.html`](../supabase/templates/recovery.html) | `{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Reset your WattFlow password{{ else }}Đặt lại mật khẩu WattFlow{{ end }}{{ else }}Đặt lại mật khẩu WattFlow{{ end }}` |
 | **Invite user** | [`supabase/templates/invite.html`](../supabase/templates/invite.html) | `{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}You are invited to WattFlow{{ else }}Lời mời tham gia WattFlow{{ end }}{{ else }}Lời mời tham gia WattFlow{{ end }}` |
-| **Reauthentication** | [`supabase/templates/reauthentication.html`](../supabase/templates/reauthentication.html) | `{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Your WattFlow verification code{{ else }}Mã xác minh bảo mật WattFlow{{ end }}{{ else }}Mã xác minh bảo mật WattFlow{{ end }}` |
+| **Reauthentication** | [`supabase/templates/reauthentication.html`](../supabase/templates/reauthentication.html) | `{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Your WattFlow verification code{{ else }}Mã xác minh WattFlow{{ end }}{{ else }}Mã xác minh WattFlow{{ end }}` |
 
 *(Tip: Open [`docs/design-system-preview.html`](./design-system-preview.html#emails) in any browser for 1-click **Copy Go Template HTML** and **Copy Subject Expression**.)*
 

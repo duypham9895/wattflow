@@ -5,11 +5,11 @@ project_id = "wattflow"
 site_url = "https://wattflow.duypham.me"
 
 [auth.email.template.magic_link]
-subject = '{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Your WattFlow sign-in code & link{{ else }}Mã & liên kết đăng nhập WattFlow{{ end }}{{ else }}Mã & liên kết đăng nhập WattFlow{{ end }}'
+subject = '{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Your WattFlow sign-in code{{ else }}Mã đăng nhập WattFlow{{ end }}{{ else }}Mã đăng nhập WattFlow{{ end }}'
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.confirmation]
-subject = '{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Confirm your email for WattFlow{{ else }}Xác nhận email cho WattFlow{{ end }}{{ else }}Xác nhận email cho WattFlow{{ end }}'
+subject = '{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Confirm your WattFlow email{{ else }}Xác nhận email WattFlow{{ end }}{{ else }}Xác nhận email WattFlow{{ end }}'
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.email_change]
@@ -25,5 +25,5 @@ subject = '{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}You 
 content_path = "./supabase/templates/invite.html"
 
 [auth.email.template.reauthentication]
-subject = '{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Your WattFlow verification code{{ else }}Mã xác minh bảo mật WattFlow{{ end }}{{ else }}Mã xác minh bảo mật WattFlow{{ end }}'
+subject = '{{ if .Data }}{{ if eq (printf "%v" .Data.preferred_lang) "en" }}Your WattFlow verification code{{ else }}Mã xác minh WattFlow{{ end }}{{ else }}Mã xác minh WattFlow{{ end }}'
 content_path = "./supabase/templates/reauthentication.html"

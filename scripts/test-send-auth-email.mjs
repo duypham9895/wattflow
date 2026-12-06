@@ -202,10 +202,16 @@ try {
     assert.equal(call.idempotencyKey, 'msg_magic_vi-0');
     assert.equal(call.body.from, 'WattFlow <noreply@wattflow.duypham.me>');
     assert.deepEqual(call.body.to, ['duy@wattflow.test']);
-    assert.equal(call.body.subject, 'Mã & liên kết đăng nhập WattFlow');
+    assert.equal(call.body.subject, 'Mã đăng nhập WattFlow');
     assert.ok(call.body.html.includes('<html lang="vi"'));
     assert.ok(call.body.html.includes('482910'));
     assert.ok(call.body.html.includes('wattflow-mark-96.png'));
+    assert.ok(!/>[^<]*supabase\.co\/auth\/v1\/verify/i.test(call.body.html));
+    const cardHtml = call.body.html.slice(call.body.html.indexOf('</div>'));
+    const otpIdx = cardHtml.indexOf('482910');
+    const ctaHrefIdx = cardHtml.indexOf('/auth/v1/verify');
+    const ctaLabelIdx = cardHtml.lastIndexOf('Đăng nhập WattFlow');
+    assert.ok(otpIdx > 0 && ctaHrefIdx > otpIdx && ctaLabelIdx > otpIdx);
     assert.ok(
       call.body.text.includes(
         'https://bafhczoitnzlvbqcfuju.supabase.co/auth/v1/verify?token=hash_magic_vi&type=magiclink&redirect_to=https%3A%2F%2Fwattflow.duypham.me%2Ftoday%3Ffrom%3Demail',
@@ -246,12 +252,12 @@ try {
     );
     assert.equal(res.status, 200);
     assert.equal(mockResend.calls.length, 1);
-    assert.equal(mockResend.calls[0].body.subject, 'Your WattFlow sign-in code & link');
+    assert.equal(mockResend.calls[0].body.subject, 'Your WattFlow sign-in code');
     assert.ok(mockResend.calls[0].body.html.includes('<html lang="en"'));
     assert.ok(mockResend.calls[0].body.html.includes('Sign in to WattFlow'));
   }
 
-  // 6. Valid signup maps to confirmation template (CTA + OTP)
+  // 6. Valid signup maps to confirmation template (OTP first, then CTA)
   {
     mockResend.calls.length = 0;
     const rawBody = JSON.stringify({
@@ -278,8 +284,14 @@ try {
       { resendApiUrl, nowSec: FIXED_NOW },
     );
     assert.equal(res.status, 200);
-    assert.equal(mockResend.calls[0].body.subject, 'Confirm your email for WattFlow');
+    assert.equal(mockResend.calls[0].body.subject, 'Confirm your WattFlow email');
     assert.ok(mockResend.calls[0].body.html.includes('654321'));
+    assert.ok(!/>[^<]*supabase\.co\/auth\/v1\/verify/i.test(mockResend.calls[0].body.html));
+    const cardHtml = mockResend.calls[0].body.html.slice(mockResend.calls[0].body.html.indexOf('</div>'));
+    const otpIdx = cardHtml.indexOf('654321');
+    const ctaHrefIdx = cardHtml.indexOf('/auth/v1/verify');
+    const ctaLabelIdx = cardHtml.lastIndexOf('Confirm email');
+    assert.ok(otpIdx > 0 && ctaHrefIdx > otpIdx && ctaLabelIdx > otpIdx);
     assert.ok(mockResend.calls[0].body.text.includes('type=signup'));
   }
 
@@ -289,7 +301,7 @@ try {
       { action: 'recovery', lang: 'vi', expectedSubject: 'Đặt lại mật khẩu WattFlow', expectLink: true, expectOtp: false },
       { action: 'invite', lang: 'en', expectedSubject: 'You are invited to WattFlow', expectLink: true, expectOtp: false },
       { action: 'reauthentication', lang: 'en', expectedSubject: 'Your WattFlow verification code', expectLink: false, expectOtp: true },
-      { action: 'email', lang: 'vi', expectedSubject: 'Mã & liên kết đăng nhập WattFlow', expectLink: true, expectOtp: true },
+      { action: 'email', lang: 'vi', expectedSubject: 'Mã đăng nhập WattFlow', expectLink: true, expectOtp: true },
     ];
     for (let i = 0; i < cases.length; i += 1) {
       mockResend.calls.length = 0;
