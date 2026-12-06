@@ -3,6 +3,7 @@ import type {
   CycleType,
   DayOfWeekIndex,
   DeloadCadence,
+  FtpTestProtocol,
   Gender,
   HrZoneId,
   HrZoneMethod,
@@ -154,6 +155,9 @@ export interface TranslationSchema {
     plannedTssLabel: string;
     progressionLabel: string;
     blocksHeading: string;
+    ftpProtocolLabel: string;
+    ftpProtocolOutdoorHint: string;
+    ftpProtocolCapWarning: string;
     exportZwoBtn: string;
     exportErgBtn: string;
     exportFitBtn: string;
@@ -290,6 +294,16 @@ export interface TranslationSchema {
     deleteEntry: string;
     indoorFtpLabel: string;
     indoorFtpPlaceholder: string;
+    ftpProtocolLabel: string;
+    ftpProtocols: Record<
+      FtpTestProtocol,
+      {
+        label: string;
+        duration: string;
+        formula: string;
+        hint: string;
+      }
+    >;
     previewOutdoor: string;
     previewIndoor: string;
     powerZonesTitle: string;
@@ -748,6 +762,9 @@ export const vi: TranslationSchema = {
     plannedTssLabel: 'Tải dự kiến',
     progressionLabel: 'Cấp bài',
     blocksHeading: 'Cấu trúc từng pha công suất',
+    ftpProtocolLabel: 'Giao thức đo FTP',
+    ftpProtocolOutdoorHint: 'Buổi ngoài trời tự dùng 20p Coggan để đảm bảo an toàn giao thông.',
+    ftpProtocolCapWarning: 'Bài test dài {dur}p (vượt trần {cap}p hôm nay): chọn Ramp Test hoặc dời sang cuối tuần bằng Đổi ngày.',
     exportZwoBtn: 'Tải .ZWO (Zwift / MyWhoosh)',
     exportErgBtn: 'Tải .ERG (Trainer / Đồng hồ)',
     exportFitBtn: 'Tải .FIT (Garmin / Wahoo / Magene)',
@@ -824,12 +841,20 @@ export const vi: TranslationSchema = {
       coachTip: 'Khởi động kỹ 10 phút. Dừng khi guồng tụt dưới 65 rpm, rồi nhập FTP vào tab Vùng tập.',
     },
     outdoor_ftp_test: {
-      title: 'Test FTP 20 phút Ngoài trời',
-      gearing: 'Líp vừa, giữ đều chân trên đoạn đường thoáng',
-      structure: '15p khởi động nhẹ + 20p đạp hết sức đều chân trên đường thoáng (95% công suất TB = FTP) + 10p thả lỏng',
+      title: 'Test FTP 20 phút (Coggan)',
+      gearing: 'Líp vừa, giữ đều chân trên đường thoáng hoặc trainer',
+      structure: '10p khởi động + 5p xả kỵ khí (105-112%) + 5p thả nhẹ + 20p đạp hết sức đều (95% công suất TB = FTP) + 10p thả lỏng',
       fuelReminder: 'Ăn nhẹ 1 quả chuối trước 25 phút và mang 2 bình nước điện giải.',
       rpeText: 'Duy trì nhịp căng hết mức giữ đều trọn 20 phút (RPE 9/10), không bứt sớm 3 phút đầu.',
       coachTip: 'Lưu công suất trung bình 20 phút trên đồng hồ, nhân 0,95 rồi nhập vào tab Vùng tập.',
+    },
+    kolie_moore_ftp_test: {
+      title: 'Test FTP Kolie Moore (Baseline)',
+      gearing: 'Chế độ slope/resistance hoặc đường bằng dài, giữ 85-92 rpm',
+      structure: '10p khởi động + 10p ổn định 90-95% + 15p giữ 100% + 10p đẩy tới cạn lực + 8p thả lỏng (TB 35-45p = FTP)',
+      fuelReminder: 'Nạp 25-35g carb dễ tiêu trước 30 phút và mang đủ nước điện giải.',
+      rpeText: 'Vào bài êm ở ngưỡng (RPE 6-7), giữ nhịp thở đều suốt 15 phút giữa và nhích dần 10 phút cuối tới cạn lực (RPE 9-10).',
+      coachTip: 'Giảm sai số do sức kỵ khí và đo luôn thời gian giữ lực thực tế tại ngưỡng (TTE).',
     },
     lthr_field_test: {
       title: 'Test LTHR 30 phút (Ngưỡng tim)',
@@ -1052,7 +1077,7 @@ export const vi: TranslationSchema = {
     ftpDateLabel: 'Ngày đo',
     ftpMilestoneLabel: 'Mốc kiểm tra',
     milestones: {
-      week1: 'Tuần 1 · Ramp Test',
+      week1: 'Tuần 1 · Test FTP',
       week9: 'Tuần 9 · Re-test FTP',
       week16: 'Tuần 16 · Final FTP',
       custom: 'Đo bổ sung',
@@ -1065,6 +1090,27 @@ export const vi: TranslationSchema = {
     deleteEntry: 'Xoá',
     indoorFtpLabel: 'Indoor FTP (tuỳ chọn)',
     indoorFtpPlaceholder: 'Mặc định theo FTP chính',
+    ftpProtocolLabel: 'Giao thức đo FTP ưu tiên',
+    ftpProtocols: {
+      ramp: {
+        label: 'Ramp Test',
+        duration: '35p',
+        formula: '75% phút cuối',
+        hint: 'Trong nhà (ERG): lấy 75% công suất phút cao nhất hoàn chỉnh. Phù hợp người mới; ngày test ngoài trời tự dùng 20p Coggan.',
+      },
+      coggan_20m: {
+        label: '20p Coggan',
+        duration: '50p',
+        formula: '95% × 20p TT',
+        hint: 'Trong nhà hoặc đường trường: 5p xả kỵ khí trước 20p hết sức đều, lấy 95% công suất trung bình làm FTP.',
+      },
+      kolie_moore: {
+        label: 'Kolie Moore',
+        duration: '53p',
+        formula: 'TB 35-45p TTE',
+        hint: 'Nền từ 8 tuần hoặc mạnh nước rút: đạp ổn định 90-100% rồi đẩy tới cạn lực, lấy TB 35-45p làm FTP và đo TTE thực.',
+      },
+    },
     previewOutdoor: 'Outdoor',
     previewIndoor: 'Indoor',
     powerZonesTitle: '7 Vùng Công Suất + Sweet Spot',

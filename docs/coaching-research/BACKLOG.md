@@ -8,14 +8,13 @@ Tài liệu gốc theo dõi các khoảng trống huấn luyện và danh sách 
 
 Các nền móng đã hoàn thành: chuẩn hoá Coggan 7 vùng công suất (`Z1–Z7`) kèm dải Sweet Spot (`88–94% FTP`), phân vùng HR đa neo (`%LTHR`, `%HRR`, `%HRmax` Tanaka) và `Indoor FTP` ([PR #13](https://github.com/duypham9895/wattflow/pull/13), [PR #36](https://github.com/duypham9895/wattflow/pull/36)); schema `WorkoutBlock[]`, thang tiến triển `Sweet Spot` / `Threshold` / `VO2max`, tải `TSS/IF`, gợi ý hạ tải khi mệt mỏi, xuất `.ZWO`/`.ERG`, nhập `.FIT`/`.TCX`/`.GPX`, chẩn đoán 5 trục, chu kỳ `endurance_12w`, và tuỳ chọn `deloadCadence` (`3:1` hoặc `2:1`) ([PR #42](https://github.com/duypham9895/wattflow/pull/42)).
 
-4 khoảng trống huấn luyện còn mở cho 9 mục `todo` kế tiếp:
+3 khoảng trống huấn luyện còn mở cho 8 mục `todo` kế tiếp:
 
 | # | Khoảng trống còn lại trên `origin/main` | Vị trí liên quan trong codebase | Mục backlog xử lý |
 |---|---|---|---|
-| 1 | **Giao thức đo Power FTP còn đơn điệu** (`lthr_field_test` và `talk_test_benchmark` đã có, riêng mảng Power mới chỉ có `ramp_test`) | `src/data/cycleGenerator.ts`, `src/utils/workoutBlocks.ts`, `src/components/ZonesTab.tsx` | `D05` |
-| 2 | **Dinh dưỡng theo buổi tập và điều chỉnh nóng ẩm** (`calcNutrition` mới tách nền theo `CycleType` + `neatLevel`, chưa tách carb/calo theo loại buổi Nghỉ/Z2/Nặng/Long Ride, chưa có On-Bike Fueling và derating nóng ẩm) | `src/utils/physiology.ts`, `src/components/TodayTab.tsx`, `src/components/ZonesTab.tsx` | `D08`, `D09` |
-| 3 | **Phân bổ cường độ theo quỹ giờ và giáo án đích chuyên sâu** (chưa tách Polarized 80/20 so với Pyramidal so với Sweet Spot Base, thiếu Time-Crunched 3–5h/tuần, Climbing, Fast Group Ride, Return-to-Ride và gợi ý tự động `2:1` theo tuổi/giới tính) | `src/data/cycleGenerator.ts`, `src/components/OnboardingWizard.tsx`, `src/components/NewCycleModal.tsx` | `D10` đến `D14` |
-| 4 | **Thể lực bổ trợ ngoài xe và giãn cơ phòng chấn thương** (chưa có khối Heavy Strength kiểu Rønnestad và checklist giãn cơ theo vùng dễ đau khi đạp xe) | `src/data/cycleGenerator.ts`, `src/i18n/{vi,en}.ts` | `D15` |
+| 1 | **Dinh dưỡng theo buổi tập và điều chỉnh nóng ẩm** (`calcNutrition` mới tách nền theo `CycleType` + `neatLevel`, chưa tách carb/calo theo loại buổi Nghỉ/Z2/Nặng/Long Ride, chưa có On-Bike Fueling và derating nóng ẩm) | `src/utils/physiology.ts`, `src/components/TodayTab.tsx`, `src/components/ZonesTab.tsx` | `D08`, `D09` |
+| 2 | **Phân bổ cường độ theo quỹ giờ và giáo án đích chuyên sâu** (chưa tách Polarized 80/20 so với Pyramidal so với Sweet Spot Base, thiếu Time-Crunched 3–5h/tuần, Climbing, Fast Group Ride, Return-to-Ride và gợi ý tự động `2:1` theo tuổi/giới tính) | `src/data/cycleGenerator.ts`, `src/components/OnboardingWizard.tsx`, `src/components/NewCycleModal.tsx` | `D10` đến `D14` |
+| 3 | **Thể lực bổ trợ ngoài xe và giãn cơ phòng chấn thương** (chưa có khối Heavy Strength kiểu Rønnestad và checklist giãn cơ theo vùng dễ đau khi đạp xe) | `src/data/cycleGenerator.ts`, `src/i18n/{vi,en}.ts` | `D15` |
 
 ---
 
@@ -42,7 +41,7 @@ Các nền móng đã hoàn thành: chuẩn hoá Coggan 7 vùng công suất (`Z
 | `D02` | P2 | Cấu trúc khối bài tập (`WorkoutBlock[]`) & dẫn nhịp theo pha | Thêm schema khối công suất + thanh biểu đồ khối trên `TodayTab.tsx` và nối pha vào `SessionTimer.tsx`. | `done` | Shipped (`feat/endurance-diagnostics-fit-hub`) | [#42](https://github.com/duypham9895/wattflow/pull/42) |
 | `D03` | P2 | Sweet Spot Progression (`L1..L5`: TiZ từ 30p lên 60p) | Thay chuỗi Sweet Spot tĩnh bằng thang tăng dần theo tuần trong `cycleGenerator.ts`. | `done` | Shipped (`feat/endurance-diagnostics-fit-hub`) | [#42](https://github.com/duypham9895/wattflow/pull/42) |
 | `D04` | P2 | Threshold, Over-Unders (`95%/105%`) & VO2max (`4×4m`, `30/15`, Hard-Start) | Đa dạng hoá bài nặng pha Build và Peak kèm tiến triển theo tuần. | `done` | Shipped (`feat/endurance-diagnostics-fit-hub`) | [#42](https://github.com/duypham9895/wattflow/pull/42) |
-| `D05` | P4 | Giao thức đo Power FTP: Ramp Test so với 20-Min Coggan so với Kolie Moore Empirical FTP (`lthr_field_test` & `talk_test_benchmark` đã có từ PR #13) | Cho chọn giao thức test Power FTP phù hợp và hiện hướng dẫn pacing chi tiết từng pha. | `todo` | - | - |
+| `D05` | P4 | Giao thức đo Power FTP: Ramp Test so với 20-Min Coggan so với Kolie Moore Empirical FTP (`lthr_field_test` & `talk_test_benchmark` đã có từ PR #13) | Cho chọn giao thức test Power FTP phù hợp và hiện hướng dẫn pacing chi tiết từng pha. | `done` | [CR-D05](./entries/2026-12-06-d05-ftp-testing-protocols.md) | [#46](https://github.com/duypham9895/wattflow/pull/46) |
 | `D06` | P5 | Ước lượng tải `TSS / IF` (kèm `hrTSS` và `sRPE`) & Ramp Rate tuần | Tính TSS dự kiến cho mỗi buổi/tuần và hiển thị tổng tải tuần trên `PlanTab` và `ProgressTab`. | `done` | Shipped (`feat/endurance-diagnostics-fit-hub`) | [#42](https://github.com/duypham9895/wattflow/pull/42) |
 | `D07` | P5 | Luật tự điều chỉnh theo mệt mỏi (`fatigue 1–5`), bỏ buổi và chuỗi tập dồn | Gợi ý hạ tải hoặc chuyển sang Z2 ngay trên `TodayTab` khi rider báo mệt liên tiếp. | `done` | Shipped (`feat/endurance-diagnostics-fit-hub`) | [#42](https://github.com/duypham9895/wattflow/pull/42) |
 | `D08` | P6 | Periodized Nutrition ("Fuel for the Work Required") & Weight Cut tránh RED-S | Tách calo và carb theo loại buổi tập (Nghỉ / Z2 / Nặng / Long Ride) trong `physiology.ts` và `TodayTab`. | `todo` | - | - |

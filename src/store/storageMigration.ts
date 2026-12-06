@@ -6,6 +6,7 @@ import type {
   DayOfWeekIndex,
   DeloadCadence,
   FtpEntry,
+  FtpTestProtocol,
   Gender,
   IndoorApp,
   Language,
@@ -114,6 +115,7 @@ export interface TrainingPrefs {
   lthr: number | null;
   restingHr: number | null;
   indoorFtp: number | null;
+  ftpTestProtocol: FtpTestProtocol;
   weekdayCapMin: number;
   weekendCapMin: number;
   baselineVolume: BaselineVolume;
@@ -125,6 +127,7 @@ export const DEFAULT_TRAINING_PREFS: TrainingPrefs = {
   lthr: null,
   restingHr: null,
   indoorFtp: null,
+  ftpTestProtocol: 'ramp',
   weekdayCapMin: 60,
   weekendCapMin: 120,
   baselineVolume: 'moderate',
@@ -132,6 +135,7 @@ export const DEFAULT_TRAINING_PREFS: TrainingPrefs = {
   neatLevel: 'sedentary',
 };
 
+const VALID_FTP_PROTOCOLS: FtpTestProtocol[] = ['ramp', 'coggan_20m', 'kolie_moore'];
 const VALID_BASELINES: BaselineVolume[] = ['low', 'moderate', 'high'];
 const VALID_DELOADS: DeloadCadence[] = ['3:1', '2:1'];
 const VALID_NEATS: NeatLevel[] = ['sedentary', 'moderate', 'active'];
@@ -163,6 +167,9 @@ export function parseTrainingPrefs(
     lthr: clampNullableInt(obj.lthr, 110, 210, fallback.lthr),
     restingHr: clampNullableInt(obj.restingHr, 32, 110, fallback.restingHr),
     indoorFtp: clampNullableInt(obj.indoorFtp, 50, 600, fallback.indoorFtp),
+    ftpTestProtocol: VALID_FTP_PROTOCOLS.includes(obj.ftpTestProtocol as FtpTestProtocol)
+      ? (obj.ftpTestProtocol as FtpTestProtocol)
+      : fallback.ftpTestProtocol,
     weekdayCapMin: clampInt(obj.weekdayCapMin, 30, 120, fallback.weekdayCapMin),
     weekendCapMin: clampInt(obj.weekendCapMin, 45, 240, fallback.weekendCapMin),
     baselineVolume: VALID_BASELINES.includes(obj.baselineVolume as BaselineVolume)
@@ -182,6 +189,7 @@ export function serializeTrainingPrefs(profile: UserProfile): TrainingPrefs {
     lthr: profile.lthr,
     restingHr: profile.restingHr,
     indoorFtp: profile.indoorFtp,
+    ftpTestProtocol: profile.ftpTestProtocol,
     weekdayCapMin: profile.weekdayCapMin,
     weekendCapMin: profile.weekendCapMin,
     baselineVolume: profile.baselineVolume,
@@ -500,9 +508,12 @@ export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
   }
 
   const p = obj.profile;
-  const weeklyDays = Array.isArray(p.weeklyDays)
-    ? (p.weeklyDays.filter((d) => [1, 2, 3, 4, 5, 6, 7].includes(d)) as DayOfWeekIndex[])
+  const uniqueDays = Array.isArray(p.weeklyDays)
+    ? (Array.from(
+        new Set(p.weeklyDays.filter((d) => [1, 2, 3, 4, 5, 6, 7].includes(d))),
+      ) as DayOfWeekIndex[])
     : ([1, 2, 4, 6, 7] as DayOfWeekIndex[]);
+  const weeklyDays = uniqueDays.length >= 3 ? uniqueDays : ([1, 2, 4, 6, 7] as DayOfWeekIndex[]);
 
   const prefs = parseTrainingPrefs(p, DEFAULT_TRAINING_PREFS);
   const profile: UserProfile = {

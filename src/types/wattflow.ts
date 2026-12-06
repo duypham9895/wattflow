@@ -49,9 +49,12 @@ export type RainOverrideMode = 'indoor_equiv' | 'quick_30m';
 
 export type WheelSwapBannerType = 'mount' | 'dismount' | null;
 
+export type FtpTestProtocol = 'ramp' | 'coggan_20m' | 'kolie_moore';
+
 export type WorkoutArchetype =
   | 'ramp_test'
   | 'outdoor_ftp_test'
+  | 'kolie_moore_ftp_test'
   | 'lthr_field_test'
   | 'talk_test_benchmark'
   | 'sweet_spot'
@@ -85,6 +88,7 @@ export interface UserProfile {
   lthr: number | null;
   restingHr: number | null;
   indoorFtp: number | null;
+  ftpTestProtocol: FtpTestProtocol;
   sensorTier: SensorTier;
   rideMode: RideMode;
   indoorApp: IndoorApp;

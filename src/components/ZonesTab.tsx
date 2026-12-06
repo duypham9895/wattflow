@@ -2,7 +2,7 @@ import { Activity, ChevronDown, Flame, Heart, Info, Trash2, Zap } from 'lucide-r
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
-import type { FtpEntry } from '../types/wattflow';
+import type { FtpEntry, FtpTestProtocol } from '../types/wattflow';
 import { formatDateFull, getTodayVN } from '../utils/dates';
 import {
   calcNutrition,
@@ -12,6 +12,8 @@ import {
   POWER_ZONES,
   resolveHrZones,
 } from '../utils/physiology';
+
+const FTP_PROTOCOLS: FtpTestProtocol[] = ['ramp', 'coggan_20m', 'kolie_moore'];
 
 const LTHR_SPECTRUM_WIDTHS = [
   (23 / 75) * 100,
@@ -519,6 +521,58 @@ export function ZonesTab() {
             />
           </div>
         )}
+
+        {data.profile.sensorTier === 'power' && (() => {
+          const activeProto: FtpTestProtocol = data.profile.ftpTestProtocol ?? 'ramp';
+          const activeMeta = t.zones.ftpProtocols[activeProto];
+          return (
+            <div className="space-y-2.5 border-t border-[var(--rule)] pt-3">
+              <span
+                id="zones-ftp-protocol-label"
+                className="block text-[13px] font-semibold text-[var(--text-secondary)]"
+              >
+                {t.zones.ftpProtocolLabel}
+              </span>
+              <div
+                role="group"
+                aria-labelledby="zones-ftp-protocol-label"
+                className="flex flex-wrap gap-2"
+              >
+                {FTP_PROTOCOLS.map((proto) => {
+                  const active = activeProto === proto;
+                  const meta = t.zones.ftpProtocols[proto];
+                  return (
+                    <button
+                      key={proto}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => updateProfile({ ftpTestProtocol: proto })}
+                      className={`wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap ${
+                        active
+                          ? 'border-[var(--accent-volt-border)] bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                          : 'border-[var(--rule-ui)] bg-transparent text-[var(--text-secondary)] wf-hover-elevated'
+                      }`}
+                    >
+                      <span>{meta.label}</span>
+                      <span
+                        className={`tabular-nums text-[12px] ${
+                          active ? 'text-[var(--accent-volt-ink)] opacity-80' : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {meta.duration}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="border-l-2 border-[var(--accent-volt-border)] pl-3 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                <span className="font-semibold text-[var(--accent-volt)]">{activeMeta.formula}</span>
+                {' · '}
+                {activeMeta.hint}
+              </p>
+            </div>
+          );
+        })()}
 
         <div id="ftp-editor" hidden={!showFtpForm} className="space-y-4">
           <form onSubmit={handleFtpSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-3 [&>div]:min-w-0">

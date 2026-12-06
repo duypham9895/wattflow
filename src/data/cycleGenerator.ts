@@ -129,6 +129,8 @@ function formatIndoorInstruction(
   app: IndoorApp,
   slot:
     | 'ramp_test'
+    | 'coggan_20m'
+    | 'kolie_moore'
     | 'lthr_test'
     | 'talk_test'
     | 'sweet_spot'
@@ -142,6 +144,8 @@ function formatIndoorInstruction(
   if (app === 'MyWhoosh') {
     const paths: Record<typeof slot, string> = {
       ramp_test: 'Workouts → Testing → Ramp Test',
+      coggan_20m: 'Workouts → Testing → FTP Test (20m) · or Free Ride 10m Z2 + 5m blowout + 5m Z1 + 20m TT',
+      kolie_moore: 'Free Ride / Import .ZWO · 10m Z1-Z2 + 10m 90-95% + 15m 100% + 10m push + 8m Z1',
       lthr_test: 'Free Ride · 15m warm-up + 30m steady all-out (lap @ 10m)',
       talk_test: 'Free Ride · Step up effort every 4m until speech breaks',
       sweet_spot: 'Workouts → Sweet Spot',
@@ -157,6 +161,8 @@ function formatIndoorInstruction(
   if (app === 'Zwift') {
     const paths: Record<typeof slot, string> = {
       ramp_test: 'Workouts → FTP Tests → Ramp Test',
+      coggan_20m: 'Workouts → FTP Tests → FTP Test (20m)',
+      kolie_moore: 'Import .ZWO (or Free Ride: 10m Z1-Z2 + 10m 90-95% + 15m 100% + 10m push + 8m Z1)',
       lthr_test: 'Free Ride · 15m warm-up + 30m steady all-out (lap @ 10m)',
       talk_test: 'Free Ride · Step up effort every 4m until speech breaks',
       sweet_spot: 'Workouts → Sweet Spot',
@@ -171,6 +177,8 @@ function formatIndoorInstruction(
   }
   const structured: Record<typeof slot, string> = {
     ramp_test: `${app}: 10m 50% FTP warm-up + Ramp +20W/min to exhaustion`,
+    coggan_20m: `${app}: 10m Z2 + 5m blowout + 5m Z1 + 20m steady all-out (95% = FTP) + 10m Z1`,
+    kolie_moore: `${app}: 10m Z1-Z2 + 10m 90-95% + 15m 100% + 10m push to exhaustion + 8m Z1`,
     lthr_test: `${app}: 15m easy warm-up + 30m steady all-out TT (last 20m avg HR = LTHR)`,
     talk_test: `${app}: 10m easy + 4m progressive blocks noting breathing & speech`,
     sweet_spot: `${app}: 10m 55% + 3×10m 88–93% FTP (3m Z1 rest) + 8m 50%`,
@@ -399,9 +407,7 @@ function buildRestTemplate(d: DayOfWeekIndex): WorkoutSlotTemplate {
 
 function buildThresholdTestTemplate(
   dayType: 'indoor' | 'outdoor',
-  dayOfWeek: DayOfWeekIndex,
   profile: UserProfile,
-  weekNumber: number,
   isDeload: boolean,
 ): WorkoutSlotTemplate {
   const startClock = dayType === 'outdoor' ? '05:00' : '19:00';
@@ -411,7 +417,7 @@ function buildThresholdTestTemplate(
       : ['indoor_fan', 'indoor_towel', 'indoor_c606'];
 
   if (profile.sensorTier === 'hr') {
-    const durationMin = scaleDuration(45, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+    const durationMin = 45;
     return {
       type: dayType,
       archetype: 'lthr_field_test',
@@ -434,7 +440,7 @@ function buildThresholdTestTemplate(
   }
 
   if (profile.sensorTier === 'rpe') {
-    const durationMin = scaleDuration(35, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+    const durationMin = 34;
     return {
       type: dayType,
       archetype: 'talk_test_benchmark',
@@ -456,23 +462,55 @@ function buildThresholdTestTemplate(
     };
   }
 
-  if (dayType === 'outdoor') {
-    const durationMin = scaleDuration(45, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+  const protocol = profile.ftpTestProtocol ?? 'ramp';
+
+  if (protocol === 'kolie_moore') {
+    const durationMin = 53;
     return {
-      type: 'outdoor',
+      type: dayType,
+      archetype: 'kolie_moore_ftp_test',
+      timeWindow: formatTimeWindow(startClock, durationMin),
+      durationMin,
+      distanceKm:
+        dayType === 'outdoor'
+          ? estimateOutdoorDistanceLabel(durationMin, 'key_intensity', isDeload)
+          : undefined,
+      indoorInstruction:
+        dayType === 'indoor'
+          ? formatIndoorInstruction(profile.indoorApp, 'kolie_moore')
+          : undefined,
+      powerZones: ['SS', 'Z4'],
+      hrZones: ['Z3', 'Z4'],
+      cadenceTarget: '85–92 rpm',
+      isFtpTest: true,
+      checklistKeys,
+    };
+  }
+
+  if (dayType === 'outdoor' || protocol === 'coggan_20m') {
+    const durationMin = 50;
+    return {
+      type: dayType,
       archetype: 'outdoor_ftp_test',
       timeWindow: formatTimeWindow(startClock, durationMin),
       durationMin,
-      distanceKm: estimateOutdoorDistanceLabel(durationMin, 'key_intensity', isDeload),
-      powerZones: ['Z2', 'Z4'],
-      hrZones: ['Z2', 'Z4'],
+      distanceKm:
+        dayType === 'outdoor'
+          ? estimateOutdoorDistanceLabel(durationMin, 'key_intensity', isDeload)
+          : undefined,
+      indoorInstruction:
+        dayType === 'indoor'
+          ? formatIndoorInstruction(profile.indoorApp, 'coggan_20m')
+          : undefined,
+      powerZones: ['Z2', 'Z4', 'Z5'],
+      hrZones: ['Z2', 'Z4', 'Z5'],
       cadenceTarget: '85–95 rpm',
       isFtpTest: true,
       checklistKeys,
     };
   }
 
-  const durationMin = scaleDuration(35, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity', true);
+  const durationMin = 35;
   return {
     type: 'indoor',
     archetype: 'ramp_test',
@@ -500,7 +538,7 @@ function buildRidingTemplate(
   const app = profile.indoorApp;
 
   if (role === 'key_intensity' && hasFtpTest) {
-    return buildThresholdTestTemplate(dayType, dayOfWeek, profile, weekNumber, isDeload);
+    return buildThresholdTestTemplate(dayType, profile, isDeload);
   }
 
   const useVo2 =
@@ -978,29 +1016,33 @@ export function generateCycle(
           slot.type === 'outdoor' &&
           profile.rideMode !== 'outdoor'
         ) {
-          const isLong =
-            slot.archetype === 'outdoor_sat_long' ||
-            slot.archetype === 'gran_fondo_sat' ||
-            slot.archetype === 'outdoor_sat_deload';
-          const dayCap =
-            dayOfWeek === 6 || dayOfWeek === 7
-              ? profile.weekendCapMin
-              : profile.weekdayCapMin;
-          const dur = Math.min(dayCap, isLong ? 60 : 50);
-          slot = {
-            type: 'indoor',
-            archetype: isLong ? 'indoor_long_equiv' : 'indoor_tempo_equiv',
-            timeWindow: formatTimeWindow('19:00', dur),
-            durationMin: dur,
-            indoorInstruction: formatIndoorInstruction(
-              profile.indoorApp,
-              isLong ? 'endurance' : 'tempo_equiv',
-            ),
-            powerZones: isLong ? ['Z2'] : ['Z2', 'Z3'],
-            hrZones: isLong ? ['Z2'] : ['Z2', 'Z3'],
-            cadenceTarget: '85–90 rpm',
-            checklistKeys: ['indoor_fan', 'indoor_towel', 'indoor_c606'],
-          };
+          if (slot.isFtpTest) {
+            slot = buildThresholdTestTemplate('indoor', profile, isDeload);
+          } else {
+            const isLong =
+              slot.archetype === 'outdoor_sat_long' ||
+              slot.archetype === 'gran_fondo_sat' ||
+              slot.archetype === 'outdoor_sat_deload';
+            const dayCap =
+              dayOfWeek === 6 || dayOfWeek === 7
+                ? profile.weekendCapMin
+                : profile.weekdayCapMin;
+            const dur = Math.min(dayCap, isLong ? 60 : 50);
+            slot = {
+              type: 'indoor',
+              archetype: isLong ? 'indoor_long_equiv' : 'indoor_tempo_equiv',
+              timeWindow: formatTimeWindow('19:00', dur),
+              durationMin: dur,
+              indoorInstruction: formatIndoorInstruction(
+                profile.indoorApp,
+                isLong ? 'endurance' : 'tempo_equiv',
+              ),
+              powerZones: isLong ? ['Z2'] : ['Z2', 'Z3'],
+              hrZones: isLong ? ['Z2'] : ['Z2', 'Z3'],
+              cadenceTarget: '85–90 rpm',
+              checklistKeys: ['indoor_fan', 'indoor_towel', 'indoor_c606'],
+            };
+          }
         } else if (
           rainMode === 'quick_30m' &&
           slot.type !== 'rest' &&
