@@ -176,7 +176,7 @@ export function renderShareCardCanvas(payload: ShareCardPayload): HTMLCanvasElem
 
   ctx.fillStyle = '#D4F34A';
   ctx.font = '700 30px -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
-  ctx.fillText('wattflow.vercel.app', 88, 1790);
+  ctx.fillText('wattflow.duypham.me', 88, 1790);
 
   return canvas;
 }
