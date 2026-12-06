@@ -34,7 +34,7 @@ function WattFlowShell() {
   if (cloudLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[var(--bg-app)] text-[var(--text-primary)]">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--accent-volt)] border-t-transparent" />
+        <div className="h-8 w-8 animate-spin motion-reduce:animate-none rounded-full border-2 border-[var(--accent-volt)] border-t-transparent" />
       </div>
     );
   }

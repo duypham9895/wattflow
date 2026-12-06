@@ -69,7 +69,7 @@ export const en: TranslationSchema = {
     },
     maintenance_4w: {
       title: '4-Week Maintenance Loop',
-      subtitle: '3 steady weeks + 1 Deload repeating infinitely · TDEE calories',
+      subtitle: '3 steady weeks + 1 Deload repeating loop · TDEE calories',
       badge: '4w loop',
     },
     performance_12w: {
@@ -351,7 +351,7 @@ export const en: TranslationSchema = {
     indoor_tempo_equiv: {
       title: 'Rain Swap: Indoor Tempo 50m',
       gearing: 'Small chainring, mid cassette (ERG mode)',
-      rpeText: 'Matches morning road ride: 10m warm-up + 2×12m Z3 Tempo (RPE 6-7/10).',
+      rpeText: 'Matches morning road ride: 10m warm-up + 2×12m Z3 Tempo (6m easy) + 10m cool-down (RPE 6-7/10).',
       coachTip: 'Keep your cooling fan on full blast since indoor airflow is lower.',
     },
     indoor_long_equiv: {
@@ -392,6 +392,7 @@ export const en: TranslationSchema = {
     createCycleBtn: 'Create & Activate',
     cancelBtn: 'Cancel',
     filters: {
+      groupAria: 'Filter workouts',
       all: 'All',
       remaining: 'Remaining',
       indoor: 'Indoor',
@@ -421,6 +422,7 @@ export const en: TranslationSchema = {
       custom: 'Extra check',
     },
     saveFtpBtn: 'Save FTP',
+    ftpValidationError: 'Enter FTP between 50 and 600 W.',
     toggleFtpFormOpen: 'Update FTP',
     toggleFtpFormClose: 'Close Form',
     ftpHistoryTitle: 'FTP Test History',
@@ -502,6 +504,7 @@ export const en: TranslationSchema = {
     },
     scopeCurrent: 'Current Cycle',
     scopeAllTime: 'All-Time',
+    scopeGroupAria: 'Statistics scope',
     shareCardBtn: 'Share Achievement (Story 9:16)',
     shareModalTitle: '9:16 Achievement Card',
     downloadPngBtn: 'Save PNG',
@@ -528,7 +531,10 @@ export const en: TranslationSchema = {
     paceUnit: 'kg/week',
     paceOnTrack: 'On target pace',
     paceBehind: 'Slower than target',
-    paceNeedMore: 'Log at least 2 weigh-ins spaced 3+ days apart to calculate pace.',
+    pacePreStart: 'Cycle has not started yet',
+    paceMaintSteady: 'Weight is holding steady',
+    paceMaintDrifting: 'Weight is drifting from baseline',
+    paceNeedMore: 'Log at least 2 weigh-ins 3+ days apart within the last 14 days to calculate pace.',
     projectedGoalLabel: 'Projected Goal',
     ftpGainLabel: 'FTP Gain',
     logWeightTitle: 'Log Weigh-In',

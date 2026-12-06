@@ -47,20 +47,20 @@ interface TodayTabProps {
 function getTypeStyle(type: PlannedDay['type']) {
   if (type === 'indoor') {
     return {
-      accentBar: 'bg-[var(--indoor)]',
+      leftBorder: 'border-l-[var(--indoor)]',
       labelClass: 'text-[var(--indoor-text)]',
       icon: Zap,
     };
   }
   if (type === 'outdoor') {
     return {
-      accentBar: 'bg-[var(--outdoor)]',
+      leftBorder: 'border-l-[var(--outdoor)]',
       labelClass: 'text-[var(--outdoor-text)]',
       icon: Bike,
     };
   }
   return {
-    accentBar: 'bg-[var(--recovery)]',
+    leftBorder: 'border-l-[var(--recovery)]',
     labelClass: 'text-[var(--recovery-text)]',
     icon: Sparkles,
   };
@@ -106,10 +106,13 @@ export function TodayTab({
   const newCycleRef = useRef<HTMLDialogElement | null>(null);
 
   useEffect(() => {
-    setNoteDraft(log.note ?? '');
     setSavedFlag(false);
     setAdaptiveOpen(false);
     setSwapOpen(false);
+  }, [selectedDay.date]);
+
+  useEffect(() => {
+    setNoteDraft(log.note ?? '');
   }, [selectedDay.date, log.note]);
 
   const sensorTier = data.profile.sensorTier;
@@ -302,7 +305,7 @@ export function TodayTab({
               <button
                 type="button"
                 onClick={() => onSelectDay(todayDayKey)}
-                className="wf-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--rule-ui)] px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface"
+                className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--rule-ui)] px-3 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>{t.today.backToToday}</span>
@@ -323,7 +326,7 @@ export function TodayTab({
                 onClick={handlePrevWeek}
                 disabled={currentWeek.weekNumber === 1}
                 aria-label={t.today.prevWeek}
-                className="wf-btn flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--rule-ui)] text-[var(--text-primary)] disabled:opacity-35 wf-hover-surface"
+                className="wf-btn flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--rule-ui)] text-[var(--text-primary)] disabled:opacity-35 wf-hover-surface"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -332,14 +335,14 @@ export function TodayTab({
                 onClick={handleNextWeek}
                 disabled={currentWeek.weekNumber === weeks.length}
                 aria-label={t.today.nextWeek}
-                className="wf-btn flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--rule-ui)] text-[var(--text-primary)] disabled:opacity-35 wf-hover-surface"
+                className="wf-btn flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--rule-ui)] text-[var(--text-primary)] disabled:opacity-35 wf-hover-surface"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-1">
+          <div className="flex gap-1 overflow-x-auto no-scrollbar py-0.5">
             {currentWeek.days.map((day) => {
               const dayLog = getLog(day.date);
               const isSelected = day.dayKey === selectedDay.dayKey;
@@ -362,7 +365,7 @@ export function TodayTab({
                   type="button"
                   onClick={() => onSelectDay(day.dayKey)}
                   aria-current={isSelected ? 'date' : undefined}
-                  className={`wf-btn flex min-h-[58px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 ${
+                  className={`wf-btn flex min-h-[58px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 ${
                     isSelected
                       ? 'bg-[var(--bg-surface)] ring-1 ring-[var(--accent-volt)]'
                       : 'wf-hover-surface'
@@ -406,9 +409,7 @@ export function TodayTab({
       )}
 
       {/* Guided Ride Sheet (Flat hairline sections, zero nested card cages) */}
-      <article className="overflow-hidden rounded-2xl bg-[var(--bg-surface)]">
-        <div className={`h-1 w-full ${typeStyle.accentBar}`} />
-
+      <article className={`rounded-2xl border-l-[3px] bg-[var(--bg-surface)] ${typeStyle.leftBorder}`}>
         <div className="space-y-4 p-4 sm:p-5">
           {/* Header Row */}
           <div className="space-y-2">
@@ -515,10 +516,6 @@ export function TodayTab({
               targetPower={targetPower}
               targetHr={targetHr}
               cadenceTarget={selectedDay.cadenceTarget}
-              completed={log.completed}
-              onCompleteRide={() => {
-                if (!log.completed) toggleWorkoutComplete(selectedDay.date);
-              }}
             />
           )}
 
@@ -553,7 +550,7 @@ export function TodayTab({
                 <span>{adaptiveOpen ? t.today.adaptiveToggleClose : t.today.adaptiveToggleOpen}</span>
               </span>
               <ChevronDown
-                className={`h-4 w-4 transition-transform duration-150 ${
+                className={`h-4 w-4 transition-transform motion-reduce:transition-none duration-150 ${
                   adaptiveOpen ? 'rotate-180' : ''
                 }`}
               />
@@ -620,7 +617,12 @@ export function TodayTab({
                   )}
                 </div>
 
-                {(selectedDayHasActivity || undoBlocked) && selectedDay.type !== 'rest' && (
+                {(
+                  (selectedDay.type !== 'rest' &&
+                    (selectedDayHasActivity ||
+                      (availableRestDays.length === 0 && restDaysInWeek.length > 0))) ||
+                  (weekHasSwaps && undoBlocked)
+                ) && (
                   <p className="text-[13px] leading-relaxed text-[var(--amber-text)]">
                     {t.today.swapBlockedLogged}
                   </p>
@@ -654,9 +656,9 @@ export function TodayTab({
                   </div>
                 )}
 
-                {selectedDay.type !== 'rest' && !selectedDayHasActivity && availableRestDays.length === 0 && (
+                {selectedDay.type !== 'rest' && restDaysInWeek.length === 0 && (
                   <p className="text-[13px] text-[var(--text-muted)]">
-                    {restDaysInWeek.length > 0 ? t.today.swapBlockedLogged : t.today.noRestDaysToSwap}
+                    {t.today.noRestDaysToSwap}
                   </p>
                 )}
               </div>
@@ -735,7 +737,7 @@ export function TodayTab({
                         <button
                           type="button"
                           onClick={onGoToZones}
-                          className="min-h-[36px] text-[13px] font-semibold text-[var(--indoor-text)] underline underline-offset-2"
+                          className="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-[var(--indoor-text)] underline underline-offset-2"
                         >
                           {t.today.enterFtpLink}
                         </button>

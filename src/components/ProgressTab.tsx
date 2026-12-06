@@ -9,7 +9,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   CartesianGrid,
   Line,
@@ -82,6 +82,15 @@ export function ProgressTab() {
   const [importStatus, setImportStatus] = useState<'idle' | 'ok' | 'error'>('idle');
   const [stravaBusy, setStravaBusy] = useState(false);
   const [stravaMsg, setStravaMsg] = useState<string | null>(null);
+  const [birthYearDraft, setBirthYearDraft] = useState(String(data.profile.birthYear));
+  const [heightDraft, setHeightDraft] = useState(String(data.profile.heightCm));
+  const [maxHrDraft, setMaxHrDraft] = useState(String(data.profile.maxHr));
+
+  useEffect(() => {
+    setBirthYearDraft(String(data.profile.birthYear));
+    setHeightDraft(String(data.profile.heightCm));
+    setMaxHrDraft(String(data.profile.maxHr));
+  }, [data.profile.birthYear, data.profile.heightCm, data.profile.maxHr]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const resetDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -137,13 +146,20 @@ export function ProgressTab() {
         if (offset >= 0 && offset <= totalSpanDays) datesSet.add(entry.date);
       }
 
+      // If no weigh-in is logged on startDate itself, include latest pre-start baseline on Day 0
+      const preStartWeight = [...chronologicalWeights]
+        .reverse()
+        .find((w) => w.date <= activeCycle.startDate)?.weightKg;
+
       const pts: ChartPoint[] = Array.from(datesSet)
         .sort((a, b) => a.localeCompare(b))
         .map((date) => ({
           dayOffset: diffDays(activeCycle.startDate, date),
           date,
           target: getIdealWeightAtDate(date, activeCycle),
-          actual: byDate.get(date) ?? null,
+          actual:
+            byDate.get(date) ??
+            (date === activeCycle.startDate ? (preStartWeight ?? null) : null),
         }));
 
       const q1 = Math.round(totalSpanDays * 0.25);
@@ -210,31 +226,45 @@ export function ProgressTab() {
     const weeklyRate = ((lastWeight - firstWeight) / elapsedDays) * 7;
     const direction = Math.sign(activeCycle.targetWeightKg - activeCycle.startWeightKg);
     const remaining = activeCycle.targetWeightKg - lastWeight;
-    // A maintenance cycle has no arrival date; compare the observed weight and trend.
-    if (activeCycle.type === 'maintenance_4w' || direction === 0) {
+
+    if (today < activeCycle.startDate) {
       return {
+        status: 'pre_start' as const,
         weeklyRate,
         lastDate,
-        onTrack: Math.abs(remaining) < 0.1 && Math.abs(weeklyRate) < 0.05,
+        projectedDate: null,
+      };
+    }
+
+    if (activeCycle.type === 'maintenance_4w' || direction === 0) {
+      const steady = Math.abs(remaining) <= 0.5 && Math.abs(weeklyRate) <= 0.15;
+      return {
+        status: steady ? ('maint_steady' as const) : ('maint_drifting' as const),
+        weeklyRate,
+        lastDate,
         projectedDate: null,
       };
     }
     if (remaining * direction <= 0) {
-      return { weeklyRate, lastDate, onTrack: true, projectedDate: null };
+      return { status: 'on_track' as const, weeklyRate, lastDate, projectedDate: null };
     }
-    if (weeklyRate * direction <= 0 || today > cycleEndDate || today < activeCycle.startDate) {
-      return { weeklyRate, lastDate, onTrack: false, projectedDate: null };
+    if (weeklyRate * direction <= 0 || today > cycleEndDate) {
+      return { status: 'behind' as const, weeklyRate, lastDate, projectedDate: null };
     }
-    // Project from the most recent logged weight, never an interpolated weight for today.
     const daysToGoal = Math.ceil((remaining / weeklyRate) * 7);
     if (!Number.isFinite(daysToGoal) || daysToGoal > 36525) {
-      return { weeklyRate, lastDate, onTrack: false, projectedDate: null };
+      return { status: 'behind' as const, weeklyRate, lastDate, projectedDate: null };
     }
     const projectedDate = addDays(lastDate, daysToGoal);
     if (projectedDate < today) {
-      return { weeklyRate, lastDate, onTrack: false, projectedDate: null };
+      return { status: 'behind' as const, weeklyRate, lastDate, projectedDate: null };
     }
-    return { weeklyRate, lastDate, onTrack: projectedDate <= cycleEndDate, projectedDate };
+    return {
+      status: projectedDate <= cycleEndDate ? ('on_track' as const) : ('behind' as const),
+      weeklyRate,
+      lastDate,
+      projectedDate,
+    };
   }, [chronologicalWeights, today, activeCycle, cycleEndDate]);
 
   const handleWeightSubmit = (e: FormEvent) => {
@@ -355,6 +385,7 @@ export function ProgressTab() {
         </h1>
         <div
           role="group"
+          aria-label={t.progress.scopeGroupAria}
           className="inline-flex flex-wrap border border-[var(--rule)] p-1"
         >
           <button
@@ -475,14 +506,14 @@ export function ProgressTab() {
                 ticks={ticks}
                 tickFormatter={(val: number) => formatDateShort(addDays(originDate, val), lang)}
                 stroke="var(--text-muted)"
-                tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
+                tick={{ fill: 'var(--text-secondary)', fontSize: 13 }}
                 tickLine={false}
               />
               <YAxis
-                width={48}
+                width={52}
                 domain={yDomain}
                 stroke="var(--text-muted)"
-                tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
+                tick={{ fill: 'var(--text-secondary)', fontSize: 13 }}
                 tickLine={false}
                 axisLine={false}
                 unit="kg"
@@ -526,20 +557,42 @@ export function ProgressTab() {
         </div>
       </section>
 
-      {/* The rate uses only dated measurements in the last seven days. */}
+      {/* The rate uses only dated measurements in the last 14 days. */}
       <section className="grid gap-2 border-b border-[var(--rule)] pb-5 sm:grid-cols-2">
         <div>
           <h2 className="text-[13px] font-semibold text-[var(--text-secondary)]">{t.progress.paceLabel}</h2>
           <p className="tabular-nums mt-1 text-lg font-bold text-[var(--text-primary)]">
-            {pace ? `${pace.weeklyRate > 0 ? '+' : ''}${Number(pace.weeklyRate.toFixed(1)).toFixed(1)} ${t.progress.paceUnit}` : '--'}
+            {pace
+              ? (() => {
+                  const rounded = Number(pace.weeklyRate.toFixed(1));
+                  const safe = Object.is(rounded, -0) ? 0 : rounded;
+                  return `${safe > 0 ? '+' : ''}${safe.toFixed(1)} ${t.progress.paceUnit}`;
+                })()
+              : '--'}
           </p>
           {pace && <p className="tabular-nums text-[13px] text-[var(--text-muted)]">{formatDateFull(pace.lastDate, lang)}</p>}
         </div>
         <div className="text-[13px] text-[var(--text-secondary)]">
           {pace ? (
             <>
-              <p className={pace.onTrack ? 'text-[var(--outdoor-text)]' : 'text-[var(--amber-text)]'}>
-                {pace.onTrack ? t.progress.paceOnTrack : t.progress.paceBehind}
+              <p
+                className={
+                  pace.status === 'on_track' || pace.status === 'maint_steady'
+                    ? 'text-[var(--outdoor-text)]'
+                    : pace.status === 'pre_start'
+                      ? 'text-[var(--text-secondary)]'
+                      : 'text-[var(--amber-text)]'
+                }
+              >
+                {pace.status === 'on_track'
+                  ? t.progress.paceOnTrack
+                  : pace.status === 'maint_steady'
+                    ? t.progress.paceMaintSteady
+                    : pace.status === 'maint_drifting'
+                      ? t.progress.paceMaintDrifting
+                      : pace.status === 'pre_start'
+                        ? t.progress.pacePreStart
+                        : t.progress.paceBehind}
               </p>
               {pace.projectedDate && (
                 <p className="tabular-nums mt-1">{t.progress.projectedGoalLabel}: {formatDateFull(pace.projectedDate, lang)}</p>
@@ -646,6 +699,9 @@ export function ProgressTab() {
 
       </div>
       <div id="progress-settings" hidden={view !== 'settings'} className="space-y-5">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+          {t.progress.subTabs.settings}
+        </h1>
         <section className="space-y-2 border-b border-[var(--rule)] pb-5">
           <h2 className="text-base font-bold text-[var(--text-primary)]">
             {t.progress.accountTitle}
@@ -731,7 +787,7 @@ export function ProgressTab() {
                 onClick={handleStravaSync}
                 className="wf-btn sm:col-span-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FC4C02] px-4 text-sm font-bold text-[#0C0D0F] disabled:opacity-60"
               >
-                <RefreshCw className={`h-4 w-4 ${stravaBusy ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-4 w-4 ${stravaBusy ? 'animate-spin motion-reduce:animate-none' : ''}`} />
                 <span>{stravaBusy ? t.progress.stravaSyncing : t.progress.stravaSyncBtn}</span>
               </button>
             )}
@@ -844,11 +900,16 @@ export function ProgressTab() {
               inputMode="numeric"
               min={1940}
               max={2012}
-              value={data.profile.birthYear}
+              value={birthYearDraft}
               onChange={(e) => {
-                const n = Math.round(Number(e.target.value));
-                if (n >= 1940 && n <= 2012) updateProfile({ birthYear: n });
+                const raw = e.target.value;
+                setBirthYearDraft(raw);
+                const n = Math.round(Number(raw));
+                if (raw.trim() !== '' && Number.isFinite(n) && n >= 1940 && n <= 2012) {
+                  updateProfile({ birthYear: n });
+                }
               }}
+              onBlur={() => setBirthYearDraft(String(data.profile.birthYear))}
               className="tabular-nums min-h-[44px] w-full px-3"
             />
           </div>
@@ -863,11 +924,16 @@ export function ProgressTab() {
               inputMode="numeric"
               min={120}
               max={220}
-              value={data.profile.heightCm}
+              value={heightDraft}
               onChange={(e) => {
-                const n = Math.round(Number(e.target.value));
-                if (n >= 120 && n <= 220) updateProfile({ heightCm: n });
+                const raw = e.target.value;
+                setHeightDraft(raw);
+                const n = Math.round(Number(raw));
+                if (raw.trim() !== '' && Number.isFinite(n) && n >= 120 && n <= 220) {
+                  updateProfile({ heightCm: n });
+                }
               }}
+              onBlur={() => setHeightDraft(String(data.profile.heightCm))}
               className="tabular-nums min-h-[44px] w-full px-3"
             />
           </div>
@@ -882,16 +948,21 @@ export function ProgressTab() {
               inputMode="numeric"
               min={120}
               max={230}
-              value={data.profile.maxHr}
+              value={maxHrDraft}
               onChange={(e) => {
-                const n = Math.round(Number(e.target.value));
-                if (n >= 120 && n <= 230) updateProfile({ maxHr: n });
+                const raw = e.target.value;
+                setMaxHrDraft(raw);
+                const n = Math.round(Number(raw));
+                if (raw.trim() !== '' && Number.isFinite(n) && n >= 120 && n <= 230) {
+                  updateProfile({ maxHr: n });
+                }
               }}
+              onBlur={() => setMaxHrDraft(String(data.profile.maxHr))}
               className="tabular-nums min-h-[44px] w-full px-3"
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="col-span-2 sm:col-span-1 space-y-1">
             <label htmlFor="st-ride-mode" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.rideModeLabel}
             </label>
@@ -907,7 +978,7 @@ export function ProgressTab() {
             </select>
           </div>
 
-          <div className="space-y-1">
+          <div className="col-span-2 sm:col-span-1 space-y-1">
             <label htmlFor="st-sensor-tier" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.sensorTierLabel}
             </label>
@@ -987,6 +1058,8 @@ export function ProgressTab() {
             type="file"
             accept=".json,application/json"
             onChange={handleFileChange}
+            tabIndex={-1}
+            aria-hidden="true"
             className="sr-only"
           />
 

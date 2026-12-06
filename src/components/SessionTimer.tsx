@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Pause, Play, RotateCcw, Sun, Timer } from 'lucide-react';
+import { ChevronDown, Pause, Play, RotateCcw, Sun, Timer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 
@@ -8,8 +8,6 @@ interface SessionTimerProps {
   targetPower: string | null;
   targetHr: string | null;
   cadenceTarget?: string;
-  completed: boolean;
-  onCompleteRide: () => void;
 }
 
 interface WakeLockSentinelLike {
@@ -32,8 +30,6 @@ export function SessionTimer({
   targetPower,
   targetHr,
   cadenceTarget,
-  completed,
-  onCompleteRide,
 }: SessionTimerProps) {
   const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
@@ -124,17 +120,6 @@ export function SessionTimer({
     setElapsedSec(0);
   };
 
-  const handleFinish = () => {
-    if (running && startedAtMsRef.current !== null) {
-      accumulatedMsRef.current += Date.now() - startedAtMsRef.current;
-      startedAtMsRef.current = null;
-      setRunning(false);
-    }
-    if (!completed) {
-      onCompleteRide();
-    }
-  };
-
   const plannedSeconds = Math.max(60, durationMin * 60);
   const progressPct = Math.min(100, Math.round((elapsedSec / plannedSeconds) * 100));
 
@@ -150,7 +135,7 @@ export function SessionTimer({
             <Timer className="h-4 w-4 shrink-0" />
             <span>{t.today.timer.openBtn}</span>
           </span>
-          <span className="tabular-nums text-[13px] font-medium text-[var(--text-secondary)]">
+          <span className="tabular-nums shrink-0 whitespace-nowrap text-[13px] font-medium text-[var(--text-secondary)]">
             {durationMin}m
           </span>
         </button>
@@ -163,32 +148,33 @@ export function SessionTimer({
       aria-label={t.today.timer.openBtn}
       className="wf-panel space-y-3 border-t border-[var(--rule)] pt-3.5"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--text-secondary)]">
-          <Timer className="h-4 w-4 text-[var(--accent-volt)]" />
-          <span>{t.today.timer.elapsedLabel}</span>
-          {wakeLockHeld && (
-            <span className="inline-flex items-center gap-1 text-[13px] text-[var(--outdoor-text)]">
-              <Sun className="h-3.5 w-3.5" />
-              <span>{t.today.timer.wakeLockActive}</span>
-            </span>
-          )}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex items-center gap-2 text-[13px] font-semibold text-[var(--text-secondary)]">
+          <Timer className="h-4 w-4 shrink-0 text-[var(--accent-volt)]" />
+          <span className="shrink-0 whitespace-nowrap">{t.today.timer.elapsedLabel}</span>
         </div>
         <button
           type="button"
           onClick={() => setExpanded(false)}
-          className="wf-btn inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-[var(--text-secondary)] wf-hover-elevated"
+          className="wf-btn inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-[var(--text-secondary)] wf-hover-elevated"
         >
           <span>{t.today.timer.collapseBtn}</span>
-          <ChevronDown className="h-4 w-4" />
+          <ChevronDown className="h-4 w-4 shrink-0" />
         </button>
       </div>
+
+      {wakeLockHeld && (
+        <p className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-[var(--outdoor-text)]">
+          <Sun className="h-3.5 w-3.5 shrink-0" />
+          <span>{t.today.timer.wakeLockActive}</span>
+        </p>
+      )}
 
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-display tabular-nums text-4xl font-bold tracking-tight text-[var(--text-primary)]">
           {formatClock(elapsedSec)}
         </p>
-        <p className="tabular-nums text-[13px] font-medium text-[var(--text-secondary)]">
+        <p className="tabular-nums whitespace-nowrap text-[13px] font-medium text-[var(--text-secondary)]">
           {t.today.timer.plannedLabel}: {formatClock(plannedSeconds)}
         </p>
       </div>
@@ -223,7 +209,7 @@ export function SessionTimer({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 pt-1">
+      <div className="flex items-center gap-2 pt-1">
         <button
           type="button"
           onClick={handleToggleRun}
@@ -248,22 +234,11 @@ export function SessionTimer({
           onClick={handleReset}
           disabled={elapsedSec === 0 && !running}
           aria-label={t.today.timer.resetBtn}
-          className="wf-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3.5 text-[13px] font-semibold text-[var(--text-primary)] disabled:opacity-40 wf-hover-elevated"
+          className="wf-btn inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--rule-ui)] bg-transparent px-4 text-[13px] font-semibold text-[var(--text-primary)] disabled:opacity-40 wf-hover-elevated"
         >
           <RotateCcw className="h-4 w-4" />
           <span>{t.today.timer.resetBtn}</span>
         </button>
-
-        {!completed && (
-          <button
-            type="button"
-            onClick={handleFinish}
-            className="wf-btn inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--outdoor-bg)] px-4 text-[14px] font-bold text-[var(--outdoor-text)] sm:w-auto"
-          >
-            <Check className="h-4 w-4" strokeWidth={2.5} />
-            <span>{t.today.timer.finishBtn}</span>
-          </button>
-        )}
       </div>
     </section>
   );

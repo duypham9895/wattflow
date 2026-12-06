@@ -14,7 +14,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--rule)] bg-[#0C0D0F]/95 backdrop-blur-md pt-safe">
-      <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 pb-2.5">
+      <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 pb-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <svg
             width="30"
@@ -54,7 +54,7 @@ export function Header() {
             type="button"
             onClick={() => handleSelectLang('vi')}
             aria-pressed={lang === 'vi'}
-            className={`wf-btn min-h-[36px] min-w-[44px] rounded-full px-3 text-[13px] font-semibold ${
+            className={`wf-btn min-h-[44px] min-w-[44px] rounded-full px-3 text-[13px] font-semibold ${
               lang === 'vi'
                 ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                 : 'text-[var(--text-secondary)]'
@@ -66,7 +66,7 @@ export function Header() {
             type="button"
             onClick={() => handleSelectLang('en')}
             aria-pressed={lang === 'en'}
-            className={`wf-btn min-h-[36px] min-w-[44px] rounded-full px-3 text-[13px] font-semibold ${
+            className={`wf-btn min-h-[44px] min-w-[44px] rounded-full px-3 text-[13px] font-semibold ${
               lang === 'en'
                 ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                 : 'text-[var(--text-secondary)]'

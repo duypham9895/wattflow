@@ -124,24 +124,26 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
             <label htmlFor="nc-target" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.plan.newCycleTargetWeightLabel}
             </label>
-            <input
-              id="nc-target"
-              type="number"
-              inputMode="decimal"
-              step="0.1"
-              value={type === 'maintenance_4w' ? currentWeightKg : targetWeight}
-              disabled={type === 'maintenance_4w'}
-              onChange={(e) => setTargetWeight(e.target.value)}
-              className="tabular-nums min-h-[44px] min-w-0 max-w-full w-full px-3 disabled:opacity-50"
-            />
+              <input
+                id="nc-target"
+                type="number"
+                inputMode="decimal"
+                step="0.1"
+                min={35}
+                max={200}
+                required={type !== 'maintenance_4w'}
+                value={type === 'maintenance_4w' ? currentWeightKg : targetWeight}
+                disabled={type === 'maintenance_4w'}
+                onChange={(e) => setTargetWeight(e.target.value)}
+                className="tabular-nums min-h-[44px] min-w-0 max-w-full w-full px-3 disabled:opacity-50"
+              />
+            </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-2 gap-2.5 border-t border-[var(--rule)] pt-4">
-          <button
-            type="button"
-            autoFocus
-            onClick={() => dialogRef.current?.close()}
+          <div className="grid grid-cols-2 gap-2.5 border-t border-[var(--rule)] pt-4">
+            <button
+              type="button"
+              onClick={() => dialogRef.current?.close()}
             className="wf-btn min-h-[44px] rounded-xl bg-[var(--bg-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)]"
           >
             {t.plan.cancelBtn}

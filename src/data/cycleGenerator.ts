@@ -28,12 +28,12 @@ export const CYCLE_DEFAULTS: Record<
     totalWeeks: 16,
     isRepeating: false,
     nameVi: 'Nền tảng & Giảm cân 16 Tuần',
-    nameEn: '16-Week Base & Sustainable Cut',
+    nameEn: '16-Week Base & Weight Cut',
   },
   cut_8w: {
     totalWeeks: 8,
     isRepeating: false,
-    nameVi: 'Siết mỡ 8 Tuần',
+    nameVi: 'Siết mỡ nhanh 8 Tuần',
     nameEn: '8-Week Focused Cut',
   },
   cut_12w: {
@@ -133,7 +133,7 @@ function formatIndoorInstruction(
     vo2max: `${app}: 10m 55% + 5×3m 108–115% FTP (3m Z1 rest) + 8m 50%`,
     endurance: `${app}: 10m 55% + 35m steady 62–72% FTP + 5m 50%`,
     recovery: `${app}: 35–40m gentle spin 50–62% FTP`,
-    tempo_equiv: `${app}: 10m 55% + 2×12m 78–85% FTP + 10m 50%`,
+    tempo_equiv: `${app}: 10m 55% + 2×12m 78–85% FTP (6m Z1 rest) + 10m 50%`,
     quick_30m: `${app}: 5m 55% + 2×8m 88–93% FTP (2m rest) + 7m 50%`,
   };
   return structured[slot];
@@ -548,7 +548,10 @@ export function generateCycle(
         const date = addDays(weekStartIso, dayOfWeek - 1);
         let slot = slotsByDay[dayOfWeek];
         const originalType = slot.type;
-        const rainMode = cycle.customSwaps.rainOverrides[date];
+        const rainMode =
+          profile.rideMode === 'outdoor'
+            ? undefined
+            : cycle.customSwaps.rainOverrides[date];
 
         if (
           rainMode === 'indoor_equiv' &&

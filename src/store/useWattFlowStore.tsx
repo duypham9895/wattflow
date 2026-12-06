@@ -49,6 +49,7 @@ export function hasDayActivity(log?: WorkoutLog): boolean {
       log.stravaActivityId ||
       (log.note && log.note.trim().length > 0) ||
       log.fatigue ||
+      log.rpe ||
       Object.values(log.checklist ?? {}).some(Boolean),
   );
 }
@@ -183,12 +184,17 @@ function mapBootstrapToV2(res: BootstrapResponse, fallbackEmail?: string): WattF
   for (const row of res.workoutLogs || []) {
     const cid = String(row.cycle_id);
     const date = String(row.workout_date);
+    const rpeVal = row.rpe ? Number(row.rpe) : undefined;
     logs[makeLogKey(cid, date)] = {
       id: String(row.id),
       cycleId: cid,
       workoutDate: date,
       completed: Boolean(row.completed),
-      rpe: row.rpe ? Number(row.rpe) : undefined,
+      fatigue:
+        rpeVal && rpeVal >= 1 && rpeVal <= 5
+          ? (rpeVal as 1 | 2 | 3 | 4 | 5)
+          : undefined,
+      rpe: rpeVal,
       note: (row.notes as string) || undefined,
       checklist: {},
       stravaActivityId: row.strava_activity_id ? Number(row.strava_activity_id) : null,
@@ -560,10 +566,20 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         );
       });
       if (touchesLoggedDay) return;
-      updateCycleSwaps((prev) => ({
-        ...prev,
-        swappedPairs: prev.swappedPairs.filter((s) => s.weekNumber !== weekNumber),
-      }));
+      updateCycleSwaps((prev) => {
+        const nextOverrides = { ...prev.rainOverrides };
+        for (const pair of pairs) {
+          const fDate = week.days.find((d) => d.dayOfWeek === pair.fromDay)?.date;
+          const tDate = week.days.find((d) => d.dayOfWeek === pair.toDay)?.date;
+          if (fDate) delete nextOverrides[fDate];
+          if (tDate) delete nextOverrides[tDate];
+        }
+        return {
+          ...prev,
+          swappedPairs: prev.swappedPairs.filter((s) => s.weekNumber !== weekNumber),
+          rainOverrides: nextOverrides,
+        };
+      });
     },
     [activeCycle.customSwaps.swappedPairs, activeCycle.id, weeks, data.logs, updateCycleSwaps],
   );
@@ -677,7 +693,8 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         targetWeightKg: params.targetWeightKg,
       });
 
-      const initialWeightDate = params.startDate > todayIso ? todayIso : params.startDate;
+      const nowToday = getTodayVN();
+      const initialWeightDate = params.startDate > nowToday ? nowToday : params.startDate;
       const weightEntry: WeightEntry = {
         id: 'initial',
         date: initialWeightDate,
@@ -978,7 +995,15 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
 
   const resetAllData = useCallback(() => {
     setData(createDefaultGuestData());
-  }, []);
+    syncSupabaseRow(async (userId) => {
+      const client = getSupabaseClient()!;
+      await client.from('workout_logs').delete().eq('user_id', userId);
+      await client.from('cycles').delete().eq('user_id', userId);
+      await client.from('weight_logs').delete().eq('user_id', userId);
+      await client.from('ftp_logs').delete().eq('user_id', userId);
+      await client.from('profiles').update({ onboarded: false }).eq('user_id', userId);
+    });
+  }, [syncSupabaseRow]);
 
   const value = useMemo<WattFlowContextValue>(
     () => ({

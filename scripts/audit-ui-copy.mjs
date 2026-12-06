@@ -38,20 +38,20 @@ for (const file of srcFiles) {
   });
 }
 
-function checkI18nValues(relPath, checkViNominalizations) {
+function checkCopyFile(relPath, options = {}) {
   const full = path.join(root, relPath);
   const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
 
-  const DEV_LEAK_RE = /biến môi trường|environment variable|supabase|\bsql\b|api key|magic link/i;
+  const DEV_LEAK_RE = /biến môi trường|environment variable|supabase|\bsql\b|api key|magic link|\bPWA\b/i;
   const EM_DASH_RE = /—/;
-  const CLICHE_RE = /\b(delve|seamless|elevate|tapestry|reimagined|tailored)\b|bức tranh toàn cảnh|đối phương|thông minh cho mọi cấp độ/i;
-  const VI_NOM_RE = /\b(việc|sự|quá trình)\b/i;
+  const CLICHE_RE = /\b(delve|seamless|elevate|tapestry|reimagined|tailored)\b|bức tranh toàn cảnh|đối phương|thông minh cho mọi cấp độ|\bBền vững\b/i;
+  // Unicode-safe boundary so Vietnamese diacritics like 'sự' match cleanly
+  const VI_NOM_RE = /(?<![\p{L}\p{N}_])(việc|sự|quá trình)(?![\p{L}\p{N}_])/iu;
 
   lines.forEach((line, idx) => {
     const ln = idx + 1;
-    // Strip key identifiers & comments; focus on actual string literal values
-    const clean = line.replace(/\/\/.*$/, '');
-    const literals = clean.match(/'(?:\\.|[^'\\])*'/g) ?? [];
+    if (/^\s*\/\//.test(line)) return;
+    const literals = line.match(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g) ?? [];
     for (const lit of literals) {
       const val = lit.slice(1, -1);
       if (DEV_LEAK_RE.test(val)) {
@@ -63,15 +63,17 @@ function checkI18nValues(relPath, checkViNominalizations) {
       if (CLICHE_RE.test(val)) {
         errors.push(`${relPath}:${ln} contains banned AI cliché: ${lit}`);
       }
-      if (checkViNominalizations && VI_NOM_RE.test(val)) {
+      if (options.checkViNominalizations && VI_NOM_RE.test(val)) {
         errors.push(`${relPath}:${ln} contains VI nominalization (việc/sự/quá trình): ${lit}`);
       }
     }
   });
 }
 
-checkI18nValues('src/i18n/vi.ts', true);
-checkI18nValues('src/i18n/en.ts', false);
+checkCopyFile('src/i18n/vi.ts', { checkViNominalizations: true });
+checkCopyFile('src/i18n/en.ts', { checkViNominalizations: false });
+checkCopyFile('src/utils/shareCard.ts', { checkViNominalizations: true });
+checkCopyFile('src/data/cycleGenerator.ts', { checkViNominalizations: true });
 
 const cycleGenPath = path.join(root, 'src/data/cycleGenerator.ts');
 const cycleGenText = fs.readFileSync(cycleGenPath, 'utf8');

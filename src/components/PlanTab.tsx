@@ -43,9 +43,21 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
   } = useWattFlow();
 
   const [filter, setFilter] = useState<PlanFilter>('all');
+  const [openWeeks, setOpenWeeks] = useState<Set<number>>(
+    () => new Set([currentWeekNumber]),
+  );
   const newCycleRef = useRef<HTMLDialogElement | null>(null);
 
   const uniquePhases = Array.from(new Set(weeks.map((w) => w.phase))) as PhaseId[];
+
+  const handleToggleWeek = (weekNum: number, isOpen: boolean) => {
+    setOpenWeeks((prev) => {
+      const next = new Set(prev);
+      if (isOpen) next.add(weekNum);
+      else next.delete(weekNum);
+      return next;
+    });
+  };
 
   const handleJumpToCurrent = () => {
     const el = document.getElementById(`plan-week-${currentWeekNumber}`);
@@ -135,7 +147,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
             <button
               type="button"
               onClick={handleJumpToCurrent}
-              className="min-h-[36px] text-[13px] font-semibold text-[var(--accent-volt)] underline underline-offset-2"
+              className="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-[var(--accent-volt)] underline underline-offset-2"
             >
               {t.plan.jumpToCurrent}
             </button>
@@ -155,7 +167,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
             {/* Segmented Filter */}
             <div
               role="group"
-              aria-label={t.plan.heading}
+              aria-label={t.plan.filters.groupAria}
               className="inline-flex max-w-full flex-wrap rounded-xl border border-[var(--rule)] bg-[var(--bg-surface)] p-1"
             >
               {(['all', 'remaining', 'indoor', 'outdoor'] as const).map((key) => {
@@ -166,7 +178,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setFilter(key)}
-                    className={`wf-btn min-h-[38px] rounded-lg px-3 text-[13px] font-semibold ${
+                    className={`wf-btn min-h-[44px] rounded-lg px-3 text-[13px] font-semibold ${
                       active
                         ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                         : 'text-[var(--text-secondary)]'
@@ -232,7 +244,12 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                   <details
                     key={week.weekNumber}
                     id={`plan-week-${week.weekNumber}`}
-                    open={isCurrentWeek || filter !== 'all'}
+                    open={filter !== 'all' || openWeeks.has(week.weekNumber)}
+                    onToggle={(e) => {
+                      if (filter === 'all') {
+                        handleToggleWeek(week.weekNumber, e.currentTarget.open);
+                      }
+                    }}
                     className={`wf-week ${
                       isCurrentWeek
                         ? 'border-l-2 border-[var(--accent-volt)] bg-[var(--bg-surface)]/50 pl-3'
@@ -266,8 +283,10 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                           <p className="tabular-nums mt-0.5 text-[13px] text-[var(--text-secondary)]">
                             {formatDateRange(week.startDate, week.endDate, lang)} ·{' '}
                             {formatTotalDuration(plannedMinutes)} ({ridingDays.length}{' '}
-                            {t.plan.filters.ridesShort}) · {t.plan.targetWeightLabel}{' '}
-                            {week.targetWeightKg.toFixed(1)} kg
+                            {t.plan.filters.ridesShort}) ·{' '}
+                            <span className="whitespace-nowrap">
+                              {t.plan.targetWeightLabel} {week.targetWeightKg.toFixed(1)} kg
+                            </span>
                           </p>
                         </div>
                       </div>

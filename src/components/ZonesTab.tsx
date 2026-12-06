@@ -32,6 +32,7 @@ export function ZonesTab() {
   const [ftpDateInput, setFtpDateInput] = useState(getTodayVN);
   const [ftpMilestone, setFtpMilestone] =
     useState<FtpEntry['labelKey']>('week1');
+  const [ftpError, setFtpError] = useState<string | null>(null);
   const [maxHrDraft, setMaxHrDraft] = useState(String(data.profile.maxHr));
 
   const wPerKg = calcWPerKg(latestFtp, currentWeightKg);
@@ -48,7 +49,11 @@ export function ZonesTab() {
   const handleFtpSubmit = (e: FormEvent) => {
     e.preventDefault();
     const watts = Math.round(Number(ftpWattsInput));
-    if (!Number.isFinite(watts) || watts < 50 || watts > 600) return;
+    if (!Number.isFinite(watts) || watts < 50 || watts > 600) {
+      setFtpError(t.zones.ftpValidationError);
+      return;
+    }
+    setFtpError(null);
     addFtpEntry({
       watts,
       date: ftpDateInput || getTodayVN(),
@@ -132,14 +137,14 @@ export function ZonesTab() {
                 style={{ backgroundColor: zone.color }}
               />
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-sm font-bold text-[var(--text-primary)]">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 text-sm font-bold text-[var(--text-primary)]">
                     {meta.name}{' '}
                     <span className="tabular-nums text-[13px] font-medium text-[var(--text-muted)]">
                       ({pctLabel})
                     </span>
                   </span>
-                  <span className="tabular-nums text-sm font-bold text-[var(--accent-volt)]">
+                  <span className="tabular-nums shrink-0 whitespace-nowrap text-sm font-bold text-[var(--accent-volt)]">
                     {watts}
                   </span>
                 </div>
@@ -220,14 +225,14 @@ export function ZonesTab() {
                   style={{ backgroundColor: zone.color }}
                 />
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-sm font-bold text-[var(--text-primary)]">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 text-sm font-bold text-[var(--text-primary)]">
                       {meta.name}{' '}
                       <span className="tabular-nums text-[13px] font-medium text-[var(--text-muted)]">
                         ({zone.minPct}–{zone.maxPct}%)
                       </span>
                     </span>
-                    <span className="tabular-nums text-sm font-bold text-[var(--text-primary)]">
+                    <span className="tabular-nums shrink-0 whitespace-nowrap text-sm font-bold text-[var(--text-primary)]">
                       {bpm}
                     </span>
                   </div>
@@ -265,7 +270,7 @@ export function ZonesTab() {
                 className="wf-btn inline-flex min-h-[44px] min-w-[44px] items-center gap-2 px-2 text-[13px] font-semibold text-[var(--text-secondary)] wf-hover-elevated"
               >
                 {showFtpForm ? t.zones.toggleFtpFormClose : t.zones.toggleFtpFormOpen}
-                <ChevronDown aria-hidden="true" className={`h-4 w-4 ${showFtpForm ? 'rotate-180' : ''}`} />
+                <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform motion-reduce:transition-none duration-150 ${showFtpForm ? 'rotate-180' : ''}`} />
               </button>
             )}
           </div>
@@ -290,7 +295,7 @@ export function ZonesTab() {
         </div>
 
         <div id="ftp-editor" hidden={!showFtpForm} className="space-y-4">
-          <form onSubmit={handleFtpSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <form onSubmit={handleFtpSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-3 [&>div]:min-w-0">
             <div className="space-y-1">
               <label
                 htmlFor="ftp-watts-input"
@@ -305,7 +310,10 @@ export function ZonesTab() {
                 min={50}
                 max={600}
                 value={ftpWattsInput}
-                onChange={(e) => setFtpWattsInput(e.target.value)}
+                onChange={(e) => {
+                  setFtpWattsInput(e.target.value);
+                  if (ftpError) setFtpError(null);
+                }}
                 placeholder={t.zones.ftpInputPlaceholder}
                 className="tabular-nums min-h-[44px] w-full px-3"
               />
@@ -350,56 +358,62 @@ export function ZonesTab() {
               </select>
             </div>
 
+            {ftpError && (
+              <p className="text-[13px] font-medium text-[var(--danger)] sm:col-span-3">
+                {ftpError}
+              </p>
+            )}
+
             <button
               type="submit"
-              className="wf-btn min-h-[44px] w-full bg-[var(--accent-volt)] px-4 text-sm font-bold text-[var(--accent-volt-ink)] sm:col-span-3"
+              className="wf-btn min-h-[44px] w-full rounded-xl bg-[var(--accent-volt)] px-4 text-sm font-bold text-[var(--accent-volt-ink)] sm:col-span-3"
             >
               {t.zones.saveFtpBtn}
             </button>
           </form>
-
-          {sortedFtpHistory.length > 0 && (
-            <div className="border-t border-[var(--rule)] pt-3">
-              <h3 className="mb-2 text-[13px] font-semibold text-[var(--text-secondary)]">
-                {t.zones.ftpHistoryTitle}
-              </h3>
-              <ul className="divide-y divide-[var(--rule)]">
-                {sortedFtpHistory.map((item) => {
-                  const itemWKg = calcWPerKg(item.watts, currentWeightKg);
-                  return (
-                    <li
-                      key={item.id}
-                      className="flex min-h-[44px] items-center justify-between gap-2 py-1.5 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <span className="tabular-nums font-bold text-[var(--text-primary)]">
-                          {item.watts} W
-                        </span>
-                        {itemWKg !== null && (
-                          <span className="tabular-nums ml-2 text-[13px] text-[var(--accent-volt)]">
-                            ({itemWKg.toFixed(2)} W/kg)
-                          </span>
-                        )}
-                        <span className="block text-[13px] text-[var(--text-muted)]">
-                          {t.zones.milestones[item.labelKey]} · {formatDateFull(item.date, lang)}
-                        </span>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => deleteFtpEntry(item.id)}
-                        aria-label={`${t.zones.deleteEntry} ${item.watts}W`}
-                        className="wf-btn flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-[var(--text-muted)] wf-hover-elevated"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
         </div>
+
+        {sortedFtpHistory.length > 0 && (
+          <div className="border-t border-[var(--rule)] pt-3">
+            <h3 className="mb-2 text-[13px] font-semibold text-[var(--text-secondary)]">
+              {t.zones.ftpHistoryTitle}
+            </h3>
+            <ul className="divide-y divide-[var(--rule)]">
+              {sortedFtpHistory.map((item) => {
+                const itemWKg = calcWPerKg(item.watts, currentWeightKg);
+                return (
+                  <li
+                    key={item.id}
+                    className="flex min-h-[44px] items-center justify-between gap-2 py-1.5 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <span className="tabular-nums font-bold text-[var(--text-primary)]">
+                        {item.watts} W
+                      </span>
+                      {itemWKg !== null && (
+                        <span className="tabular-nums ml-2 text-[13px] text-[var(--accent-volt)]">
+                          ({itemWKg.toFixed(2)} W/kg)
+                        </span>
+                      )}
+                      <span className="block text-[13px] text-[var(--text-muted)]">
+                        {t.zones.milestones[item.labelKey]} · {formatDateFull(item.date, lang)}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => deleteFtpEntry(item.id)}
+                      aria-label={`${t.zones.deleteEntry} ${item.watts}W`}
+                      className="wf-btn flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-[var(--text-muted)] wf-hover-elevated"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
       </section>
 
       {data.profile.sensorTier === 'rpe' && (

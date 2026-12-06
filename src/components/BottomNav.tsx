@@ -15,25 +15,21 @@ const TAB_ITEMS: Array<{ id: TabId; icon: typeof Zap }> = [
 ];
 
 export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
 
   return (
     <nav
-      aria-label="Primary navigation"
+      aria-label={lang === 'vi' ? 'Điều hướng chính' : 'Primary navigation'}
       className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--rule)] bg-[#0C0D0F]/95 backdrop-blur-md pb-safe"
     >
-      <div
-        role="tablist"
-        className="mx-auto grid max-w-2xl grid-cols-4 px-1 pt-1"
-      >
+      <div className="mx-auto grid max-w-2xl grid-cols-4 px-1 pt-1">
         {TAB_ITEMS.map(({ id, icon: Icon }) => {
           const isActive = activeTab === id;
           return (
             <button
               key={id}
               type="button"
-              role="tab"
-              aria-selected={isActive}
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelectTab(id)}
               className={`wf-btn relative flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-center ${
                 isActive

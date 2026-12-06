@@ -196,6 +196,7 @@ export interface TranslationSchema {
     createCycleBtn: string;
     cancelBtn: string;
     filters: {
+      groupAria: string;
       all: string;
       remaining: string;
       indoor: string;
@@ -223,6 +224,7 @@ export interface TranslationSchema {
       custom: string;
     };
     saveFtpBtn: string;
+    ftpValidationError: string;
     toggleFtpFormOpen: string;
     toggleFtpFormClose: string;
     ftpHistoryTitle: string;
@@ -258,6 +260,7 @@ export interface TranslationSchema {
     };
     scopeCurrent: string;
     scopeAllTime: string;
+    scopeGroupAria: string;
     shareCardBtn: string;
     shareModalTitle: string;
     downloadPngBtn: string;
@@ -284,6 +287,9 @@ export interface TranslationSchema {
     paceUnit: string;
     paceOnTrack: string;
     paceBehind: string;
+    pacePreStart: string;
+    paceMaintSteady: string;
+    paceMaintDrifting: string;
     paceNeedMore: string;
     projectedGoalLabel: string;
     ftpGainLabel: string;
@@ -614,7 +620,7 @@ export const vi: TranslationSchema = {
       title: 'Đạp nhẹ Xả tải (Deload)',
       gearing: 'Đĩa nhỏ, líp nhẹ-giữa (ERG mode)',
       rpeText: 'Nhẹ chân, êm nhịp (RPE 4/10), không ép nhịp tim.',
-      coachTip: 'Tuần xả tải giúp cơ thể hấp thụ buổi tập cũ trước khi bước vào tuần nặng hơn.',
+      coachTip: 'Tuần xả tải giúp cơ thể hồi phục sau các tuần nặng trước khi bước vào khối mới.',
     },
     endurance_tue: {
       title: 'Endurance Z2 Đều chân',
@@ -676,7 +682,7 @@ export const vi: TranslationSchema = {
     indoor_tempo_equiv: {
       title: 'Trời mưa: Indoor Tempo 50p',
       gearing: 'Đĩa nhỏ, líp giữa (ERG mode)',
-      rpeText: 'Tương đương buổi sáng ngoài trời: khởi động 10p + 2×12p Z3 Tempo (RPE 6-7/10).',
+      rpeText: 'Tương đương buổi sáng ngoài trời: 10p khởi động + 2×12p Z3 Tempo (nghỉ 6p) + 10p thả lỏng (RPE 6-7/10).',
       coachTip: 'Mở quạt mạnh vì đạp trong nhà không có gió trời làm mát.',
     },
     indoor_long_equiv: {
@@ -717,6 +723,7 @@ export const vi: TranslationSchema = {
     createCycleBtn: 'Tạo & Kích hoạt',
     cancelBtn: 'Huỷ',
     filters: {
+      groupAria: 'Lọc buổi tập theo loại',
       all: 'Tất cả',
       remaining: 'Chưa đạp',
       indoor: 'Indoor',
@@ -746,12 +753,13 @@ export const vi: TranslationSchema = {
       custom: 'Đo bổ sung',
     },
     saveFtpBtn: 'Lưu FTP',
+    ftpValidationError: 'Nhập FTP từ 50 đến 600 W.',
     toggleFtpFormOpen: 'Cập nhật FTP',
     toggleFtpFormClose: 'Đóng biểu mẫu',
     ftpHistoryTitle: 'Lịch sử các lần đo FTP',
     deleteEntry: 'Xoá',
     powerZonesTitle: '6 Vùng Công Suất (Power)',
-    powerZonesSub: 'Tính tự động theo FTP và đồng bộ thư mục cho {app}.',
+    powerZonesSub: 'Tính tự động theo FTP và khớp với mục bài tập trong {app}.',
     spectrumTitle: 'Phổ phân bổ vùng tập',
     enterFtpPrompt: 'Nhập FTP ở trên để hiện dải Watt chính xác từng vùng.',
     hrZonesTitle: '5 Vùng Nhịp Tim (HR)',
@@ -785,7 +793,7 @@ export const vi: TranslationSchema = {
       },
       SS: {
         name: 'Sweet Spot (Điểm ngọt)',
-        benefit: 'Hiệu suất cao nhất giữa kích thích tăng FTP và mức mệt tích luỹ.',
+        benefit: 'Cải thiện ngưỡng FTP hiệu quả mà ít gây quá tải.',
       },
       Z4: {
         name: 'Z4 · Ngưỡng Lactate (Threshold)',
@@ -827,6 +835,7 @@ export const vi: TranslationSchema = {
     },
     scopeCurrent: 'Chu kỳ hiện tại',
     scopeAllTime: 'Tất cả thời gian',
+    scopeGroupAria: 'Phạm vi thống kê',
     shareCardBtn: 'Chia sẻ thành tích (Story 9:16)',
     shareModalTitle: 'Thẻ thành tích 9:16',
     downloadPngBtn: 'Lưu ảnh PNG',
@@ -853,7 +862,10 @@ export const vi: TranslationSchema = {
     paceUnit: 'kg/tuần',
     paceOnTrack: 'Đúng nhịp mục tiêu',
     paceBehind: 'Chậm hơn mục tiêu',
-    paceNeedMore: 'Ghi ít nhất 2 lần cân cách nhau 3 ngày để tính tốc độ.',
+    pacePreStart: 'Chu kỳ chưa bắt đầu',
+    paceMaintSteady: 'Cân nặng đang giữ ổn định',
+    paceMaintDrifting: 'Cân nặng đang nhích khỏi mốc',
+    paceNeedMore: 'Ghi ít nhất 2 lần cân cách nhau 3 ngày trong 14 ngày gần nhất để tính nhịp cân.',
     projectedGoalLabel: 'Dự kiến chạm đích',
     ftpGainLabel: 'Tăng FTP',
     logWeightTitle: 'Ghi cân nặng',
@@ -862,7 +874,7 @@ export const vi: TranslationSchema = {
     saveWeightBtn: 'Ghi cân nặng',
     recentWeightsTitle: 'Lịch sử cân nặng',
     chartTitle: 'Biểu đồ cân nặng',
-    chartSub: 'So sánh cân nặng thực tế với đường mục tiêu thẳng xuống đích.',
+    chartSub: 'So sánh cân nặng thực tế với đường mục tiêu.',
     chartActual: 'Thực tế',
     chartTarget: 'Mục tiêu lý tưởng',
     settingsTitle: 'Hồ sơ & Lịch tập',
@@ -886,7 +898,7 @@ export const vi: TranslationSchema = {
     importBtn: 'Nhập file JSON',
     importSuccess: 'Đã khôi phục dữ liệu thành công.',
     importError: 'File JSON không hợp lệ hoặc sai định dạng WattFlow.',
-    resetBtn: 'Reset toàn bộ dữ liệu',
+    resetBtn: 'Đặt lại toàn bộ dữ liệu',
     resetDialogTitle: 'Xoá toàn bộ dữ liệu đã lưu?',
     resetDialogBody:
       'Tất cả lịch sử tập, cân nặng, FTP và ghi chú trên máy này sẽ quay về mặc định ban đầu. Bạn nên xuất JSON sao lưu trước khi xoá.',

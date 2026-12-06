@@ -85,7 +85,7 @@ export function OnboardingWizard() {
         preferredLang: lang,
       },
       currentWeightKg: cw,
-      targetWeightKg: tw,
+      targetWeightKg: cycleType === 'maintenance_4w' ? cw : tw,
       cycleType,
       startDate: startDate || getTodayVN(),
     });
