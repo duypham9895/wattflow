@@ -73,5 +73,13 @@ export function formatDayNumber(iso: string): string {
 }
 
 export function formatDateRange(startIso: string, endIso: string, lang: Language): string {
-  return `${formatDateShort(startIso, lang)} - ${formatDateShort(endIso, lang)}`;
+  return `${formatDateShort(startIso, lang)} – ${formatDateShort(endIso, lang)}`;
+}
+
+export function getUpcomingMondayIso(iso: string): string {
+  const dt = parseIsoDateUTC(iso);
+  const dow = dt.getUTCDay();
+  if (dow === 1) return iso;
+  const daysUntilMonday = dow === 0 ? 1 : 8 - dow;
+  return addDays(iso, daysUntilMonday);
 }

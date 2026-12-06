@@ -510,7 +510,7 @@ function buildThresholdTestTemplate(
     };
   }
 
-  const durationMin = 35;
+  const durationMin = 30;
   return {
     type: 'indoor',
     archetype: 'ramp_test',

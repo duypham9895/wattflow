@@ -217,7 +217,13 @@ export function ZonesTab() {
                       : 'text-[var(--text-secondary)]'
                   }`}
                 >
-                  {env === 'indoor' ? t.zones.previewIndoor : t.zones.previewOutdoor}
+                  {env === 'indoor'
+                    ? data.profile.indoorFtp !== null
+                      ? `${t.zones.previewIndoor} (${data.profile.indoorFtp} W)`
+                      : t.zones.previewIndoor
+                    : latestFtp !== null
+                      ? `${t.zones.previewOutdoor} (${latestFtp} W)`
+                      : t.zones.previewOutdoor}
                 </button>
               );
             })}
@@ -275,7 +281,7 @@ export function ZonesTab() {
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 text-sm font-bold text-[var(--text-primary)]">
                     {meta.name}{' '}
-                    <span className="tabular-nums text-[13px] font-medium text-[var(--text-muted)]">
+                    <span className="tabular-nums whitespace-nowrap text-[13px] font-medium text-[var(--text-muted)]">
                       ({pctLabel})
                     </span>
                   </span>
@@ -314,7 +320,7 @@ export function ZonesTab() {
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 [&>div]:min-w-0">
+      <div className="grid grid-cols-3 items-end gap-2 [&>div]:min-w-0">
         <div className="space-y-1">
           <label
             htmlFor="zones-lthr"
@@ -517,7 +523,7 @@ export function ZonesTab() {
                   data.profile.indoorFtp !== null ? String(data.profile.indoorFtp) : '',
                 )
               }
-              className="tabular-nums min-h-[44px] w-44 max-w-full px-3 text-center"
+              className="tabular-nums min-h-[44px] w-44 max-w-full px-3"
             />
           </div>
         )}
@@ -555,7 +561,7 @@ export function ZonesTab() {
                     >
                       <span>{meta.label}</span>
                       <span
-                        className={`tabular-nums text-[12px] ${
+                        className={`tabular-nums text-[13px] ${
                           active ? 'text-[var(--accent-volt-ink)] opacity-80' : 'text-[var(--text-muted)]'
                         }`}
                       >
@@ -574,8 +580,16 @@ export function ZonesTab() {
           );
         })()}
 
-        <div id="ftp-editor" hidden={!showFtpForm} className="space-y-4">
-          <form onSubmit={handleFtpSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-3 [&>div]:min-w-0">
+        <div
+          id="ftp-editor"
+          hidden={!showFtpForm}
+          className={`space-y-4 ${
+            data.profile.sensorTier === 'power'
+              ? 'border-t border-[var(--rule)] pt-4'
+              : ''
+          }`}
+        >
+          <form onSubmit={handleFtpSubmit} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3 [&>div]:min-w-0">
             <div className="space-y-1">
               <label
                 htmlFor="ftp-watts-input"
@@ -629,7 +643,7 @@ export function ZonesTab() {
                 onChange={(e) =>
                   setFtpMilestone(e.target.value as FtpEntry['labelKey'])
                 }
-                className="min-h-[44px] w-full px-3"
+                className="min-h-[44px] w-full pl-3 pr-9"
               >
                 <option value="week1">{t.zones.milestones.week1}</option>
                 <option value="week9">{t.zones.milestones.week9}</option>

@@ -1098,7 +1098,7 @@ export const vi: TranslationSchema = {
     ftpProtocols: {
       ramp: {
         label: 'Ramp Test',
-        duration: '35p',
+        duration: '30p',
         formula: '75% phút cuối',
         hint: 'Trong nhà (ERG): lấy 75% công suất phút cao nhất hoàn chỉnh. Phù hợp người mới; ngày test ngoài trời tự dùng 20p Coggan.',
       },
@@ -1123,9 +1123,9 @@ export const vi: TranslationSchema = {
     enterFtpPrompt: 'Nhập FTP ở trên để hiện dải Watt chính xác từng vùng.',
     hrZonesTitle: '5 Vùng Nhịp Tim (HR)',
     hrZonesSub: 'Dùng để kiểm soát cường độ trên đồng hồ hoặc dây đo nhịp tim.',
-    maxHrInlineLabel: 'Max HR',
-    lthrLabel: 'LTHR',
-    restingHrLabel: 'HR nghỉ',
+    maxHrInlineLabel: 'Max HR (bpm)',
+    lthrLabel: 'LTHR (bpm)',
+    restingHrLabel: 'HR nghỉ (bpm)',
     hrOptionalPlaceholder: 'Tuỳ chọn',
     hrMethodLabels: {
       lthr: '%LTHR (Coggan)',
@@ -1295,8 +1295,8 @@ export const vi: TranslationSchema = {
     diagConfidence: {
       none: 'Chưa có dữ liệu chạy thực tế',
       early: 'Dữ liệu mới (< 14 ngày)',
-      building: 'Đang tích luỹ (14-27 ngày)',
-      high: 'Đủ chuẩn phân tích (>= 28 ngày)',
+      building: 'Đang tích luỹ (14–27 ngày)',
+      high: 'Đủ chuẩn phân tích (≥ 28 ngày)',
     },
     diagReadinessLabels: {
       green: 'Sẵn sàng tốt',
@@ -1314,8 +1314,8 @@ export const vi: TranslationSchema = {
     pmcRampLabel: 'Tốc độ tăng tuần',
     tidTitle: 'Phân bố Cường độ 3 Vùng (28 ngày)',
     tidSub: 'Cân bằng 80% nhẹ dưới LT1 và 20% bài chất lượng giúp tăng nền bền dẻo dai.',
-    tidZ1Label: 'Dễ (Z1-Z2)',
-    tidZ2Label: 'Vùng xám (Tempo-SS-Z4)',
+    tidZ1Label: 'Dễ (Z1–Z2)',
+    tidZ2Label: 'Vùng xám (Tempo–Z4)',
     tidZ3Label: 'Gắt (Z5+)',
     tidGreyWarning: 'Cảnh báo bẫy Vùng Xám: đang đạp hơi gắt ở các buổi đáng lẽ phải nhẹ.',
     tidHealthy: 'Tỷ lệ phân bố nhẹ và nặng đang giữ đúng quỹ đạo.',
@@ -1324,7 +1324,7 @@ export const vi: TranslationSchema = {
     durabilityPwHrLabel: 'Độ trôi Pw:HR TB',
     durabilityEfLabel: 'Hiệu suất EF gần nhất',
     durabilityHeatNote: 'Ở trời nóng ẩm (>28°C) hoặc phòng indoor ít gió, hãy kiểm tra quạt và nước trước khi kết luận yếu nền.',
-    durabilityNoData: 'Chưa có buổi Z2 đều >= 60 phút có đủ cả Watt và HR để đo độ trôi Pw:HR.',
+    durabilityNoData: 'Chưa có buổi Z2 đều ≥ 60 phút có đủ cả Watt và HR để đo độ trôi Pw:HR.',
     profileTitle: 'Hồ sơ Công suất 4 Điểm (90 ngày)',
     profileSub: 'Đỉnh thực tế từ Power Meter (5 giây, 1 phút, 5 phút, 20 phút) để tìm điểm nghẽn thể lực.',
     profilePhenotypes: {
@@ -1345,7 +1345,7 @@ export const vi: TranslationSchema = {
     fitImportBusy: 'Đang phân tích dữ liệu...',
     fitImportReceipt: 'Đã nhập {added} buổi mới (nâng cấp {replaced} buổi, bỏ qua {skipped} file trùng).',
     fitImportError: 'Không đọc được một hoặc nhiều file. Hãy kiểm tra đúng định dạng .fit, .tcx hoặc .gpx.',
-    fitGuideMagene: 'Magene C606: mở app OnelapFit -> Tôi -> Hoạt động -> chọn buổi -> Chia sẻ tệp FIT rồi chọn lưu hoặc mở trực tiếp tại đây.',
+    fitGuideMagene: 'Magene C606: mở app OnelapFit → Tôi → Hoạt động → chọn buổi → Chia sẻ tệp FIT rồi chọn lưu hoặc mở trực tiếp tại đây.',
     fitGuidePlatforms: 'Garmin, Wahoo, MyWhoosh, Zwift: xuất file .FIT/.TCX và chọn nhiều file cùng lúc.',
     ridesLedgerTitle: 'Các buổi đã nhập ({n})',
     ridesLedgerEmpty: 'Chưa có file buổi đạp nào. Nhập file .FIT để mở khoá phân tích CTL, Pw:HR và Hồ sơ công suất.',
@@ -1373,7 +1373,7 @@ export const vi: TranslationSchema = {
     intervalsTokenPlaceholder: 'Dán mã cá nhân từ Intervals.icu',
     intervalsAthleteIdLabel: 'Athlete ID (mặc định 0)',
     intervalsHelper:
-      'Mở Intervals.icu -> Settings -> Developer Settings để sao chép mã cá nhân rồi dán vào đây.',
+      'Mở Intervals.icu → Settings → Developer Settings để sao chép mã cá nhân rồi dán vào đây.',
     intervalsConnectBtn: 'Kết nối Intervals.icu',
     intervalsOAuthBtn: 'Nối nhanh qua Intervals.icu',
     intervalsSyncBtn: 'Kéo buổi đạp & HRV',

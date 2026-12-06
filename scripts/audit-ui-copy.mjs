@@ -23,6 +23,9 @@ const TRANSITION_ALL_RE = /\btransition\s*:\s*all\b|\btransition-all\b/i;
 const FONT_CDN_RE = /fonts\.googleapis\.com|\bNewsreader\b|['"]Inter['"]/i;
 const VW_100_RE = /\b100vw\b/;
 const OUTER_RING_RE = /\bring-(?:[0-9]+|inset)\b/;
+const NEG_CHART_LEFT_MARGIN_RE = /margin=\{\{[^}]*left\s*:\s*-/;
+const SMALL_CHART_TICK_RE = /tick=\{\{[^}]*fontSize\s*:\s*(?:[0-9]|1[0-2])\b/;
+const SMALL_DOM_TEXT_RE = /\btext-\[(?:[0-9]|1[0-2])px\]/;
 
 for (const file of srcFiles) {
   const rel = path.relative(root, file);
@@ -44,6 +47,15 @@ for (const file of srcFiles) {
     if (OUTER_RING_RE.test(line)) {
       errors.push(`${rel}:${ln} contains outer ring-* utility (use inside border or focus-visible outline)`);
     }
+    if (NEG_CHART_LEFT_MARGIN_RE.test(line)) {
+      errors.push(`${rel}:${ln} contains negative Recharts left margin (causes Y/X axis label collision)`);
+    }
+    if (SMALL_CHART_TICK_RE.test(line)) {
+      errors.push(`${rel}:${ln} contains Recharts axis tick fontSize < 13px`);
+    }
+    if (SMALL_DOM_TEXT_RE.test(line)) {
+      errors.push(`${rel}:${ln} contains text-[<13px] font size (minimum UI font size is 13px)`);
+    }
   });
 }
 
@@ -51,6 +63,9 @@ const cssPath = path.join(srcDir, 'index.css');
 const cssText = fs.readFileSync(cssPath, 'utf8');
 if (!/@layer\s+base\s*\{/.test(cssText)) {
   errors.push('src/index.css must wrap element resets inside @layer base');
+}
+if (!/select\s*\{[^}]*appearance\s*:\s*none/i.test(cssText)) {
+  errors.push('src/index.css must style <select> with appearance: none and custom chevron inside @layer base');
 }
 const cssClean = cssText.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
 let braceDepth = 0;
