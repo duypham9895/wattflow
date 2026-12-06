@@ -1,8 +1,8 @@
-# 2026-12-06: D05 Bộ chọn Giao thức Đo FTP (Ramp Test / 20p Coggan / Kolie Moore Baseline)
+# 2026-12-06: D05 Bộ chọn Giao thức Đo FTP (Ramp Test / 20p Coggan / Kolie Moore Baseline) (PR #46)
 
 [Tiếng Việt](#tieng-viet) | [English](#english) | [CHANGELOG](../../CHANGELOG.md) | [Changelog Rule](../CHANGELOG-RULE.md)
 
-Đối chiếu hai bản build **`2297e1c` (Trước cập nhật)** và nhánh **`feat/coach-d05-ftp-protocols` (Sau cập nhật)** trên cấu trúc dữ liệu `UserProfile` / `TrainingPrefs`, bộ sinh buổi `cycleGenerator.ts` + `workoutBlocks.ts`, hồ sơ nghiên cứu [CR-2026-12-06-D05](../coaching-research/entries/2026-12-06-d05-ftp-testing-protocols.md), cùng **2 bộ ảnh đối chiếu** chụp trên khung di động `390px` (`@2x`, ẩn thanh điều hướng cố định khi chụp từng khối) với cùng bộ dữ liệu mẫu (`FTP = 220 W`, `Indoor FTP = 215 W`, `Cân nặng = 74 kg`, hồ sơ `power` + `hybrid`).
+Đối chiếu hai bản build **`2297e1c` (Trước cập nhật)** và nhánh **`feat/coach-d05-ftp-protocols` (Sau cập nhật, PR #46)** trên cấu trúc dữ liệu `UserProfile` / `TrainingPrefs`, bộ sinh buổi `cycleGenerator.ts` + `workoutBlocks.ts`, hồ sơ nghiên cứu [CR-2026-12-06-D05](../coaching-research/entries/2026-12-06-d05-ftp-testing-protocols.md), cùng **2 bộ ảnh đối chiếu** chụp trên khung di động `390px` (`@2x`, ẩn thanh điều hướng cố định khi chụp từng khối) với cùng bộ dữ liệu mẫu (`FTP = 220 W`, `Indoor FTP = 215 W`, `Cân nặng = 74 kg`, hồ sơ `power` + `hybrid`).
 
 ---
 
@@ -43,7 +43,7 @@
 
 ## English {#english}
 
-Visual and functional comparison between **`2297e1c` (Before)** and branch **`feat/coach-d05-ftp-protocols` (After)** across the `UserProfile` / `TrainingPrefs` model, `cycleGenerator.ts` + `workoutBlocks.ts`, research entry [CR-2026-12-06-D05](../coaching-research/entries/2026-12-06-d05-ftp-testing-protocols.md), and **2 paired mobile composites** (`390px @ 2x`, fixed navigation chrome hidden per section capture) using identical seeded state (`FTP = 220 W`, `Indoor FTP = 215 W`, `Weight = 74 kg`, `power` + `hybrid` tier).
+Visual and functional comparison between **`2297e1c` (Before)** and branch **`feat/coach-d05-ftp-protocols` (After, PR #46)** across the `UserProfile` / `TrainingPrefs` model, `cycleGenerator.ts` + `workoutBlocks.ts`, research entry [CR-2026-12-06-D05](../coaching-research/entries/2026-12-06-d05-ftp-testing-protocols.md), and **2 paired mobile composites** (`390px @ 2x`, fixed navigation chrome hidden per section capture) using identical seeded state (`FTP = 220 W`, `Indoor FTP = 215 W`, `Weight = 74 kg`, `power` + `hybrid` tier).
 
 ### Executive Summary
 
