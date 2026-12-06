@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.2" baseProfile="tiny-ps" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <title>WattFlow</title>
+  <desc>Official WattFlow brand logo</desc>
+  <rect width="512" height="512" fill="#0C0D0F"/>
+  <path d="M126 328C96 270 104 196 150 148C198 98 274 92 332 132" fill="none" stroke="#38BDF8" stroke-width="30" stroke-linecap="round"/>
+  <path d="M386 184C416 242 408 316 362 364C314 414 238 420 180 380" fill="none" stroke="#262A31" stroke-width="30" stroke-linecap="round"/>
+  <path d="M278 134L198 266H262L234 378L318 242H252L278 134Z" fill="#D4F34A" stroke="#D4F34A" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -9,7 +9,13 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['apple-touch-icon.png'],
+      includeAssets: [
+        'favicon.ico',
+        'favicon-32x32.png',
+        'favicon-48x48.png',
+        'favicon-96x96.png',
+        'apple-touch-icon.png',
+      ],
       manifest: {
         name: 'WattFlow',
         short_name: 'WattFlow',
@@ -44,7 +50,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,svg}'],
         globIgnores: ['email/**', 'privacy.html', 'terms.html'],
-        navigateFallbackDenylist: [/^\/api\//, /^\/privacy/, /^\/terms/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/email\//, /^\/privacy/, /^\/terms/],
       },
     }),
   ],
