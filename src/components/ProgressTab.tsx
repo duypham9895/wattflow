@@ -395,10 +395,10 @@ export function ProgressTab() {
             aria-pressed={view === item}
             aria-controls={`progress-${item}`}
             onClick={() => setView(item)}
-            className={`wf-btn min-h-[48px] border-b-2 px-3 text-[15px] font-semibold ${
+            className={`wf-btn -mb-px min-h-[48px] border-b-2 px-3 text-[15px] font-semibold ${
               view === item
-                ? 'border-[var(--accent-volt)] text-[var(--accent-volt)]'
-                : 'border-transparent text-[var(--text-secondary)] wf-hover-surface'
+                ? 'border-b-[var(--accent-volt)] text-[var(--accent-volt)]'
+                : 'border-b-transparent text-[var(--text-secondary)] wf-hover-surface'
             }`}
           >
             {t.progress.subTabs[item]}
@@ -414,13 +414,13 @@ export function ProgressTab() {
         <div
           role="group"
           aria-label={t.progress.scopeGroupAria}
-          className="inline-flex flex-wrap border border-[var(--rule)] p-1"
+          className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-[var(--rule)] bg-[var(--bg-surface)] p-1"
         >
           <button
             type="button"
             aria-pressed={scope === 'current'}
             onClick={() => setScope('current')}
-            className={`wf-btn min-h-[44px] px-3 text-[13px] font-semibold ${
+            className={`wf-btn min-h-[44px] rounded-lg px-3 text-[13px] font-semibold ${
               scope === 'current'
                 ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                 : 'text-[var(--text-secondary)]'
@@ -432,7 +432,7 @@ export function ProgressTab() {
             type="button"
             aria-pressed={scope === 'all'}
             onClick={() => setScope('all')}
-            className={`wf-btn min-h-[44px] px-3 text-[13px] font-semibold ${
+            className={`wf-btn min-h-[44px] rounded-lg px-3 text-[13px] font-semibold ${
               scope === 'all'
                 ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                 : 'text-[var(--text-secondary)]'
@@ -550,7 +550,7 @@ export function ProgressTab() {
                 contentStyle={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--rule-ui)',
-                  borderRadius: '4px',
+                  borderRadius: '12px',
                   color: 'var(--text-primary)',
                   fontSize: '13px',
                 }}
@@ -637,7 +637,7 @@ export function ProgressTab() {
           <h2>{t.progress.logWeightTitle}</h2>
         </div>
 
-        <form onSubmit={handleWeightSubmit} className="grid grid-cols-2 gap-3 [&>div]:min-w-0">
+        <form onSubmit={handleWeightSubmit} className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 [&>div]:min-w-0">
           <div className="space-y-1">
             <label htmlFor="weight-date-input" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.progress.weightDateLabel}
@@ -673,7 +673,7 @@ export function ProgressTab() {
 
           <button
             type="submit"
-            className="wf-btn col-span-2 min-h-[44px] w-full rounded-xl bg-[var(--accent-volt)] px-4 text-sm font-bold text-[var(--accent-volt-ink)]"
+            className="wf-btn min-[400px]:col-span-2 min-h-[44px] w-full rounded-xl bg-[var(--accent-volt)] px-4 text-sm font-bold text-[var(--accent-volt-ink)]"
           >
             {t.progress.saveWeightBtn}
           </button>
@@ -885,7 +885,7 @@ export function ProgressTab() {
           <span className="block text-[13px] font-medium text-[var(--text-secondary)]">
             {t.progress.weeklyDaysLabel} ({data.profile.weeklyDays.length}/6)
           </span>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-2">
+          <div className="-mx-1 flex gap-1.5 overflow-x-auto no-scrollbar px-1 py-1 scroll-px-1 snap-x snap-proximity">
             {ALL_DAYS.map((d) => {
               const active = data.profile.weeklyDays.includes(d);
               return (
@@ -894,10 +894,10 @@ export function ProgressTab() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => toggleWeeklyDay(d)}
-                  className={`wf-btn min-h-[44px] rounded-lg text-[13px] font-bold ${
+                  className={`wf-btn snap-start min-h-[44px] min-w-[44px] flex-1 rounded-xl border text-[13px] font-bold ${
                     active
-                      ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
-                      : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+                      ? 'border-[var(--accent-volt)] bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                      : 'border-transparent bg-[var(--bg-elevated)] text-[var(--text-secondary)] wf-hover-surface'
                   }`}
                 >
                   {t.weekdaysShort[d]}
@@ -1111,7 +1111,7 @@ export function ProgressTab() {
             <button
               type="button"
               onClick={() => resetDialogRef.current?.showModal()}
-              className="wf-btn inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--danger)]/40 bg-transparent px-4 text-sm font-semibold text-[var(--danger)] wf-hover-elevated"
+              className="wf-btn inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--danger-border)] bg-transparent px-4 text-sm font-semibold text-[var(--danger)] wf-hover-elevated"
             >
               <RotateCcw className="h-4 w-4" />
               <span>{t.progress.resetBtn}</span>

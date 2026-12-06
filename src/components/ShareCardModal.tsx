@@ -74,7 +74,7 @@ export function ShareCardModal({ dialogRef, payload }: ShareCardModalProps) {
         </div>
 
         {previewUrl && (
-          <div className="mx-auto w-56 max-w-full border-y border-[var(--rule)] bg-[#0C0D0F]">
+          <div className="mx-auto w-56 max-w-full border-y border-[var(--rule)] bg-[var(--bg-app)]">
             <img
               src={previewUrl}
               alt={t.progress.shareModalTitle}

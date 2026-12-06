@@ -13,7 +13,7 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--rule)] bg-[#0C0D0F]/95 backdrop-blur-md pt-safe">
+    <header className="sticky top-0 z-30 border-b border-[var(--rule)] bg-[var(--bg-chrome)] backdrop-blur-md pt-safe">
       <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 pb-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <svg
@@ -48,7 +48,7 @@ export function Header() {
         <div
           role="group"
           aria-label={t.app.langSwitchAria}
-          className="inline-flex shrink-0 items-center rounded-full bg-[var(--bg-surface)] p-1"
+          className="inline-flex shrink-0 items-center rounded-full border border-[var(--rule)] bg-[var(--bg-surface)] p-0.5"
         >
           <button
             type="button"

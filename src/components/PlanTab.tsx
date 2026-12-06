@@ -113,10 +113,10 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => setActiveCycle(c.id)}
-                className={`wf-btn flex min-h-[48px] w-full items-center justify-between gap-3 px-2 py-2.5 text-left ${
+                className={`wf-btn flex min-h-[48px] w-full items-center justify-between gap-3 border-l-2 px-3 py-2.5 text-left ${
                   isSelected
-                    ? 'border-l-2 border-[var(--accent-volt)] bg-[var(--bg-surface)] pl-3'
-                    : 'wf-hover-surface'
+                    ? 'border-l-[var(--accent-volt)] bg-[var(--bg-surface)]'
+                    : 'border-l-transparent wf-hover-surface'
                 }`}
               >
                 <span className="min-w-0 text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
@@ -168,7 +168,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
             <div
               role="group"
               aria-label={t.plan.filters.groupAria}
-              className="inline-flex max-w-full flex-wrap rounded-xl border border-[var(--rule)] bg-[var(--bg-surface)] p-1"
+              className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-[var(--rule)] bg-[var(--bg-surface)] p-1"
             >
               {(['all', 'remaining', 'indoor', 'outdoor'] as const).map((key) => {
                 const active = filter === key;
@@ -250,10 +250,10 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                         handleToggleWeek(week.weekNumber, e.currentTarget.open);
                       }
                     }}
-                    className={`wf-week ${
+                    className={`wf-week border-l-2 pl-3 pr-1 ${
                       isCurrentWeek
-                        ? 'border-l-2 border-[var(--accent-volt)] bg-[var(--bg-surface)]/50 pl-3'
-                        : ''
+                        ? 'border-l-[var(--accent-volt)] bg-[var(--bg-surface-subtle)]'
+                        : 'border-l-transparent'
                     }`}
                   >
                     <summary className="flex min-h-[60px] items-center justify-between gap-3 py-3 pr-1 select-none">
@@ -313,7 +313,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                       </div>
                     </summary>
 
-                    <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]">
+                    <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)] px-1">
                       {matchingDays.map((day) => {
                         const dayLog = getLog(day.date);
                         const workoutCopy = t.workouts[day.archetype];
@@ -367,7 +367,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                                   )}
                                 </div>
                                 <p
-                                  className={`truncate text-[15px] font-medium ${
+                                  className={`text-[15px] font-medium leading-snug ${
                                     isDone
                                       ? 'text-[var(--text-muted)] line-through'
                                       : 'text-[var(--text-primary)]'
