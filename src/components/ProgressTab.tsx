@@ -98,12 +98,22 @@ export function ProgressTab() {
   const resetDialogRef = useRef<HTMLDialogElement | null>(null);
   const shareDialogRef = useRef<HTMLDialogElement | null>(null);
   const stravaConnectingRef = useRef(false);
+  const stravaTimeoutRef = useRef<number | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
+    const clearTimer = () => {
+      if (stravaTimeoutRef.current !== null) {
+        window.clearTimeout(stravaTimeoutRef.current);
+        stravaTimeoutRef.current = null;
+      }
+    };
     const resetConnectingBusy = () => {
       if (!stravaConnectingRef.current) return;
       stravaConnectingRef.current = false;
-      setStravaBusy(false);
+      clearTimer();
+      if (isMountedRef.current) setStravaBusy(false);
     };
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
@@ -113,6 +123,8 @@ export function ProgressTab() {
     window.addEventListener('pageshow', resetConnectingBusy);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
+      isMountedRef.current = false;
+      clearTimer();
       window.removeEventListener('pageshow', resetConnectingBusy);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
@@ -301,10 +313,15 @@ export function ProgressTab() {
 
   const handleStravaConnect = async () => {
     clearStravaToast();
+    if (stravaTimeoutRef.current !== null) {
+      window.clearTimeout(stravaTimeoutRef.current);
+      stravaTimeoutRef.current = null;
+    }
     stravaConnectingRef.current = true;
     setStravaBusy(true);
     setStravaMsg(null);
     const res = await connectStrava();
+    if (!isMountedRef.current) return;
     if (!res.ok) {
       stravaConnectingRef.current = false;
       setStravaBusy(false);
@@ -313,7 +330,14 @@ export function ProgressTab() {
           ? t.progress.stravaGuestNotice
           : t.auth.errorGeneric,
       );
+      return;
     }
+    stravaTimeoutRef.current = window.setTimeout(() => {
+      stravaTimeoutRef.current = null;
+      if (!isMountedRef.current || !stravaConnectingRef.current) return;
+      stravaConnectingRef.current = false;
+      setStravaBusy(false);
+    }, 12000);
   };
 
   const handleStravaSync = async () => {

@@ -3,6 +3,12 @@
 Quy chuẩn bắt buộc cho mọi lần nâng cấp, sửa UI/UX hoặc refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 Mandatory standard for every feature update, UI/UX polish, or refactor: [docs/CHANGELOG-RULE.md](./docs/CHANGELOG-RULE.md).
 
+## 2026-12-06 (`fix/ios-pwa-auth-flow`): Sửa Lưu Phiên iOS Home Screen, Đăng Nhập OTP 6 Số & Đồng Bộ Strava / iOS Home Screen Auth, 6-Digit Email OTP & Strava Foreground Re-Sync
+
+- **Tiếng Việt:** Thêm `isUntouchedDefaultState()` tự dọn cache rỗng tồn đọng trên iOS Home Screen (giữ nguyên dữ liệu Guest/onboard), chuyển đăng nhập email sang mã OTP 6 số ngay trong app (`verifyOtp` + `autoComplete="one-time-code"`) để không bị văng ra Safari, thêm hướng dẫn iPhone Safari ([platform.ts](./src/utils/platform.ts)), bổ sung tái đồng bộ ngầm khi quay lại app qua `visibilitychange`, và sửa kẹt nút Strava `stravaBusy` khi đóng `SFSafariViewController`.
+- **English:** Added `isUntouchedDefaultState()` self-healing for previously polluted iOS Home Screen storage (preserving real guest and onboarded local users), upgraded email sign-in to an in-app 6-digit OTP verification flow (`verifyOtp` + `autoComplete="one-time-code"`), added iOS Safari Home Screen guidance ([platform.ts](./src/utils/platform.ts)), added silent `visibilitychange` foreground re-bootstrap, and fixed `stravaBusy` button freeze after closing `SFSafariViewController`.
+- **Đối chiếu Before & After / Full Visual Comparison (3 màn hình / 3 screens):** [docs/changelog/2026-12-06-ios-pwa-auth-flow.md](./docs/changelog/2026-12-06-ios-pwa-auth-flow.md)
+
 ## 2026-12-06 · PR #8 (`fix/css-border-audit`): Fix Viền T2 & Audit Toàn Bộ CSS / T2 Border Clipping Fix & Full CSS Audit
 
 - **Tiếng Việt:** Sửa dứt điểm lỗi cắt viền trái nút `T2 7` (chuyển từ `ring-1` sang `border` 1px kèm đệm scrollport 4px) và khử vệt cong góc ở thẻ bài tập; bọc chuẩn `@layer base / utilities / components` cho Tailwind v4, nâng tương phản `--rule-ui` (`#6B7585`) và `--text-muted` (`#8C95A3`), chặn lem viền `divide-y` ở `PlanTab` / `NewCycleModal`, bỏ `100vw`, giữ hàng 7 ngày thẳng một dòng và bổ sung rào kiểm CSS trong `npm run audit`.
