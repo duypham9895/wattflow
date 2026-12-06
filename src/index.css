@@ -2,16 +2,20 @@
 
 :root {
   --bg-app: #0C0D0F;
+  --bg-chrome: rgba(12, 13, 15, 0.94);
   --bg-surface: #15171A;
+  --bg-surface-subtle: rgba(21, 23, 26, 0.6);
   --bg-elevated: #1E2126;
   --bg-hover: #262A31;
   --rule: #252930;
-  --rule-ui: #5D6674;
+  --rule-ui: #6B7585;
+  --dot-rest: #5B6575;
   --text-primary: #F4F5F7;
   --text-secondary: #A4ABB6;
-  --text-muted: #868E9B;
+  --text-muted: #8C95A3;
   --accent-volt: #D4F34A;
   --accent-volt-ink: #0C0D0F;
+  --accent-volt-border: rgba(212, 243, 74, 0.45);
   --indoor: #38BDF8;
   --indoor-text: #7DD3FC;
   --indoor-bg: #112433;
@@ -25,182 +29,216 @@
   --amber-text: #FDE68A;
   --amber-bg: #292112;
   --danger: #F87171;
+  --danger-border: rgba(248, 113, 113, 0.62);
   --danger-fill: #DC2626;
 }
 
-html {
-  color-scheme: dark;
-  background-color: var(--bg-app);
-  overflow-x: clip;
-  -webkit-tap-highlight-color: transparent;
-}
-
-body {
-  margin: 0;
-  min-height: 100dvh;
-  background-color: var(--bg-app);
-  color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.5;
-  overflow-x: clip;
-  -webkit-font-smoothing: antialiased;
-}
-
-.font-display {
-  font-family: ui-rounded, -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Display", sans-serif;
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums lining-nums;
-  font-feature-settings: "tnum" 1, "lnum" 1;
-}
-
-.pt-safe {
-  padding-top: max(0.75rem, env(safe-area-inset-top));
-}
-
-.pb-safe {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-}
-
-.pb-nav-clearance {
-  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
-}
-
-/* Prevent iOS Safari zoom on input focus while respecting WCAG border contrast */
-input,
-select,
-textarea {
-  font-size: max(16px, 1rem);
-  color: var(--text-primary);
-  background-color: var(--bg-app);
-  border: 1px solid var(--rule-ui);
-  border-radius: 0.75rem;
-}
-
-input:not([type="range"]):user-invalid,
-textarea:user-invalid,
-select:user-invalid {
-  border-color: var(--danger);
-}
-
-input[type="checkbox"] {
-  accent-color: var(--accent-volt);
-}
-
-/* Native <details> accordion styling */
-details.wf-week > summary {
-  list-style: none;
-  cursor: pointer;
-}
-
-details.wf-week > summary::-webkit-details-marker {
-  display: none;
-}
-
-details.wf-week > summary .wf-chevron {
-  transform: rotate(-90deg);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-details.wf-week[open] > summary .wf-chevron {
-  transform: rotate(0deg);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  details.wf-week::details-content {
-    interpolate-size: allow-keywords;
-    overflow: clip;
-    contain: layout;
-    transition: block-size 220ms cubic-bezier(0.22, 1, 0.36, 1), content-visibility 220ms allow-discrete;
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--bg-app);
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  details.wf-week:not([open])::details-content {
-    block-size: 0;
+  html:has(dialog.wf-dialog[open]) {
+    overscroll-behavior: none;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Prevent iOS Safari zoom on input focus while respecting WCAG border contrast */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-width: 100%;
+    font-size: max(16px, 1rem);
+    color: var(--text-primary);
+    background-color: var(--bg-app);
+    border: 1px solid var(--rule-ui);
+    border-radius: 0.75rem;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):user-invalid,
+  textarea:user-invalid,
+  select:user-invalid {
+    border-color: var(--danger);
+  }
+
+  input[type="checkbox"] {
+    accent-color: var(--accent-volt);
+    border-radius: 0.25rem;
+    cursor: pointer;
   }
 }
 
-/* Native top-layer <dialog> */
-dialog.wf-dialog {
-  margin: auto;
-  padding: 0;
-  border: 1px solid var(--rule-ui);
-  border-radius: 1.25rem;
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
-  width: min(calc(100vw - 2rem), 26rem);
-  max-height: min(85dvh, 36rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+@layer utilities {
+  .font-display {
+    font-family: ui-rounded, -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Display", sans-serif;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+  }
+
+  .pt-safe {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+  }
+
+  .pb-safe {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  .pb-nav-clearance {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
-dialog.wf-dialog[open] {
-  display: block;
-}
+@layer components {
+  /* Native <details> accordion styling */
+  details.wf-week > summary {
+    list-style: none;
+    cursor: pointer;
+  }
 
-dialog.wf-dialog::backdrop {
-  background-color: rgba(5, 7, 10, 0.78);
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
+  details.wf-week > summary::-webkit-details-marker {
+    display: none;
+  }
 
-@media (prefers-reduced-motion: no-preference) {
+  details.wf-week > summary .wf-chevron {
+    transform: rotate(-90deg);
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  details.wf-week[open] > summary .wf-chevron {
+    transform: rotate(0deg);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    details.wf-week::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+      transition: block-size 220ms cubic-bezier(0.22, 1, 0.36, 1), content-visibility 220ms allow-discrete;
+    }
+
+    details.wf-week:not([open])::details-content {
+      block-size: 0;
+    }
+  }
+
+  /* Native top-layer <dialog> */
+  dialog.wf-dialog {
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--rule-ui);
+    border-radius: 1.25rem;
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    width: min(calc(100% - 2rem), 26rem);
+    max-height: min(85dvh, 36rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  dialog.wf-dialog:not([open]) {
+    display: none;
+  }
+
   dialog.wf-dialog[open] {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    transition:
-      opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-      overlay 200ms allow-discrete,
-      display 200ms allow-discrete;
+    display: block;
   }
 
-  @starting-style {
+  dialog.wf-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog.wf-dialog::backdrop {
+    background-color: rgba(5, 7, 10, 0.78);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
     dialog.wf-dialog[open] {
-      opacity: 0;
-      transform: translateY(10px) scale(0.98);
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      transition:
+        opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        overlay 200ms allow-discrete,
+        display 200ms allow-discrete;
     }
-  }
 
-  .wf-panel {
-    opacity: 1;
-    transform: translateY(0);
-    transition:
-      opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
+    @starting-style {
+      dialog.wf-dialog[open] {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+      }
+    }
 
-  @starting-style {
     .wf-panel {
-      opacity: 0;
-      transform: translateY(4px);
+      opacity: 1;
+      transform: translateY(0);
+      transition:
+        opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
     }
+
+    @starting-style {
+      .wf-panel {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+    }
+  }
+
+  /* Explicit property transitions for interactive buttons and progress bars */
+  .wf-btn {
+    transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out, transform 120ms ease-out, opacity 150ms ease-out;
+  }
+
+  .wf-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .wf-progress-bar {
+    transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
-/* Explicit property transitions for interactive buttons and progress bars */
-.wf-btn {
-  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out, transform 120ms ease-out, opacity 150ms ease-out;
-}
-
-.wf-btn:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.wf-progress-bar {
-  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Scroller helper without visible scrollbar */
-.no-scrollbar {
-  scrollbar-width: none;
-}
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-/* Placed after layout rules per hover-cascade hygiene */
+/* Unlayered interactive states placed last so they win over @layer utilities per hover-cascade hygiene */
 :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--accent-volt);
   outline-offset: 2px;
@@ -210,8 +248,18 @@ dialog.wf-dialog::backdrop {
   .wf-hover-surface:hover {
     background-color: var(--bg-hover);
   }
+
   .wf-hover-elevated:hover {
     background-color: var(--bg-elevated);
+  }
+}
+
+@media (forced-colors: active) {
+  [aria-pressed="true"],
+  [aria-current="page"],
+  [aria-current="date"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 
@@ -223,6 +271,7 @@ dialog.wf-dialog::backdrop {
   dialog.wf-dialog[open] {
     transition: none;
   }
+
   .wf-btn:active:not(:disabled) {
     transform: none;
   }

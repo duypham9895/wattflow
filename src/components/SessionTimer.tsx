@@ -129,7 +129,7 @@ export function SessionTimer({
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="wf-btn flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-1 text-left wf-hover-elevated"
+          className="wf-btn flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-2.5 text-left wf-hover-elevated"
         >
           <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-[var(--accent-volt)]">
             <Timer className="h-4 w-4 shrink-0" />

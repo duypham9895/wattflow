@@ -20,6 +20,8 @@ const srcFiles = walk(srcDir);
 const DINGBAT_RE = /[♥✦✎⇅◷♪★☆📍✉↺🚀✨]/;
 const TRANSITION_ALL_RE = /\btransition\s*:\s*all\b|\btransition-all\b/i;
 const FONT_CDN_RE = /fonts\.googleapis\.com|\bNewsreader\b|['"]Inter['"]/i;
+const VW_100_RE = /\b100vw\b/;
+const OUTER_RING_RE = /\bring-(?:[0-9]+|inset)\b/;
 
 for (const file of srcFiles) {
   const rel = path.relative(root, file);
@@ -35,8 +37,42 @@ for (const file of srcFiles) {
     if (FONT_CDN_RE.test(line)) {
       errors.push(`${rel}:${ln} references Newsreader / Inter / Google Fonts CDN`);
     }
+    if (VW_100_RE.test(line)) {
+      errors.push(`${rel}:${ln} contains forbidden 100vw (use % / clip instead)`);
+    }
+    if (OUTER_RING_RE.test(line)) {
+      errors.push(`${rel}:${ln} contains outer ring-* utility (use inside border or focus-visible outline)`);
+    }
   });
 }
+
+const cssPath = path.join(srcDir, 'index.css');
+const cssText = fs.readFileSync(cssPath, 'utf8');
+if (!/@layer\s+base\s*\{/.test(cssText)) {
+  errors.push('src/index.css must wrap element resets inside @layer base');
+}
+const cssClean = cssText.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+let braceDepth = 0;
+let inLayerBlock = false;
+let layerStartDepth = -1;
+cssClean.split(/\r?\n/).forEach((rawLine, idx) => {
+  const ln = idx + 1;
+  const line = rawLine.trim();
+  if (!inLayerBlock && /^@layer\b[^{;]*\{/.test(line)) {
+    inLayerBlock = true;
+    layerStartDepth = braceDepth;
+  }
+  if (!inLayerBlock && braceDepth === 0 && /^(html|body|input|select|textarea)\b/.test(line)) {
+    errors.push(`src/index.css:${ln} declares unlayered element rule outside @layer base: ${line}`);
+  }
+  const opens = (rawLine.match(/\{/g) || []).length;
+  const closes = (rawLine.match(/\}/g) || []).length;
+  braceDepth += opens - closes;
+  if (inLayerBlock && braceDepth <= layerStartDepth) {
+    inLayerBlock = false;
+    layerStartDepth = -1;
+  }
+});
 
 function checkCopyFile(relPath, options = {}) {
   const full = path.join(root, relPath);

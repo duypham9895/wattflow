@@ -103,7 +103,7 @@ export function ZonesTab() {
           <span>{t.zones.spectrumTitle}</span>
           <span className="tabular-nums">0–120% FTP · Z5 →</span>
         </figcaption>
-        <div aria-hidden="true" className="flex h-7 w-full">
+        <div aria-hidden="true" className="flex h-7 w-full overflow-hidden rounded-lg">
           {POWER_ZONES.map((zone, index) => (
             <span
               key={zone.id}
@@ -133,7 +133,7 @@ export function ZonesTab() {
             <li key={zone.id} className="flex gap-3 py-3 first:pt-1 last:pb-1">
               <span
                 aria-hidden="true"
-                className="mt-1 w-1 shrink-0"
+                className="mt-1 w-1 shrink-0 rounded-full"
                 style={{ backgroundColor: zone.color }}
               />
               <div className="min-w-0 flex-1 space-y-1">
@@ -200,7 +200,7 @@ export function ZonesTab() {
           <span>{t.zones.spectrumTitle}</span>
           <span className="tabular-nums">50–100% HRmax</span>
         </figcaption>
-        <div aria-hidden="true" className="flex h-7 w-full">
+        <div aria-hidden="true" className="flex h-7 w-full overflow-hidden rounded-lg">
           {HR_ZONES.map((zone) => (
             <span
               key={zone.id}
@@ -221,7 +221,7 @@ export function ZonesTab() {
               <li key={zone.id} className="flex gap-3 py-3 first:pt-1 last:pb-1">
                 <span
                   aria-hidden="true"
-                  className="mt-1 w-1 shrink-0"
+                  className="mt-1 w-1 shrink-0 rounded-full"
                   style={{ backgroundColor: zone.color }}
                 />
                 <div className="min-w-0 flex-1 space-y-0.5">
@@ -267,7 +267,7 @@ export function ZonesTab() {
                 aria-expanded={showFtpForm}
                 aria-controls="ftp-editor"
                 onClick={() => setFtpFormExpanded((expanded) => !expanded)}
-                className="wf-btn inline-flex min-h-[44px] min-w-[44px] items-center gap-2 px-2 text-[13px] font-semibold text-[var(--text-secondary)] wf-hover-elevated"
+                className="wf-btn inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-lg px-2 text-[13px] font-semibold text-[var(--text-secondary)] wf-hover-elevated"
               >
                 {showFtpForm ? t.zones.toggleFtpFormClose : t.zones.toggleFtpFormOpen}
                 <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform motion-reduce:transition-none duration-150 ${showFtpForm ? 'rotate-180' : ''}`} />
@@ -275,7 +275,7 @@ export function ZonesTab() {
             )}
           </div>
           <div className="mt-2 grid grid-cols-2 divide-x divide-[var(--rule)]">
-            <div>
+            <div className="min-w-0 pr-3">
               <span className="block text-[13px] text-[var(--text-muted)]">
                 {t.zones.currentFtpLabel}
               </span>
@@ -283,7 +283,7 @@ export function ZonesTab() {
                 {latestFtp !== null ? `${latestFtp} W` : '-- W'}
               </span>
             </div>
-            <div className="pl-4">
+            <div className="min-w-0 pl-4">
               <span className="block text-[13px] text-[var(--text-muted)]">
                 {t.zones.wPerKgLabel}
               </span>
@@ -404,7 +404,7 @@ export function ZonesTab() {
                       type="button"
                       onClick={() => deleteFtpEntry(item.id)}
                       aria-label={`${t.zones.deleteEntry} ${item.watts}W`}
-                      className="wf-btn flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-[var(--text-muted)] wf-hover-elevated"
+                      className="wf-btn flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] wf-hover-elevated"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -449,7 +449,7 @@ export function ZonesTab() {
         </div>
 
         <div className="grid grid-cols-2 border-y border-[var(--rule)]">
-          <div className="border-r border-[var(--rule)] py-4 pr-3">
+          <div className="min-w-0 border-r border-[var(--rule)] py-4 pr-3">
             <p className="text-[13px] text-[var(--text-muted)]">{t.zones.bmrLabel}</p>
             <p className="tabular-nums mt-1 text-lg font-bold text-[var(--text-primary)]">
               {nutrition.bmr.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}{' '}
@@ -457,7 +457,7 @@ export function ZonesTab() {
             </p>
           </div>
 
-          <div className="py-4 pl-3">
+          <div className="min-w-0 py-4 pl-3">
             <p className="text-[13px] text-[var(--text-muted)]">{t.zones.tdeeLabel}</p>
             <p className="tabular-nums mt-1 text-lg font-bold text-[var(--text-primary)]">
               {nutrition.tdee.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}{' '}
@@ -465,7 +465,7 @@ export function ZonesTab() {
             </p>
           </div>
 
-          <div className="border-r border-t border-[var(--rule)] py-4 pr-3">
+          <div className="min-w-0 border-r border-t border-[var(--rule)] py-4 pr-3">
             <p className="text-[13px] font-medium text-[var(--outdoor-text)]">
               {t.zones.targetCalLabel}
             </p>
@@ -477,7 +477,7 @@ export function ZonesTab() {
             </p>
           </div>
 
-          <div className="border-t border-[var(--rule)] py-4 pl-3">
+          <div className="min-w-0 border-t border-[var(--rule)] py-4 pl-3">
             <p className="text-[13px] font-medium text-[var(--indoor-text)]">
               {t.zones.proteinLabel}
             </p>
