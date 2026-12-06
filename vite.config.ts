@@ -1,10 +1,57 @@
-import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const rootDir = resolve(fileURLToPath(new URL('.', import.meta.url)));
+
+const APP_SHELL_PREFIXES = ['/app', '/today', '/plan', '/zones', '/progress'];
+
+function rewriteWattFlowPath(rawUrl: string | undefined): string | null {
+  if (!rawUrl) return null;
+  const [rawPath, rawQuery] = rawUrl.split('?');
+  const suffix = rawQuery ? `?${rawQuery}` : '';
+  const cleanPath = rawPath.replace(/\/+$/, '') || '/';
+
+  if (cleanPath === '/privacy') return `/privacy.html${suffix}`;
+  if (cleanPath === '/terms') return `/terms.html${suffix}`;
+  if (cleanPath === '/home') return `/index.html${suffix}`;
+
+  const matchesApp = APP_SHELL_PREFIXES.some(
+    (prefix) => cleanPath === prefix || cleanPath.startsWith(`${prefix}/`),
+  );
+  if (matchesApp) return `/app.html${suffix}`;
+
+  return null;
+}
+
+function attachRouteMiddleware(middlewares: Connect.Server): void {
+  middlewares.use((req, _res, next) => {
+    const rewritten = rewriteWattFlowPath(req.url);
+    if (rewritten) {
+      req.url = rewritten;
+    }
+    next();
+  });
+}
+
+function wattflowMpaRoutes(): Plugin {
+  return {
+    name: 'wattflow-mpa-routes',
+    configureServer(server) {
+      attachRouteMiddleware(server.middlewares);
+    },
+    configurePreviewServer(server) {
+      attachRouteMiddleware(server.middlewares);
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    wattflowMpaRoutes(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -18,7 +65,7 @@ export default defineConfig({
         background_color: '#0C0D0F',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/',
+        start_url: '/today',
         scope: '/',
         icons: [
           {
@@ -44,12 +91,23 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,svg}'],
         globIgnores: ['email/**', 'privacy.html', 'terms.html'],
-        navigateFallbackDenylist: [/^\/api\//, /^\/privacy/, /^\/terms/],
+        navigateFallback: '/app.html',
+        navigateFallbackDenylist: [
+          /^\/api\//,
+          /^\/privacy/,
+          /^\/terms/,
+          /^\/home/,
+          /^\/$/,
+        ],
       },
     }),
   ],
   build: {
     rollupOptions: {
+      input: {
+        home: resolve(rootDir, 'index.html'),
+        app: resolve(rootDir, 'app.html'),
+      },
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return;

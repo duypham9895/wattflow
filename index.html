@@ -10,43 +10,2625 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="WattFlow" />
+    <title>WattFlow · Lịch đạp xe thích ứng cho trong nhà &amp; đường trường</title>
+    <meta
+      name="description"
+      content="WattFlow xếp lịch đạp xe trong nhà và ngoài trời theo quỹ giờ thật, đọc tệp buổi đạp để chẩn đoán điểm yếu sinh lý và xuất bài tập ra Smart Trainer."
+    />
+    <link rel="canonical" href="https://wattflow.duypham.me/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <title>WattFlow</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://wattflow.duypham.me/" />
+    <meta property="og:title" content="WattFlow · Lịch đạp xe thích ứng trong nhà &amp; ngoài trời" />
+    <meta
+      property="og:description"
+      content="Xếp lịch tập linh hoạt khi trời mưa hay bận đột xuất, chẩn đoán 5 trục phong độ từ tệp .FIT và xuất thẳng bài khối sang MyWhoosh, Zwift, Garmin, Wahoo."
+    />
+    <meta property="og:image" content="https://wattflow.duypham.me/pwa-512x512.png" />
+    <script>
+      (function () {
+        try {
+          var loc = window.location;
+          var path = (loc.pathname || '/').replace(/\/+$/, '') || '/';
+          var params = new URLSearchParams(loc.search || '');
+          var rawHash = (loc.hash || '').replace(/^#/, '');
+          var hashParams = new URLSearchParams(rawHash);
+
+          var queryLang = params.get('lang');
+          if (queryLang === 'en' || queryLang === 'vi') {
+            document.documentElement.lang = queryLang;
+            localStorage.setItem('wattflow_lang', queryLang);
+          } else {
+            var storedLang = localStorage.getItem('wattflow_lang');
+            if (storedLang === 'en' || storedLang === 'vi') {
+              document.documentElement.lang = storedLang;
+            }
+          }
+
+          var isAuthCallback =
+            params.has('code') ||
+            params.has('token_hash') ||
+            params.has('error') ||
+            params.has('error_code') ||
+            params.has('error_description') ||
+            hashParams.has('access_token') ||
+            hashParams.has('refresh_token') ||
+            hashParams.has('error') ||
+            hashParams.has('error_code') ||
+            hashParams.has('error_description');
+
+          if (isAuthCallback) {
+            loc.replace('/app' + loc.search + loc.hash);
+            return;
+          }
+
+          var explicitHome =
+            path === '/home' ||
+            path === '/home.html' ||
+            params.get('stay') === '1' ||
+            params.get('view') === 'home';
+
+          if (explicitHome) return;
+
+          var isStandalone =
+            Boolean(window.navigator && window.navigator.standalone) ||
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+
+          if (isStandalone) {
+            loc.replace('/today' + loc.search + loc.hash);
+            return;
+          }
+
+          var hasGuestFlag = localStorage.getItem('wattflow_guest_mode') === '1';
+          var hasCloudMeta = Boolean(localStorage.getItem('wattflow_cloud_meta_v1'));
+          var hasAuthToken = false;
+
+          if (!hasGuestFlag && !hasCloudMeta) {
+            for (var i = 0; i < localStorage.length; i += 1) {
+              var k = localStorage.key(i);
+              if (k && /^sb-.*-auth-token$/.test(k)) {
+                var raw = localStorage.getItem(k);
+                if (raw && raw.indexOf('access_token') !== -1) {
+                  hasAuthToken = true;
+                  break;
+                }
+              }
+            }
+          }
+
+          if (hasGuestFlag || hasCloudMeta || hasAuthToken) {
+            loc.replace('/today' + loc.search + loc.hash);
+          }
+        } catch (_err) {
+          /* Stay safely on the public landing page when storage access is blocked. */
+        }
+      })();
+    </script>
+    <style>
+      :root {
+        --bg-app: #0c0d0f;
+        --bg-chrome: rgba(12, 13, 15, 0.94);
+        --bg-surface: #15171a;
+        --bg-surface-subtle: rgba(21, 23, 26, 0.6);
+        --bg-elevated: #1e2126;
+        --bg-hover: #262a31;
+        --rule: #252930;
+        --rule-ui: #6b7585;
+        --text-primary: #f4f5f7;
+        --text-secondary: #a4abb6;
+        --text-muted: #8c95a3;
+        --accent-volt: #d4f34a;
+        --accent-volt-ink: #0c0d0f;
+        --accent-volt-border: rgba(212, 243, 74, 0.45);
+        --indoor: #38bdf8;
+        --indoor-text: #7dd3fc;
+        --indoor-bg: #112433;
+        --outdoor: #34d399;
+        --outdoor-text: #6ee7b7;
+        --outdoor-bg: #102621;
+        --recovery: #a78bfa;
+        --recovery-text: #c4b5fd;
+        --amber: #fbbf24;
+        --amber-text: #fde68a;
+        --danger: #f87171;
+        --zone-z1: #94a3b8;
+        --zone-z2: #38bdf8;
+        --zone-z3: #34d399;
+        --zone-ss: #fbbf24;
+        --zone-z4: #fb923c;
+        --zone-z5: #f87171;
+        --zone-z6: #ef4444;
+        --zone-z7: #c084fc;
+        --font-display: ui-rounded, -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --text-heading: clamp(1.5rem, 2.5vw, 2.125rem);
+        --text-body: 1rem;
+        --text-sm: 0.875rem;
+        --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        color-scheme: dark;
+        background-color: var(--bg-app);
+        overflow-x: clip;
+        scroll-behavior: smooth;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        background-color: var(--bg-app);
+        color: var(--text-primary);
+        font-family: var(--font-body);
+        font-size: var(--text-body);
+        line-height: 1.62;
+        overflow-x: clip;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        font-family: var(--font-display);
+        text-wrap: balance;
+      }
+
+      p {
+        margin: 0;
+        text-wrap: pretty;
+      }
+
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+
+      .tabular-nums {
+        font-variant-numeric: tabular-nums lining-nums;
+        font-feature-settings: "tnum" 1, "lnum" 1;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 68rem;
+        margin: 0 auto;
+        padding-inline: 1rem;
+      }
+
+      /* Header */
+      .site-header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 40;
+        padding-top: max(0.5rem, env(safe-area-inset-top));
+        padding-bottom: 0.5rem;
+        background-color: transparent;
+        border-bottom: 1px solid transparent;
+        transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+      }
+
+      .site-header.is-scrolled {
+        background-color: var(--bg-chrome);
+        border-bottom-color: var(--rule);
+        backdrop-filter: blur(12px);
+      }
+
+      .header-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        min-height: 44px;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 44px;
+        text-decoration: none;
+        flex-shrink: 0;
+      }
+
+      .brand-name {
+        font-family: var(--font-display);
+        font-size: 1.125rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+      }
+
+      .desktop-nav {
+        display: none;
+        align-items: center;
+        gap: 1.5rem;
+      }
+
+      .desktop-nav a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        font-size: var(--text-sm);
+        font-weight: 500;
+        color: var(--text-secondary);
+        text-decoration: none;
+        white-space: nowrap;
+        transition: color 150ms var(--ease-out);
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-shrink: 0;
+      }
+
+      .lang-switch {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid var(--rule);
+        border-radius: 9999px;
+        background-color: var(--bg-surface);
+        padding: 2px;
+      }
+
+      .lang-btn {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 0.5rem;
+        border: 0;
+        border-radius: 9999px;
+        background: transparent;
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--text-secondary);
+        white-space: nowrap;
+        transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+      }
+
+      .lang-btn[aria-pressed="true"] {
+        background-color: var(--accent-volt);
+        color: var(--accent-volt-ink);
+      }
+
+      .header-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 0.75rem;
+        border-radius: 9999px;
+        background-color: var(--bg-elevated);
+        border: 1px solid var(--rule-ui);
+        color: var(--text-primary);
+        font-size: var(--text-sm);
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 140ms var(--ease-out);
+      }
+
+      .header-cta-full {
+        display: none;
+      }
+
+      /* Full-bleed Hero */
+      .hero {
+        position: relative;
+        overflow-x: clip;
+        padding-top: calc(5rem + env(safe-area-inset-top));
+        padding-bottom: 3.5rem;
+        background-color: var(--bg-app);
+        background-image:
+          radial-gradient(64% 48% at 50% 0%, rgba(56, 189, 248, 0.14) 0%, rgba(12, 13, 15, 0) 70%),
+          radial-gradient(46% 36% at 50% 20%, rgba(212, 243, 74, 0.08) 0%, rgba(12, 13, 15, 0) 72%);
+      }
+
+      .hero-contour {
+        position: absolute;
+        inset: 0 0 auto 0;
+        width: 100%;
+        height: 420px;
+        pointer-events: none;
+        opacity: 0.55;
+      }
+
+      .hero-inner {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 1.25rem;
+      }
+
+      .hero-title {
+        max-width: 18ch;
+        font-size: clamp(2.125rem, 5.2vw, 4.125rem);
+        font-weight: 800;
+        line-height: 1.14;
+        letter-spacing: -0.03em;
+        color: var(--text-primary);
+      }
+
+      .hero-sub {
+        max-width: 54ch;
+        font-size: var(--text-body);
+        line-height: 1.62;
+        color: var(--text-secondary);
+      }
+
+      .primary-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        min-height: 48px;
+        padding: 0 1.5rem;
+        border-radius: 0.875rem;
+        background-color: var(--accent-volt);
+        color: var(--accent-volt-ink);
+        font-size: var(--text-body);
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background-color 150ms var(--ease-out), transform 140ms var(--ease-out);
+      }
+
+      /* Wide Interactive Cockpit Stage */
+      .cockpit {
+        width: 100%;
+        max-width: 62rem;
+        margin-top: 1.5rem;
+        text-align: left;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--rule);
+        border-radius: 1.25rem;
+        overflow: hidden;
+      }
+
+      .cockpit-head {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 0.875rem 1rem;
+        border-bottom: 1px solid var(--rule);
+        background-color: var(--bg-elevated);
+      }
+
+      .cockpit-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.375rem;
+      }
+
+      .seg-tab {
+        flex-shrink: 0;
+        scroll-snap-align: start;
+        min-height: 44px;
+        padding: 0 0.75rem;
+        border: 1px solid transparent;
+        border-radius: 0.75rem;
+        background: transparent;
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--text-secondary);
+        white-space: nowrap;
+        transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+      }
+
+      .seg-tab[aria-selected="true"] {
+        background-color: var(--bg-app);
+        border-color: var(--accent-volt-border);
+        color: var(--accent-volt);
+      }
+
+      .cockpit-context {
+        font-size: var(--text-sm);
+        color: var(--text-muted);
+      }
+
+      .cockpit-body {
+        padding: 1.25rem 1rem;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+      }
+
+      .cockpit-main {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        min-width: 0;
+      }
+
+      .cockpit-main[hidden] {
+        display: none;
+      }
+
+      .session-title {
+        font-size: var(--text-body);
+        font-weight: 700;
+        color: var(--text-primary);
+        line-height: 1.35;
+      }
+
+      .session-meta {
+        font-size: var(--text-sm);
+        color: var(--indoor-text);
+        font-weight: 600;
+      }
+
+      .session-meta.is-outdoor {
+        color: var(--outdoor-text);
+      }
+
+      .session-meta.is-amber {
+        color: var(--amber-text);
+      }
+
+      .block-chart {
+        display: flex;
+        align-items: flex-end;
+        gap: 3px;
+        height: 112px;
+        padding: 0.75rem 0.75rem 0.5rem;
+        background-color: var(--bg-app);
+        border: 1px solid var(--rule);
+        border-radius: 0.75rem;
+      }
+
+      .block-bar {
+        border-radius: 4px 4px 2px 2px;
+        min-width: 6px;
+        transition: opacity 150ms var(--ease-out);
+      }
+
+      .step-list {
+        display: flex;
+        flex-direction: column;
+        border-top: 1px solid var(--rule);
+      }
+
+      .step-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.625rem 0;
+        border-bottom: 1px solid var(--rule);
+        font-size: var(--text-sm);
+      }
+
+      .step-name {
+        color: var(--text-primary);
+        font-weight: 600;
+      }
+
+      .step-target {
+        color: var(--text-secondary);
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      .cockpit-side {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--rule);
+        min-width: 0;
+      }
+
+      .side-stat {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      .side-label {
+        font-size: var(--text-sm);
+        color: var(--text-muted);
+      }
+
+      .side-value {
+        font-size: var(--text-body);
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .side-value.volt {
+        color: var(--accent-volt);
+      }
+
+      .side-value.indoor {
+        color: var(--indoor-text);
+      }
+
+      .side-value.outdoor {
+        color: var(--outdoor-text);
+      }
+
+      .side-note {
+        font-size: var(--text-sm);
+        line-height: 1.5;
+        color: var(--text-secondary);
+        border-left: 2px solid var(--accent-volt);
+        padding-left: 0.75rem;
+      }
+
+      .tid-stack {
+        display: flex;
+        height: 12px;
+        border-radius: 9999px;
+        overflow: hidden;
+        background-color: var(--bg-app);
+      }
+
+      .tid-z1 {
+        background-color: var(--indoor);
+      }
+
+      .tid-z2 {
+        background-color: var(--amber);
+      }
+
+      .tid-z3 {
+        background-color: var(--danger);
+      }
+
+      /* Section Rhythm */
+      .section {
+        padding-block: 3.5rem;
+        border-top: 1px solid var(--rule);
+        scroll-margin-top: 5rem;
+      }
+
+      .section-head {
+        display: flex;
+        flex-direction: column;
+        gap: 0.625rem;
+        margin-bottom: 2rem;
+      }
+
+      .section-title {
+        max-width: 30ch;
+        font-size: var(--text-heading);
+        font-weight: 700;
+        line-height: 1.24;
+        letter-spacing: -0.025em;
+        color: var(--text-primary);
+      }
+
+      .section-lead {
+        max-width: 62ch;
+        font-size: var(--text-body);
+        color: var(--text-secondary);
+      }
+
+      /* Problem -> Solution Ledger */
+      .ledger-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+      }
+
+      .ledger-row {
+        padding-block: 1rem;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+      }
+
+      .ledger-pain {
+        font-size: var(--text-body);
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .ledger-fix {
+        font-size: var(--text-body);
+        color: var(--text-secondary);
+        max-width: 64ch;
+      }
+
+      .ledger-mechanism {
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--indoor-text);
+      }
+
+      /* Audience Persona Switcher */
+      .persona-tabs {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        padding: 0.25rem;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--rule);
+        border-radius: 0.875rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+        scroll-snap-type: inline proximity;
+        margin-bottom: 1.25rem;
+      }
+
+      .persona-tabs::-webkit-scrollbar {
+        display: none;
+      }
+
+      .persona-stage {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--rule);
+        border-radius: 1.125rem;
+        padding: 1.25rem 1rem;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+      }
+
+      .persona-summary {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        min-width: 0;
+      }
+
+      .persona-title {
+        font-size: var(--text-body);
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .persona-copy {
+        font-size: var(--text-body);
+        color: var(--text-secondary);
+        max-width: 58ch;
+      }
+
+      .persona-specs {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 0.875rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--rule);
+      }
+
+      .spec-row {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+      }
+
+      .spec-key {
+        font-size: var(--text-sm);
+        color: var(--text-muted);
+      }
+
+      .spec-val {
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      /* Zone Lab */
+      .zone-lab-shell {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--rule);
+        border-radius: 1.125rem;
+        padding: 1.25rem 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+      }
+
+      .zone-controls {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+      }
+
+      .slider-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        min-width: 0;
+      }
+
+      .slider-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      .slider-label {
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--text-secondary);
+      }
+
+      .slider-out {
+        font-size: var(--text-body);
+        font-weight: 700;
+        color: var(--accent-volt);
+      }
+
+      input[type="range"].wf-range {
+        width: 100%;
+        min-height: 44px;
+        accent-color: var(--accent-volt);
+        background: transparent;
+        cursor: pointer;
+      }
+
+      .app-toggle-group {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.25rem;
+        border-radius: 0.75rem;
+        background-color: var(--bg-app);
+        border: 1px solid var(--rule);
+        width: fit-content;
+        max-width: 100%;
+      }
+
+      .app-toggle-btn {
+        min-height: 44px;
+        padding: 0 0.75rem;
+        border: 0;
+        border-radius: 0.5rem;
+        background: transparent;
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--text-secondary);
+        white-space: nowrap;
+        transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+      }
+
+      .app-toggle-btn[aria-pressed="true"] {
+        background-color: var(--bg-elevated);
+        color: var(--accent-volt);
+      }
+
+      .zone-readout {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--rule);
+      }
+
+      .wkg-display {
+        font-size: var(--text-body);
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .wkg-display span {
+        color: var(--indoor-text);
+      }
+
+      .spectrum-bar {
+        display: flex;
+        height: 14px;
+        border-radius: 9999px;
+        overflow: hidden;
+        background-color: var(--bg-app);
+        gap: 2px;
+      }
+
+      .spectrum-seg {
+        height: 100%;
+      }
+
+      .zone-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border-radius: 0.75rem;
+        border: 1px solid var(--rule);
+        background-color: var(--bg-app);
+      }
+
+      .zone-table {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        text-align: left;
+      }
+
+      .zone-table th,
+      .zone-table td {
+        padding: 0.5625rem 0.375rem;
+        font-size: var(--text-sm);
+        border-bottom: 1px solid var(--rule);
+        vertical-align: top;
+      }
+
+      .zone-table th:nth-child(2),
+      .zone-table td:nth-child(2) {
+        width: 4.875rem;
+      }
+
+      .zone-table th:nth-child(3),
+      .zone-table td:nth-child(3) {
+        width: 6.5rem;
+        padding-left: 0.5rem;
+        padding-right: 0.75rem;
+        text-align: right;
+      }
+
+      .zone-table th:first-child,
+      .zone-table td:first-child {
+        padding-left: 0.625rem;
+      }
+
+      .zone-table th:last-child,
+      .zone-table td:last-child {
+        padding-right: 0.625rem;
+      }
+
+      .zone-table th {
+        font-weight: 600;
+        color: var(--text-muted);
+        background-color: var(--bg-surface);
+      }
+
+      .zone-table tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .zone-code-cell {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.45rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .zone-swatch {
+        width: 10px;
+        height: 10px;
+        margin-top: 0.35em;
+        border-radius: 3px;
+        flex-shrink: 0;
+      }
+
+      .zone-folder-mobile {
+        margin-top: 0.2rem;
+        font-size: var(--text-sm);
+        font-weight: 500;
+        color: var(--indoor-text);
+        line-height: 1.38;
+        overflow-wrap: anywhere;
+      }
+
+      .zone-pct-cell {
+        white-space: nowrap;
+        color: var(--text-secondary);
+      }
+
+      .zone-watts-cell {
+        font-weight: 700;
+        color: var(--text-primary);
+        white-space: nowrap;
+        text-align: right;
+      }
+
+      .zone-col-folder {
+        display: none;
+        color: var(--indoor-text);
+      }
+
+      /* Features 2x2 Architectural Grid */
+      .feature-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+
+      .feature-block {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding-bottom: 1.5rem;
+        min-width: 0;
+      }
+
+      .feature-title-row {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+      }
+
+      .feature-icon {
+        width: 22px;
+        height: 22px;
+        color: var(--accent-volt);
+        flex-shrink: 0;
+      }
+
+      .feature-icon.indoor {
+        color: var(--indoor-text);
+      }
+
+      .feature-icon.outdoor {
+        color: var(--outdoor-text);
+      }
+
+      .feature-icon.recovery {
+        color: var(--recovery-text);
+      }
+
+      .feature-title {
+        font-size: var(--text-body);
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .feature-desc {
+        font-size: var(--text-body);
+        color: var(--text-secondary);
+        max-width: 56ch;
+      }
+
+      .feature-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      .feature-list li {
+        font-size: var(--text-sm);
+        color: var(--text-secondary);
+        padding-left: 1rem;
+        position: relative;
+      }
+
+      .feature-list li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.56em;
+        width: 5px;
+        height: 5px;
+        border-radius: 9999px;
+        background-color: var(--rule-ui);
+      }
+
+      /* Roadmap Tracks */
+      .roadmap-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+
+      .roadmap-band {
+        padding: 1.25rem 1rem;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--rule);
+        border-left-width: 3px;
+        border-radius: 0.875rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.625rem;
+      }
+
+      .roadmap-band.is-amber {
+        border-left-color: var(--amber);
+      }
+
+      .roadmap-band.is-indoor {
+        border-left-color: var(--indoor);
+      }
+
+      .roadmap-band.is-recovery {
+        border-left-color: var(--recovery);
+      }
+
+      .roadmap-status {
+        font-size: var(--text-sm);
+        font-weight: 700;
+      }
+
+      .roadmap-status.amber {
+        color: var(--amber-text);
+      }
+
+      .roadmap-status.indoor {
+        color: var(--indoor-text);
+      }
+
+      .roadmap-status.recovery {
+        color: var(--recovery-text);
+      }
+
+      .roadmap-title {
+        font-size: var(--text-body);
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .roadmap-desc {
+        font-size: var(--text-body);
+        color: var(--text-secondary);
+      }
+
+      .roadmap-link-row {
+        margin-top: 1.25rem;
+      }
+
+      .inline-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        min-height: 44px;
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--indoor-text);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+
+      /* Trust & Ownership */
+      .trust-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+      }
+
+      .trust-item {
+        padding-left: 1rem;
+        border-left: 2px solid var(--outdoor);
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+      }
+
+      .trust-title {
+        font-size: var(--text-body);
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .trust-copy {
+        font-size: var(--text-body);
+        color: var(--text-secondary);
+      }
+
+      /* Closing CTA Band */
+      .closing-section {
+        padding-block: 3.5rem 2.75rem;
+        border-top: 1px solid var(--rule);
+      }
+
+      .closing-band {
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      .closing-title {
+        max-width: 24ch;
+        font-size: var(--text-heading);
+        font-weight: 700;
+        line-height: 1.24;
+        letter-spacing: -0.025em;
+        color: var(--text-primary);
+      }
+
+      .closing-hint {
+        max-width: 50ch;
+        font-size: var(--text-sm);
+        color: var(--text-muted);
+        text-wrap: balance;
+      }
+
+      /* Footer (section-to-footer strictly > intra-grid gap, visGap >= 16px stacked) */
+      .site-footer {
+        margin-top: 2.5rem;
+        border-top: 1px solid var(--rule);
+        padding-block: 2.5rem calc(2.5rem + env(safe-area-inset-bottom));
+      }
+
+      .footer-inner {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+
+      .footer-brand {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      .footer-tagline {
+        font-size: var(--text-sm);
+        color: var(--text-muted);
+      }
+
+      .footer-email {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        width: fit-content;
+        font-size: var(--text-sm);
+        color: var(--indoor-text);
+        text-decoration: none;
+      }
+
+      .footer-links {
+        display: flex;
+        flex-direction: column;
+        gap: 0.875rem;
+      }
+
+      .footer-links a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        width: fit-content;
+        font-size: var(--text-sm);
+        color: var(--text-secondary);
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      /* Mobile-only list separators strictly scoped below 768px */
+      @media (max-width: 767px) {
+        .ledger-row:not(:last-child) {
+          border-bottom: 1px solid var(--rule);
+          padding-bottom: 1.25rem;
+        }
+
+        .feature-block:not(:last-child) {
+          border-bottom: 1px solid var(--rule);
+        }
+      }
+
+      @media (max-width: 359px) {
+        .brand-name {
+          font-size: 1rem;
+        }
+
+        .header-cta {
+          padding: 0 0.625rem;
+        }
+      }
+
+      /* Tablet / Landscape Mobile */
+      @media (min-width: 640px) {
+        .header-cta-short {
+          display: none;
+        }
+
+        .header-cta-full {
+          display: inline;
+        }
+
+        .cockpit-head {
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+        }
+
+        .zone-controls {
+          grid-template-columns: 1fr 1fr;
+        }
+
+        .zone-app-wrap {
+          grid-column: 1 / -1;
+        }
+
+        .persona-specs {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .zone-table {
+          table-layout: auto;
+        }
+
+        .zone-table th:nth-child(2),
+        .zone-table td:nth-child(2),
+        .zone-table th:nth-child(3),
+        .zone-table td:nth-child(3) {
+          width: auto;
+          text-align: left;
+        }
+
+        .zone-table th,
+        .zone-table td {
+          padding: 0.75rem 0.875rem;
+          vertical-align: middle;
+        }
+
+        .zone-watts-cell {
+          text-align: left;
+        }
+
+        .zone-col-folder {
+          display: table-cell;
+        }
+
+        .zone-folder-mobile {
+          display: none;
+        }
+
+        .footer-links {
+          flex-direction: row;
+          flex-wrap: wrap;
+          gap: 0.5rem 1.75rem;
+        }
+      }
+
+      /* Desktop */
+      @media (min-width: 768px) {
+        .container {
+          padding-inline: 1.5rem;
+        }
+
+        .hero {
+          padding-top: calc(6.5rem + env(safe-area-inset-top));
+          padding-bottom: 4.5rem;
+        }
+
+        .section {
+          padding-block: 4.5rem;
+        }
+
+        .cockpit-body {
+          grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.95fr);
+          padding: 1.5rem;
+          gap: 1.75rem;
+        }
+
+        .cockpit-side {
+          padding-top: 0;
+          padding-left: 1.5rem;
+          border-top: 0;
+          border-left: 1px solid var(--rule);
+        }
+
+        .ledger-grid {
+          gap: 0;
+        }
+
+        .ledger-row {
+          grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+          gap: 2rem;
+          padding-block: 1.35rem;
+          border-bottom: 1px solid var(--rule);
+        }
+
+        .ledger-row:first-child {
+          border-top: 1px solid var(--rule);
+        }
+
+        .persona-stage {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+          padding: 1.75rem;
+          gap: 2rem;
+        }
+
+        .persona-specs {
+          padding-top: 0;
+          padding-left: 1.75rem;
+          border-top: 0;
+          border-left: 1px solid var(--rule);
+        }
+
+        .zone-lab-shell {
+          padding: 1.75rem;
+        }
+
+        .feature-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 2.25rem 2.5rem;
+        }
+
+        .feature-block {
+          padding-bottom: 0;
+        }
+
+        .roadmap-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 1.25rem;
+        }
+
+        .trust-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 1.5rem;
+        }
+
+        .footer-inner {
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+        }
+      }
+
+      @media (min-width: 900px) {
+        .desktop-nav {
+          display: flex;
+        }
+      }
+
+      /* Interactive hover & focus-visible placed LAST to avoid responsive cascade collisions */
+      :where(a, button, input, [tabindex]):focus-visible {
+        outline: 2px solid var(--accent-volt);
+        outline-offset: 2px;
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        .desktop-nav a:hover,
+        .footer-links a:hover,
+        .footer-email:hover,
+        .seg-tab:hover,
+        .app-toggle-btn:hover,
+        .lang-btn:hover:not([aria-pressed="true"]) {
+          color: var(--text-primary);
+        }
+
+        .header-cta:hover {
+          background-color: var(--bg-hover);
+          border-color: var(--accent-volt-border);
+        }
+
+        .primary-cta:hover {
+          background-color: #dcf768;
+          transform: translateY(-1px);
+        }
+
+        .inline-link:hover {
+          color: var(--accent-volt);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+
+        .site-header,
+        .header-cta,
+        .primary-cta,
+        .seg-tab,
+        .lang-btn,
+        .app-toggle-btn,
+        .block-bar,
+        .desktop-nav a {
+          transition: none;
+        }
+
+        .primary-cta:hover {
+          transform: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root">
-      <div
-        aria-hidden="true"
-        style="min-height:100dvh;background:#0C0D0F;color:#F4F5F7;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:flex;flex-direction:column"
-      >
-        <div
-          style="border-bottom:1px solid #252930;background:#0C0D0F;padding-top:max(0.75rem,env(safe-area-inset-top))"
-        >
-          <div
-            style="max-width:42rem;margin:0 auto;padding:0 1rem 0.5rem;display:flex;align-items:center;justify-content:space-between;min-height:44px"
-          >
-            <div style="display:flex;align-items:center;gap:0.625rem">
-              <svg width="30" height="30" viewBox="0 0 512 512" fill="none" style="border-radius:8px;flex-shrink:0">
-                <rect width="512" height="512" rx="112" fill="#15171A" />
-                <path d="M126 328C96 270 104 196 150 148C198 98 274 92 332 132" stroke="#38BDF8" stroke-width="30" stroke-linecap="round" />
-                <path d="M278 134L198 266H262L234 378L318 242H252L278 134Z" fill="#D4F34A" stroke="#D4F34A" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" />
-              </svg>
-              <span style="font-size:18px;font-weight:700;letter-spacing:-0.02em">WattFlow</span>
+    <header class="site-header" id="site-header">
+      <div class="container header-row">
+        <a class="brand" href="/home" aria-label="WattFlow">
+          <svg width="28" height="28" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+            <rect width="512" height="512" rx="112" fill="#15171A" />
+            <rect x="20" y="20" width="472" height="472" rx="96" stroke="#252930" stroke-width="8" />
+            <path d="M126 328C96 270 104 196 150 148C198 98 274 92 332 132" stroke="#38BDF8" stroke-width="28" stroke-linecap="round" />
+            <path d="M386 184C416 242 408 316 362 364C314 414 238 420 180 380" stroke="#262A31" stroke-width="28" stroke-linecap="round" />
+            <path d="M278 134L198 266H262L234 378L318 242H252L278 134Z" fill="#D4F34A" stroke="#D4F34A" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" />
+          </svg>
+          <span class="brand-name">WattFlow</span>
+        </a>
+
+        <nav class="desktop-nav" aria-label="Primary navigation">
+          <a href="#features" data-i18n="navFeatures">Tính năng</a>
+          <a href="#audience" data-i18n="navAudience">Dành cho ai</a>
+          <a href="#zone-lab" data-i18n="navZoneLab">Thử tính vùng</a>
+          <a href="#roadmap" data-i18n="navRoadmap">Lộ trình</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="lang-switch" role="group" aria-label="Ngôn ngữ">
+            <button type="button" class="lang-btn" id="btn-lang-vi" aria-pressed="true">VI</button>
+            <button type="button" class="lang-btn" id="btn-lang-en" aria-pressed="false">EN</button>
+          </div>
+          <a class="header-cta" href="/app">
+            <span class="header-cta-short" data-i18n="navCtaShort">Mở app</span>
+            <span class="header-cta-full" data-i18n="navCtaFull">Mở ứng dụng</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <svg class="hero-contour" viewBox="0 0 1440 420" fill="none" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 310 C 210 265, 360 355, 620 280 C 890 202, 1080 285, 1440 185" stroke="#252930" stroke-width="1.5" />
+          <path d="M0 355 C 260 325, 490 235, 760 295 C 1020 352, 1210 250, 1440 245" stroke="#1E2126" stroke-width="1.25" />
+        </svg>
+
+        <div class="container hero-inner">
+          <h1 class="hero-title" data-i18n="heroTitle">Lịch đạp xe thích ứng cho nhà và đường trường.</h1>
+          <p class="hero-sub" data-i18n="heroSub">
+            WattFlow đọc tệp buổi đạp, chỉ rõ bạn đang thiếu nền hay ngưỡng, rồi xuất thẳng bài tập ra trainer và đồng hồ.
+          </p>
+          <a class="primary-cta" href="/app" data-i18n="heroCta">Bắt đầu tập miễn phí</a>
+
+          <div class="cockpit" aria-label="WattFlow Cockpit Preview">
+            <div class="cockpit-head">
+              <div class="cockpit-tabs" role="tablist" aria-label="Chế độ xem trước">
+                <button
+                  type="button"
+                  role="tab"
+                  class="seg-tab"
+                  id="cockpit-tab-workout"
+                  aria-selected="true"
+                  aria-controls="cockpit-panel-workout"
+                >
+                  <span data-i18n="tabWorkout">Bài khối ERG</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="seg-tab"
+                  id="cockpit-tab-adapt"
+                  aria-selected="false"
+                  aria-controls="cockpit-panel-adapt"
+                >
+                  <span data-i18n="tabAdapt">Đổi lịch mưa</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="seg-tab"
+                  id="cockpit-tab-coach"
+                  aria-selected="false"
+                  aria-controls="cockpit-panel-coach"
+                >
+                  <span data-i18n="tabCoach">Chẩn đoán 5 trục</span>
+                </button>
+              </div>
+              <span class="cockpit-context tabular-nums" data-i18n="cockpitMeta">Ví dụ nền: FTP 210 W · 70 kg · 3.00 W/kg</span>
             </div>
-            <div style="width:96px;height:44px;border-radius:9999px;background:#15171A"></div>
+
+            <div class="cockpit-body">
+              <div class="cockpit-main" id="cockpit-panel-workout" role="tabpanel" aria-labelledby="cockpit-tab-workout">
+                <div>
+                  <div class="session-meta tabular-nums" data-i18n="wMeta">Thứ Ba · Trong nhà ERG · 62 phút</div>
+                  <h3 class="session-title" data-i18n="wTitle">Sweet Spot Bậc 3 (3 × 12 phút giữ nhịp)</h3>
+                </div>
+                <div class="block-chart" aria-hidden="true">
+                  <div class="block-bar" style="flex:10;height:42%;background:var(--zone-z2)"></div>
+                  <div class="block-bar" style="flex:12;height:78%;background:var(--zone-ss)"></div>
+                  <div class="block-bar" style="flex:4;height:28%;background:var(--zone-z1)"></div>
+                  <div class="block-bar" style="flex:12;height:78%;background:var(--zone-ss)"></div>
+                  <div class="block-bar" style="flex:4;height:28%;background:var(--zone-z1)"></div>
+                  <div class="block-bar" style="flex:12;height:78%;background:var(--zone-ss)"></div>
+                  <div class="block-bar" style="flex:8;height:30%;background:var(--zone-z1)"></div>
+                </div>
+                <div class="step-list">
+                  <div class="step-row">
+                    <span class="step-name" data-i18n="wStep1Name">10p Làm nóng đều</span>
+                    <span class="step-target tabular-nums">56–70% · 118–147 W</span>
+                  </div>
+                  <div class="step-row">
+                    <span class="step-name" data-i18n="wStep2Name">3 × 12p Sweet Spot / 4p nghỉ Z1</span>
+                    <span class="step-target tabular-nums">88–94% · 185–197 W</span>
+                  </div>
+                  <div class="step-row">
+                    <span class="step-name" data-i18n="wStep3Name">8p Thả lỏng</span>
+                    <span class="step-target tabular-nums">45–55% · 95–116 W</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="cockpit-main" id="cockpit-panel-adapt" role="tabpanel" aria-labelledby="cockpit-tab-adapt" hidden>
+                <div>
+                  <div class="session-meta is-outdoor tabular-nums" data-i18n="aMeta">Thứ Bảy · Ngoài trời gặp mưa lớn</div>
+                  <h3 class="session-title" data-i18n="aTitle">Chuyển ngay sang 60 phút trainer hoặc bài 30 phút gọn</h3>
+                </div>
+                <div class="step-list">
+                  <div class="step-row">
+                    <span class="step-name" data-i18n="aRow1Name">Lịch gốc ngoài trời</span>
+                    <span class="step-target tabular-nums" data-i18n="aRow1Val">90p Z2 · 45–55 km</span>
+                  </div>
+                  <div class="step-row">
+                    <span class="step-name" data-i18n="aRow2Name">Chọn Trời mưa → Trong nhà</span>
+                    <span class="step-target tabular-nums" data-i18n="aRow2Val">60p Tempo Z2/Z3 giữ tải</span>
+                  </div>
+                  <div class="step-row">
+                    <span class="step-name" data-i18n="aRow3Name">Hoặc chọn Bận → 30 phút gọn</span>
+                    <span class="step-target tabular-nums" data-i18n="aRow3Val">30p ngắt quãng nhanh</span>
+                  </div>
+                  <div class="step-row">
+                    <span class="step-name" data-i18n="aRow4Name">Nhắc bánh sau (1 xe)</span>
+                    <span class="step-target tabular-nums" data-i18n="aRow4Val">Giữ trainer tới thứ Tư</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="cockpit-main" id="cockpit-panel-coach" role="tabpanel" aria-labelledby="cockpit-tab-coach" hidden>
+                <div>
+                  <div class="session-meta is-amber tabular-nums" data-i18n="cMeta">Đọc từ .FIT / Intervals.icu · 28 ngày gần nhất</div>
+                  <h3 class="session-title" data-i18n="cTitle">Nền hiếu khí vững, sẵn sàng đẩy bài ngưỡng tuần này</h3>
+                </div>
+                <div>
+                  <div class="tid-stack" role="img" aria-label="Intensity distribution 78% Z1, 14% Z2, 8% Z3">
+                    <div class="tid-z1" style="width:78%"></div>
+                    <div class="tid-z2" style="width:14%"></div>
+                    <div class="tid-z3" style="width:8%"></div>
+                  </div>
+                </div>
+                <div class="step-list">
+                  <div class="step-row">
+                    <span class="step-name" data-i18n="cRow1Name">Phân bố 3 vùng (28 ngày)</span>
+                    <span class="step-target tabular-nums">78% Z1 · 14% Z2 · 8% Z3</span>
+                  </div>
+                  <div class="step-row">
+                    <span class="step-name" data-i18n="cRow2Name">Độ bền hiếu khí (Pw:HR)</span>
+                    <span class="step-target tabular-nums" data-i18n="cRow2Val">3.4% (&lt; 5% đạt nền tốt)</span>
+                  </div>
+                  <div class="step-row">
+                    <span class="step-name" data-i18n="cRow3Name">Khối lượng &amp; Mệt mỏi (42 ngày)</span>
+                    <span class="step-target tabular-nums">CTL 46 · ATL 51 · TSB -5</span>
+                  </div>
+                </div>
+              </div>
+
+              <aside class="cockpit-side" id="cockpit-side-rail">
+                <div class="side-stat">
+                  <span class="side-label" id="side-label-1">Tải dự kiến &amp; Nhịp tim đích</span>
+                  <span class="side-value volt tabular-nums" id="side-val-1">TSS 74 · IF 0.86 · 145–160 bpm</span>
+                </div>
+                <div class="side-stat">
+                  <span class="side-label" id="side-label-2">Thư mục &amp; Xuất tệp thiết bị</span>
+                  <span class="side-value indoor" id="side-val-2">MyWhoosh: Sweet Spot · .ZWO / .ERG / .FIT</span>
+                </div>
+                <p class="side-note" id="side-note">
+                  Tăng đều Time in Zone từ 30 phút lên 60 phút qua 5 tuần, tự giảm tải khi báo mệt liên tiếp.
+                </p>
+              </aside>
+            </div>
           </div>
         </div>
-        <div style="max-width:42rem;width:100%;margin:0 auto;padding:1.25rem 1rem;display:flex;flex-direction:column;gap:1rem;flex:1">
-          <div style="width:12rem;height:1.75rem;border-radius:0.5rem;background:#15171A"></div>
-          <div style="height:4.5rem;border-radius:1rem;background:#15171A"></div>
-          <div style="height:11rem;border-radius:1rem;background:#15171A;border-left:3px solid #252930"></div>
+      </section>
+
+      <section class="section" id="why">
+        <div class="container">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="whyTitle">Vì sao nhiều người đạp đều nhưng vẫn chững lực</h2>
+            <p class="section-lead" data-i18n="whyLead">
+              App phổ thông thường hoặc chỉ đẩy bài tập mù lý do, hoặc ném ra hàng chục đồ thị rồi bỏ mặc bạn tự xoay xở khi mưa gió hay tăng ca.
+            </p>
+          </div>
+
+          <div class="ledger-grid">
+            <article class="ledger-row">
+              <div>
+                <h3 class="ledger-pain" data-i18n="why1Pain">Nhìn nhiều biểu đồ nhưng không biết hôm nay tập gì</h3>
+                <div class="ledger-mechanism" data-i18n="why1Mech">Chẩn đoán 5 trục gọn trong 1 kết luận</div>
+              </div>
+              <p class="ledger-fix" data-i18n="why1Fix">
+                WattFlow gom dữ liệu từ tệp .FIT/.TCX/.GPX và Intervals.icu để chỉ thẳng bạn đang thiếu nền Z2, kẹt vùng xám Tempo, hụt ngưỡng hay quá tải, kèm nút đổi ngay bài hôm nay.
+              </p>
+            </article>
+
+            <article class="ledger-row">
+              <div>
+                <h3 class="ledger-pain" data-i18n="why2Pain">Lịch cứng vỡ ngay khi trời mưa hoặc bận đột xuất</h3>
+                <div class="ledger-mechanism" data-i18n="why2Mech">Đổi ngày 1 chạm &amp; gom cụm 1 xe</div>
+              </div>
+              <p class="ledger-fix" data-i18n="why2Fix">
+                Một chạm để hoán đổi sang ngày nghỉ, chuyển buổi ngoài trời sang 60 phút trainer hoặc 30 phút gọn, đồng thời gom ngày trong nhà cạnh nhau để bớt tháo lắp bánh sau.
+              </p>
+            </article>
+
+            <article class="ledger-row">
+              <div>
+                <h3 class="ledger-pain" data-i18n="why3Pain">Đạp nóng ẩm ngoài đường và trong nhà lệch Watt</h3>
+                <div class="ledger-mechanism" data-i18n="why3Mech">Tách riêng Indoor FTP &amp; nhắc nhiệt &gt;28°C</div>
+              </div>
+              <p class="ledger-fix" data-i18n="why3Fix">
+                Lưu riêng ngưỡng công suất trong nhà cho ERG, tách công suất ước tính thiếu chuẩn, và nhắc kiểm tra quạt gió hay bù nước trước khi kết luận bạn yếu nền hiếu khí.
+              </p>
+            </article>
+
+            <article class="ledger-row">
+              <div>
+                <h3 class="ledger-pain" data-i18n="why4Pain">Không muốn giảm cân nhưng vẫn cần giáo án bài bản</h3>
+                <div class="ledger-mechanism" data-i18n="why4Mech">Chu kỳ Sức bền 12 tuần &amp; khóa thâm hụt an toàn</div>
+              </div>
+              <p class="ledger-fix" data-i18n="why4Fix">
+                Chọn Xây Sức Bền 12 Tuần hoặc Gran Fondo để ăn đủ TDEE nâng lực đạp. Nếu cần giảm mỡ, app giữ tốc độ an toàn tối đa 0.7% cân nặng mỗi tuần để không mất cơ.
+              </p>
+            </article>
+          </div>
         </div>
-        <div
-          style="border-top:1px solid #252930;background:#0C0D0F;height:calc(58px + max(0.5rem,env(safe-area-inset-bottom)))"
-        ></div>
+      </section>
+
+      <section class="section" id="audience">
+        <div class="container">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="audTitle">Dành cho lịch tập thật, từ người mới đến người có Smart Trainer</h2>
+            <p class="section-lead" data-i18n="audLead">
+              Chọn đúng kiểu tập của bạn để xem WattFlow sắp xếp tuần đầu tiên ra sao.
+            </p>
+          </div>
+
+          <div class="persona-tabs" role="tablist" aria-label="Hồ sơ người đạp">
+            <button type="button" role="tab" class="seg-tab" id="p-tab-0" aria-selected="true" data-persona="0" data-i18n="pTab0">1 xe nhà + đường</button>
+            <button type="button" role="tab" class="seg-tab" id="p-tab-1" aria-selected="false" data-persona="1" data-i18n="pTab1">Bận rộn 3–8 giờ/tuần</button>
+            <button type="button" role="tab" class="seg-tab" id="p-tab-2" aria-selected="false" data-persona="2" data-i18n="pTab2">Nâng sức bền &amp; FTP</button>
+            <button type="button" role="tab" class="seg-tab" id="p-tab-3" aria-selected="false" data-persona="3" data-i18n="pTab3">Giảm cân giữ lực</button>
+            <button type="button" role="tab" class="seg-tab" id="p-tab-4" aria-selected="false" data-persona="4" data-i18n="pTab4">Chưa có Power Meter</button>
+          </div>
+
+          <div class="persona-stage" id="persona-stage" role="tabpanel" aria-labelledby="p-tab-0">
+            <div class="persona-summary">
+              <h3 class="persona-title" id="persona-title">Dùng chung 1 chiếc xe cho cả Smart Trainer lẫn đường trường</h3>
+              <p class="persona-copy" id="persona-copy">
+                Bật chế độ gom cụm Hybrid để dồn các buổi trong nhà về đầu tuần và giữ cuối tuần đạp ngoài trời, kèm nhắc tháo lắp bánh sau đúng ngày chuyển trạng thái.
+              </p>
+            </div>
+            <div class="persona-specs">
+              <div class="spec-row">
+                <span class="spec-key" data-i18n="pKeySetup">Thiết bị hỗ trợ</span>
+                <span class="spec-val" id="persona-setup">Smart Trainer + xe road hoặc gravel dùng chung</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-key" data-i18n="pKeyCycle">Chu kỳ khớp nhất</span>
+                <span class="spec-val" id="persona-cycle">Xây Sức Bền 12 Tuần / Nền tảng 16 Tuần</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-key" data-i18n="pKeyWin">Lợi ích rõ nhất</span>
+                <span class="spec-val" id="persona-win">Giảm còn 1 lần tháo bánh/tuần, tách rõ Indoor FTP</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-key" data-i18n="pKeyRhythm">Nhịp tuần mẫu</span>
+                <span class="spec-val tabular-nums" id="persona-rhythm">T2, T3 Trong nhà · T5, T7 Ngoài trời</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="zone-lab">
+        <div class="container">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="labTitle">Thử tính nhanh 7 vùng Watt và đường dẫn bài tập của bạn</h2>
+            <p class="section-lead" data-i18n="labLead">
+              Kéo mức FTP và cân nặng hiện tại để xem dải công suất liên tục Z1 đến Z7 cùng Sweet Spot (88–94% FTP) khớp từng ứng dụng tập trong nhà.
+            </p>
+          </div>
+
+          <div class="zone-lab-shell">
+            <div class="zone-controls">
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label class="slider-label" for="lab-ftp" data-i18n="labFtpLabel">Ngưỡng FTP hiện tại</label>
+                  <output class="slider-out tabular-nums" id="lab-ftp-out" for="lab-ftp">210 W</output>
+                </div>
+                <input class="wf-range" id="lab-ftp" type="range" min="100" max="400" step="5" value="210" />
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label class="slider-label" for="lab-weight" data-i18n="labWeightLabel">Cân nặng</label>
+                  <output class="slider-out tabular-nums" id="lab-weight-out" for="lab-weight">70 kg</output>
+                </div>
+                <input class="wf-range" id="lab-weight" type="range" min="45" max="115" step="1" value="70" />
+              </div>
+
+              <div class="slider-field zone-app-wrap">
+                <span class="slider-label" data-i18n="labAppLabel">Ứng dụng tập trong nhà</span>
+                <div class="app-toggle-group" role="group" aria-label="Chọn ứng dụng tập trong nhà">
+                  <button type="button" class="app-toggle-btn" data-app="MyWhoosh" aria-pressed="true">MyWhoosh</button>
+                  <button type="button" class="app-toggle-btn" data-app="Zwift" aria-pressed="false">Zwift</button>
+                  <button type="button" class="app-toggle-btn" data-app="TrainerRoad" aria-pressed="false">TrainerRoad / Rouvy</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="zone-readout">
+              <div class="wkg-display tabular-nums">
+                <span data-i18n="labWkgLabel">Tỷ lệ công suất / cân nặng:</span>
+                <span id="lab-wkg">3.00 W/kg</span>
+              </div>
+              <span class="cockpit-context" data-i18n="labGapNote">Phủ kín dải 94% FTP, không hở giữa Sweet Spot và Z4</span>
+            </div>
+
+            <div class="spectrum-bar" aria-hidden="true">
+              <div class="spectrum-seg" style="flex:16;background:var(--zone-z1)"></div>
+              <div class="spectrum-seg" style="flex:20;background:var(--zone-z2)"></div>
+              <div class="spectrum-seg" style="flex:12;background:var(--zone-z3)"></div>
+              <div class="spectrum-seg" style="flex:7;background:var(--zone-ss)"></div>
+              <div class="spectrum-seg" style="flex:11;background:var(--zone-z4)"></div>
+              <div class="spectrum-seg" style="flex:15;background:var(--zone-z5)"></div>
+              <div class="spectrum-seg" style="flex:11;background:var(--zone-z6)"></div>
+              <div class="spectrum-seg" style="flex:8;background:var(--zone-z7)"></div>
+            </div>
+
+            <div class="zone-table-wrap" role="region" tabindex="0" aria-label="Bảng 7 vùng công suất Coggan">
+              <table class="zone-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="thZone">Vùng</th>
+                    <th data-i18n="thPct">% FTP</th>
+                    <th data-i18n="thWatts">Công suất</th>
+                    <th class="zone-col-folder" data-i18n="thFolder">Đường dẫn / Mức mục tiêu</th>
+                  </tr>
+                </thead>
+                <tbody id="zone-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="featTitle">Toàn bộ tính năng đã sẵn sàng hôm nay</h2>
+            <p class="section-lead" data-i18n="featLead">
+              Chạy mượt từ lúc xếp lịch buổi sáng, bấm giờ lúc đạp tới khi phân tích lại sau buổi tập.
+            </p>
+          </div>
+
+          <div class="feature-grid">
+            <article class="feature-block">
+              <div class="feature-title-row">
+                <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="3" />
+                  <path d="M16 2v4M8 2v4M3 10h18" />
+                  <path d="M8 14h3v3H8z" />
+                </svg>
+                <h3 class="feature-title" data-i18n="f1Title">6 chu kỳ động &amp; Lịch thích ứng hằng ngày</h3>
+              </div>
+              <p class="feature-desc" data-i18n="f1Desc">
+                Tự chia tuần tải và tuần xả theo nhịp 3:1 hoặc 2:1 (cho Masters 40+), giữ chuỗi tuần đạt từ 80% số buổi.
+              </p>
+              <ul class="feature-list">
+                <li data-i18n="f1Li1">Đủ 6 mục tiêu: Giảm cân 8/12/16 tuần, Duy trì lặp 4 tuần, Sức bền 12 tuần và Gran Fondo 50–100 km.</li>
+                <li data-i18n="f1Li2">Hoán đổi sang ngày nghỉ, chuyển Trời mưa → Trong nhà hoặc bài 30 phút gọn trong 1 chạm.</li>
+                <li data-i18n="f1Li3">Đồng hồ bấm giờ giữ sáng màn hình, dẫn nhịp từng khối và xuất lịch .ics sang Lịch điện thoại.</li>
+              </ul>
+            </article>
+
+            <article class="feature-block">
+              <div class="feature-title-row">
+                <svg class="feature-icon indoor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 18V9m5 9V5m5 13v-7m5 7V7" />
+                </svg>
+                <h3 class="feature-title" data-i18n="f2Title">Bài khối tiến triển &amp; Xuất ra Smart Trainer</h3>
+              </div>
+              <p class="feature-desc" data-i18n="f2Desc">
+                Mỗi buổi trong nhà có biểu đồ khối công suất riêng, tăng dần thời lượng giữ vùng qua 5 bậc tuần tập.
+              </p>
+              <ul class="feature-list">
+                <li data-i18n="f2Li1">Sweet Spot tăng dần từ 30 lên 60 phút, Threshold Over-Under (95%/105%) và VO2max (4×4p, 30/15s).</li>
+                <li data-i18n="f2Li2">Chọn 1 trong 3 bài kiểm tra FTP: Ramp Test, 20 phút Coggan hoặc Kolie Moore Baseline 53 phút.</li>
+                <li data-i18n="f2Li3">Xuất 1 chạm tệp .ZWO (MyWhoosh, Zwift, Rouvy), .ERG/.MRC (TrainerRoad, Wahoo) và .FIT nhị phân.</li>
+              </ul>
+            </article>
+
+            <article class="feature-block">
+              <div class="feature-title-row">
+                <svg class="feature-icon outdoor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12h4l3-7 4 14 3-7h4" />
+                </svg>
+                <h3 class="feature-title" data-i18n="f3Title">Chẩn đoán 5 trục &amp; Kênh nạp đa thiết bị</h3>
+              </div>
+              <p class="feature-desc" data-i18n="f3Desc">
+                Đọc thẳng tệp .FIT/.TCX/.GPX ngay trên trình duyệt, tự gộp buổi trùng nếu bạn bấm cả đồng hồ lẫn ứng dụng trainer.
+              </p>
+              <ul class="feature-list">
+                <li data-i18n="f3Li1">Hỗ trợ tệp từ Magene C606, Garmin, Wahoo, MyWhoosh, Zwift ngay cả khi dùng ngoại tuyến.</li>
+                <li data-i18n="f3Li2">Đồng bộ 2 chiều Intervals.icu (đẩy lịch 14 ngày và kéo HRV/nhịp tim nghỉ/giấc ngủ) cùng Strava 7 ngày.</li>
+                <li data-i18n="f3Li3">Tính CTL/ATL/TSB 42 ngày, Ramp Rate, phân bố 3 vùng TID, Pw:HR và đỉnh công suất 5s/1p/5p/20p.</li>
+              </ul>
+            </article>
+
+            <article class="feature-block">
+              <div class="feature-title-row">
+                <svg class="feature-icon recovery" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3a9 9 0 1 0 9 9" />
+                  <path d="M12 7v5l3 3M17 3h4v4" />
+                </svg>
+                <h3 class="feature-title" data-i18n="f4Title">Dùng không cần mạng &amp; Theo dõi tiến độ</h3>
+              </div>
+              <p class="feature-desc" data-i18n="f4Desc">
+                Mở tức thì từ bộ nhớ máy khi chạy ngoại tuyến, hoặc đăng nhập bằng Google hay mã 6 số qua email để đồng bộ nhiều thiết bị.
+              </p>
+              <ul class="feature-list">
+                <li data-i18n="f4Li1">Ghim ra Màn hình chính iPhone từ Safari, vào thẳng ngày hôm nay trong chưa tới nửa giây.</li>
+                <li data-i18n="f4Li2">Biểu đồ cân nặng theo Chu kỳ hiện tại hoặc Toàn bộ lịch sử, kèm tốc độ giảm 14 ngày và ngày về đích.</li>
+                <li data-i18n="f4Li3">Tạo ảnh tổng kết mùa 9:16 lưu về máy và xuất tệp JSON sao lưu dữ liệu bất kỳ lúc nào.</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="roadmap">
+        <div class="container">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="roadTitle">Tính năng đang phát triển và sắp ra mắt</h2>
+            <p class="section-lead" data-i18n="roadLead">
+              Những mảnh ghép kế tiếp đang được hoàn thiện theo lộ trình công khai trên GitHub.
+            </p>
+          </div>
+
+          <div class="roadmap-grid">
+            <article class="roadmap-band is-amber">
+              <span class="roadmap-status amber" data-i18n="r1Status">Chờ duyệt cổng đối tác · M6</span>
+              <h3 class="roadmap-title" data-i18n="r1Title">Kết nối thẳng Garmin Connect &amp; Wahoo Cloud</h3>
+              <p class="roadmap-desc" data-i18n="r1Desc">
+                Mã nguồn đồng bộ hai chiều và Webhook đã hoàn tất, đang chờ xét duyệt từ Garmin Developer Program và Wahoo Production để tự kéo bài đạp, HRV, giấc ngủ và đẩy thẳng giáo án xuống máy Edge/ELEMNT.
+              </p>
+            </article>
+
+            <article class="roadmap-band is-indoor">
+              <span class="roadmap-status indoor" data-i18n="r2Status">Kế tiếp · M3 (D08–D09)</span>
+              <h3 class="roadmap-title" data-i18n="r2Title">Dinh dưỡng theo từng buổi &amp; Hạ Watt trời nóng</h3>
+              <p class="roadmap-desc" data-i18n="r2Desc">
+                Tách riêng calo và tinh bột cho ngày Nghỉ, Z2, bài Nặng hay Long Ride; tính lượng 30–90 g carb/giờ trên xe cùng điện giải và gợi ý hạ 3–8% Watt khi đạp trời nóng ẩm.
+              </p>
+            </article>
+
+            <article class="roadmap-band is-recovery">
+              <span class="roadmap-status recovery" data-i18n="r3Status">Tiếp theo · M4–M5 (D10–D15)</span>
+              <h3 class="roadmap-title" data-i18n="r3Title">Giáo án Polarized, Leo dốc &amp; Thể lực ngoài xe</h3>
+              <p class="roadmap-desc" data-i18n="r3Desc">
+                Chọn mô hình Polarized 80/20, Pyramidal hay Time-Crunched 3–5 giờ/tuần; bổ sung lịch Century 100–160 km, Leo đèo W/kg, Đạp nhóm cuối tuần, Hồi nhịp 4 tuần và bài tập tạ nhẹ + giãn cơ phòng đau gối, lưng.
+              </p>
+            </article>
+          </div>
+
+          <div class="roadmap-link-row">
+            <a
+              class="inline-link"
+              href="https://github.com/duypham9895/wattflow/projects"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-i18n="roadLink"
+            >
+              Xem bảng tiến độ chi tiết trên GitHub Projects
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="privacy">
+        <div class="container">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="trustTitle">Dữ liệu buổi đạp luôn thuộc về bạn</h2>
+          </div>
+
+          <div class="trust-grid">
+            <div class="trust-item">
+              <h3 class="trust-title" data-i18n="t1Title">Dùng ngoại tuyến không ép đăng ký</h3>
+              <p class="trust-copy" data-i18n="t1Copy">
+                Dùng thử đầy đủ trên trình duyệt hoặc Màn hình chính điện thoại với toàn bộ dữ liệu nằm trên máy bạn.
+              </p>
+            </div>
+            <div class="trust-item">
+              <h3 class="trust-title" data-i18n="t2Title">Cô lập tài khoản &amp; mã hoá máy chủ</h3>
+              <p class="trust-copy" data-i18n="t2Copy">
+                Khi bật đồng bộ đám mây, khóa kết nối với Garmin, Wahoo, Intervals.icu hay Strava được mã hoá AES-256-GCM phía máy chủ.
+              </p>
+            </div>
+            <div class="trust-item">
+              <h3 class="trust-title" data-i18n="t3Title">Không bán, không huấn luyện AI</h3>
+              <p class="trust-copy" data-i18n="t3Copy">
+                Ngắt kết nối từng nền tảng ngay trong phần Cài đặt hoặc yêu cầu xoá toàn bộ dữ liệu bất kỳ lúc nào.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="closing-section">
+        <div class="container closing-band">
+          <h2 class="closing-title" data-i18n="closeTitle">Xếp xong lịch đạp tuần này trong chưa tới hai phút.</h2>
+          <a class="primary-cta" href="/app" data-i18n="closeCta">Mở WattFlow ngay</a>
+          <p class="closing-hint" data-i18n="closeHint">
+            Mẹo iPhone: mở trong Safari, bấm Chia sẻ rồi chọn Thêm vào Màn hình chính trước khi đăng nhập để giữ phiên ổn định.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <span class="brand-name">WattFlow</span>
+          <p class="footer-tagline" data-i18n="footerTag">Lịch đạp xe, vùng Watt &amp; theo dõi cân nặng.</p>
+          <a class="footer-email" href="mailto:duypham9895@gmail.com">duypham9895@gmail.com</a>
+        </div>
+
+        <nav class="footer-links" aria-label="Footer navigation">
+          <a href="/app" data-i18n="fLinkApp">Mở ứng dụng</a>
+          <a href="/privacy" data-i18n="fLinkPrivacy">Chính sách bảo mật</a>
+          <a href="/terms" data-i18n="fLinkTerms">Điều khoản sử dụng</a>
+          <a href="https://github.com/duypham9895/wattflow" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
       </div>
-    </div>
-    <script type="module" src="/src/main.tsx"></script>
+    </footer>
+
+    <script>
+      (function () {
+        var COPY = {
+          vi: {
+            pageTitle: 'WattFlow · Lịch đạp xe thích ứng cho trong nhà & đường trường',
+            navFeatures: 'Tính năng',
+            navAudience: 'Dành cho ai',
+            navZoneLab: 'Thử tính vùng',
+            navRoadmap: 'Lộ trình',
+            navCtaShort: 'Mở app',
+            navCtaFull: 'Mở ứng dụng',
+            heroTitle: 'Lịch đạp xe thích ứng cho nhà và đường trường.',
+            heroSub: 'WattFlow đọc tệp buổi đạp, chỉ rõ bạn đang thiếu nền hay ngưỡng, rồi xuất thẳng bài tập ra trainer và đồng hồ.',
+            heroCta: 'Bắt đầu tập miễn phí',
+            tabWorkout: 'Bài khối ERG',
+            tabAdapt: 'Đổi lịch mưa',
+            tabCoach: 'Chẩn đoán 5 trục',
+            cockpitMeta: 'Ví dụ nền: FTP 210 W · 70 kg · 3.00 W/kg',
+            wMeta: 'Thứ Ba · Trong nhà ERG · 62 phút',
+            wTitle: 'Sweet Spot Bậc 3 (3 × 12 phút giữ nhịp)',
+            wStep1Name: '10p Làm nóng đều',
+            wStep2Name: '3 × 12p Sweet Spot / 4p nghỉ Z1',
+            wStep3Name: '8p Thả lỏng',
+            aMeta: 'Thứ Bảy · Ngoài trời gặp mưa lớn',
+            aTitle: 'Chuyển ngay sang 60 phút trainer hoặc bài 30 phút gọn',
+            aRow1Name: 'Lịch gốc ngoài trời',
+            aRow1Val: '90p Z2 · 45–55 km',
+            aRow2Name: 'Chọn Trời mưa → Trong nhà',
+            aRow2Val: '60p Tempo Z2/Z3 giữ tải',
+            aRow3Name: 'Hoặc chọn Bận → 30 phút gọn',
+            aRow3Val: '30p ngắt quãng nhanh',
+            aRow4Name: 'Nhắc bánh sau (1 xe)',
+            aRow4Val: 'Giữ trainer tới thứ Tư',
+            cMeta: 'Đọc từ .FIT / Intervals.icu · 28 ngày gần nhất',
+            cTitle: 'Nền hiếu khí vững, sẵn sàng đẩy bài ngưỡng tuần này',
+            cRow1Name: 'Phân bố 3 vùng (28 ngày)',
+            cRow2Name: 'Độ bền hiếu khí (Pw:HR)',
+            cRow2Val: '3.4% (< 5% đạt nền tốt)',
+            cRow3Name: 'Khối lượng & Mệt mỏi (42 ngày)',
+            sideWorkout: {
+              l1: 'Tải dự kiến & Nhịp tim đích',
+              v1: 'TSS 74 · IF 0.86 · 145–160 bpm',
+              l2: 'Thư mục & Xuất tệp thiết bị',
+              v2: 'MyWhoosh: Sweet Spot · .ZWO / .ERG / .FIT',
+              note: 'Tăng đều Time in Zone từ 30 phút lên 60 phút qua 5 tuần, tự giảm tải khi báo mệt liên tiếp.'
+            },
+            sideAdapt: {
+              l1: 'Tải sau chuyển đổi & Chuỗi tuần',
+              v1: 'Giữ chuỗi >= 80% · Không mất nhịp tuần',
+              l2: 'Số lần tháo lắp bánh sau',
+              v2: 'Gom cụm 1 lần / tuần cho 1 xe',
+              note: 'Không ép tập bù giữa tuần khi trễ lịch; chọn đổi sang ngày nghỉ hoặc bài 30 phút vẫn giữ trạng thái hoàn thành.'
+            },
+            sideCoach: {
+              l1: 'Trạng thái sẵn sàng tập',
+              v1: 'Đèn Xanh · Độ tin cậy Cao (>= 28 ngày)',
+              l2: 'Kê đơn buổi kế tiếp',
+              v2: 'Giữ tỷ lệ Z1 >= 75% và thêm 1 bài Threshold',
+              note: 'Hàng rào nóng ẩm (> 28°C): kiểm tra quạt gió và bù nước trước khi kết luận hụt nền hiếu khí.'
+            },
+            whyTitle: 'Vì sao nhiều người đạp đều nhưng vẫn chững lực',
+            whyLead: 'App phổ thông thường hoặc chỉ đẩy bài tập mù lý do, hoặc ném ra hàng chục đồ thị rồi bỏ mặc bạn tự xoay xở khi mưa gió hay tăng ca.',
+            why1Pain: 'Nhìn nhiều biểu đồ nhưng không biết hôm nay tập gì',
+            why1Mech: 'Chẩn đoán 5 trục gọn trong 1 kết luận',
+            why1Fix: 'WattFlow gom dữ liệu từ tệp .FIT/.TCX/.GPX và Intervals.icu để chỉ thẳng bạn đang thiếu nền Z2, kẹt vùng xám Tempo, hụt ngưỡng hay quá tải, kèm nút đổi ngay bài hôm nay.',
+            why2Pain: 'Lịch cứng vỡ ngay khi trời mưa hoặc bận đột xuất',
+            why2Mech: 'Đổi ngày 1 chạm & gom cụm 1 xe',
+            why2Fix: 'Một chạm để hoán đổi sang ngày nghỉ, chuyển buổi ngoài trời sang 60 phút trainer hoặc 30 phút gọn, đồng thời gom ngày trong nhà cạnh nhau để bớt tháo lắp bánh sau.',
+            why3Pain: 'Đạp nóng ẩm ngoài đường và trong nhà lệch Watt',
+            why3Mech: 'Tách riêng Indoor FTP & nhắc nhiệt >28°C',
+            why3Fix: 'Lưu riêng ngưỡng công suất trong nhà cho ERG, tách công suất ước tính thiếu chuẩn, và nhắc kiểm tra quạt gió hay bù nước trước khi kết luận bạn yếu nền hiếu khí.',
+            why4Pain: 'Không muốn giảm cân nhưng vẫn cần giáo án bài bản',
+            why4Mech: 'Chu kỳ Sức bền 12 tuần & khóa thâm hụt an toàn',
+            why4Fix: 'Chọn Xây Sức Bền 12 Tuần hoặc Gran Fondo để ăn đủ TDEE nâng lực đạp. Nếu cần giảm mỡ, app giữ tốc độ an toàn tối đa 0.7% cân nặng mỗi tuần để không mất cơ.',
+            audTitle: 'Dành cho lịch tập thật, từ người mới đến người có Smart Trainer',
+            audLead: 'Chọn đúng kiểu tập của bạn để xem WattFlow sắp xếp tuần đầu tiên ra sao.',
+            pTab0: '1 xe nhà + đường',
+            pTab1: 'Bận rộn 3–8 giờ/tuần',
+            pTab2: 'Nâng sức bền & FTP',
+            pTab3: 'Giảm cân giữ lực',
+            pTab4: 'Chưa có Power Meter',
+            pKeySetup: 'Thiết bị hỗ trợ',
+            pKeyCycle: 'Chu kỳ khớp nhất',
+            pKeyWin: 'Lợi ích rõ nhất',
+            pKeyRhythm: 'Nhịp tuần mẫu',
+            personas: [
+              {
+                title: 'Dùng chung 1 chiếc xe cho cả Smart Trainer lẫn đường trường',
+                copy: 'Bật chế độ gom cụm Hybrid để dồn các buổi trong nhà về đầu tuần và giữ cuối tuần đạp ngoài trời, kèm nhắc tháo lắp bánh sau đúng ngày chuyển trạng thái.',
+                setup: 'Smart Trainer + xe road hoặc gravel dùng chung',
+                cycle: 'Xây Sức Bền 12 Tuần / Nền tảng 16 Tuần',
+                win: 'Giảm còn 1 lần tháo bánh/tuần, tách rõ Indoor FTP',
+                rhythm: 'T2, T3 Trong nhà · T5, T7 Ngoài trời'
+              },
+              {
+                title: 'Quỹ giờ eo hẹp 3 đến 8 giờ mỗi tuần giữa lịch làm và gia đình',
+                copy: 'Đặt riêng trần phút cho ngày thường và cuối tuần. Khi tăng ca hay mưa to, bấm hoán đổi sang ngày nghỉ hoặc chọn bài 30 phút gọn ngay trên màn hình Hôm nay.',
+                setup: 'Đạp sáng sớm hoặc tối muộn 3–6 buổi/tuần',
+                cycle: 'Siết mỡ 8 Tuần / Xây Sức Bền 12 Tuần',
+                win: 'Không văng lịch khi bận, giữ chuỗi >= 80% dễ thở',
+                rhythm: 'Ngày thường 45–60p · Cuối tuần 90–120p'
+              },
+              {
+                title: 'Muốn đạp đường dài khoẻ hơn và nâng W/kg không ép cân',
+                copy: 'Chạy giáo án khối Sweet Spot bậc L1 đến L5, Over-Under và VO2max 30/15s, chọn giao thức đo FTP phù hợp rồi xuất .ZWO/.ERG/.FIT thẳng sang ứng dụng tập.',
+                setup: 'Power Meter / Smart Trainer + Garmin, Wahoo hoặc Magene',
+                cycle: 'Xây Sức Bền 12 Tuần / Gran Fondo 12 Tuần',
+                win: 'Kiểm tra điểm nghẽn Pw:HR & xuất bài khối 1 chạm',
+                rhythm: '2 bài chất lượng + 1–2 buổi Z2 nền + 1 Long Ride'
+              },
+              {
+                title: 'Giảm mỡ thừa đều đặn mà vẫn giữ được công suất đạp',
+                copy: 'Mỗi ngày tự tính mục tiêu calo (Mifflin-St Jeor + NEAT) và khung đạm 1.8–2.1 g/kg, cảnh báo nếu tốc độ giảm vượt 0.7% cân nặng/tuần để tránh kiệt sức.',
+                setup: 'Từ không cảm biến đến Smart Trainer đầy đủ',
+                cycle: 'Nền tảng 16 Tuần · Siết mỡ 8/12 Tuần · Duy trì 4 Tuần',
+                win: 'Biểu đồ nhịp cân 14 ngày & ngày dự kiến chạm đích',
+                rhythm: '2–3 buổi đốt mỡ Z2/Sweet Spot + theo dõi mệt mỏi'
+              },
+              {
+                title: 'Mới bắt đầu chỉ có dây nhịp tim hoặc đạp theo cảm nhận thở',
+                copy: 'Chọn tầng Cảm biến RPE hoặc Nhịp tim (HR). Hệ thống ưu tiên chia 5 vùng theo %LTHR, %HRR Karvonen hoặc công thức Tanaka và quy đổi tải tập qua HR TRIMP.',
+                setup: 'Xe đạp thường + đồng hồ thể thao / cảm biến nhịp tim',
+                cycle: 'Nền tảng & Giảm cân 16 Tuần / Xây Sức Bền 12 Tuần',
+                win: 'Đạp đúng vùng đốt mỡ và nền hiếu khí không cần đo Watt',
+                rhythm: 'Talk Test, theo dõi BPM và thang RPE 1–10'
+              }
+            ],
+            labTitle: 'Thử tính nhanh 7 vùng Watt và đường dẫn bài tập của bạn',
+            labLead: 'Kéo mức FTP và cân nặng hiện tại để xem dải công suất liên tục Z1 đến Z7 cùng Sweet Spot (88–94% FTP) khớp từng ứng dụng tập trong nhà.',
+            labFtpLabel: 'Ngưỡng FTP hiện tại',
+            labWeightLabel: 'Cân nặng',
+            labAppLabel: 'Ứng dụng tập trong nhà',
+            labWkgLabel: 'Tỷ lệ công suất / cân nặng:',
+            labGapNote: 'Phủ kín dải 94% FTP, không hở giữa Sweet Spot và Z4',
+            thZone: 'Vùng',
+            thPct: '% FTP',
+            thWatts: 'Công suất',
+            thFolder: 'Đường dẫn / Mức mục tiêu',
+            zoneNames: {
+              Z1: 'Z1 Hồi phục',
+              Z2: 'Z2 Sức bền nền',
+              Z3: 'Z3 Nhịp điệu Tempo',
+              SS: 'SS Sweet Spot',
+              Z4: 'Z4 Ngưỡng FTP',
+              Z5: 'Z5 VO2max',
+              Z6: 'Z6 Kỵ khí',
+              Z7: 'Z7 Thần kinh cơ'
+            },
+            featTitle: 'Toàn bộ tính năng đã sẵn sàng hôm nay',
+            featLead: 'Chạy mượt từ lúc xếp lịch buổi sáng, bấm giờ lúc đạp tới khi phân tích lại sau buổi tập.',
+            f1Title: '6 chu kỳ động & Lịch thích ứng hằng ngày',
+            f1Desc: 'Tự chia tuần tải và tuần xả theo nhịp 3:1 hoặc 2:1 (cho Masters 40+), giữ chuỗi tuần đạt từ 80% số buổi.',
+            f1Li1: 'Đủ 6 mục tiêu: Giảm cân 8/12/16 tuần, Duy trì lặp 4 tuần, Sức bền 12 tuần và Gran Fondo 50–100 km.',
+            f1Li2: 'Hoán đổi sang ngày nghỉ, chuyển Trời mưa → Trong nhà hoặc bài 30 phút gọn trong 1 chạm.',
+            f1Li3: 'Đồng hồ bấm giờ giữ sáng màn hình, dẫn nhịp từng khối và xuất lịch .ics sang Lịch điện thoại.',
+            f2Title: 'Bài khối tiến triển & Xuất ra Smart Trainer',
+            f2Desc: 'Mỗi buổi trong nhà có biểu đồ khối công suất riêng, tăng dần thời lượng giữ vùng qua 5 bậc tuần tập.',
+            f2Li1: 'Sweet Spot tăng dần từ 30 lên 60 phút, Threshold Over-Under (95%/105%) và VO2max (4×4p, 30/15s).',
+            f2Li2: 'Chọn 1 trong 3 bài kiểm tra FTP: Ramp Test, 20 phút Coggan hoặc Kolie Moore Baseline 53 phút.',
+            f2Li3: 'Xuất 1 chạm tệp .ZWO (MyWhoosh, Zwift, Rouvy), .ERG/.MRC (TrainerRoad, Wahoo) và .FIT nhị phân.',
+            f3Title: 'Chẩn đoán 5 trục & Kênh nạp đa thiết bị',
+            f3Desc: 'Đọc thẳng tệp .FIT/.TCX/.GPX ngay trên trình duyệt, tự gộp buổi trùng nếu bạn bấm cả đồng hồ lẫn ứng dụng trainer.',
+            f3Li1: 'Hỗ trợ tệp từ Magene C606, Garmin, Wahoo, MyWhoosh, Zwift ngay cả khi dùng ngoại tuyến.',
+            f3Li2: 'Đồng bộ 2 chiều Intervals.icu (đẩy lịch 14 ngày và kéo HRV/nhịp tim nghỉ/giấc ngủ) cùng Strava 7 ngày.',
+            f3Li3: 'Tính CTL/ATL/TSB 42 ngày, Ramp Rate, phân bố 3 vùng TID, Pw:HR và đỉnh công suất 5s/1p/5p/20p.',
+            f4Title: 'Dùng không cần mạng & Theo dõi tiến độ',
+            f4Desc: 'Mở tức thì từ bộ nhớ máy khi chạy ngoại tuyến, hoặc đăng nhập bằng Google hay mã 6 số qua email để đồng bộ nhiều thiết bị.',
+            f4Li1: 'Ghim ra Màn hình chính iPhone từ Safari, vào thẳng ngày hôm nay trong chưa tới nửa giây.',
+            f4Li2: 'Biểu đồ cân nặng theo Chu kỳ hiện tại hoặc Toàn bộ lịch sử, kèm tốc độ giảm 14 ngày và ngày về đích.',
+            f4Li3: 'Tạo ảnh tổng kết mùa 9:16 lưu về máy và xuất tệp JSON sao lưu dữ liệu bất kỳ lúc nào.',
+            roadTitle: 'Tính năng đang phát triển và sắp ra mắt',
+            roadLead: 'Những mảnh ghép kế tiếp đang được hoàn thiện theo lộ trình công khai trên GitHub.',
+            r1Status: 'Chờ duyệt cổng đối tác · M6',
+            r1Title: 'Kết nối thẳng Garmin Connect & Wahoo Cloud',
+            r1Desc: 'Mã nguồn đồng bộ hai chiều và Webhook đã hoàn tất, đang chờ xét duyệt từ Garmin Developer Program và Wahoo Production để tự kéo bài đạp, HRV, giấc ngủ và đẩy thẳng giáo án xuống máy Edge/ELEMNT.',
+            r2Status: 'Kế tiếp · M3 (D08–D09)',
+            r2Title: 'Dinh dưỡng theo từng buổi & Hạ Watt trời nóng',
+            r2Desc: 'Tách riêng calo và tinh bột cho ngày Nghỉ, Z2, bài Nặng hay Long Ride; tính lượng 30–90 g carb/giờ trên xe cùng điện giải và gợi ý hạ 3–8% Watt khi đạp trời nóng ẩm.',
+            r3Status: 'Tiếp theo · M4–M5 (D10–D15)',
+            r3Title: 'Giáo án Polarized, Leo dốc & Thể lực ngoài xe',
+            r3Desc: 'Chọn mô hình Polarized 80/20, Pyramidal hay Time-Crunched 3–5 giờ/tuần; bổ sung lịch Century 100–160 km, Leo đèo W/kg, Đạp nhóm cuối tuần, Hồi nhịp 4 tuần và bài tập tạ nhẹ + giãn cơ phòng đau gối, lưng.',
+            roadLink: 'Xem bảng tiến độ chi tiết trên GitHub Projects',
+            trustTitle: 'Dữ liệu buổi đạp luôn thuộc về bạn',
+            t1Title: 'Dùng ngoại tuyến không ép đăng ký',
+            t1Copy: 'Dùng thử đầy đủ trên trình duyệt hoặc Màn hình chính điện thoại với toàn bộ dữ liệu nằm trên máy bạn.',
+            t2Title: 'Cô lập tài khoản & mã hoá máy chủ',
+            t2Copy: 'Khi bật đồng bộ đám mây, khóa kết nối với Garmin, Wahoo, Intervals.icu hay Strava được mã hoá AES-256-GCM phía máy chủ.',
+            t3Title: 'Không bán, không huấn luyện AI',
+            t3Copy: 'Ngắt kết nối từng nền tảng ngay trong phần Cài đặt hoặc yêu cầu xoá toàn bộ dữ liệu bất kỳ lúc nào.',
+            closeTitle: 'Xếp xong lịch đạp tuần này trong chưa tới hai phút.',
+            closeCta: 'Mở WattFlow ngay',
+            closeHint: 'Mẹo iPhone: mở trong Safari, bấm Chia sẻ rồi chọn Thêm vào Màn hình chính trước khi đăng nhập để giữ phiên ổn định.',
+            footerTag: 'Lịch đạp xe, vùng Watt & theo dõi cân nặng.',
+            fLinkApp: 'Mở ứng dụng',
+            fLinkPrivacy: 'Chính sách bảo mật',
+            fLinkTerms: 'Điều khoản sử dụng'
+          },
+          en: {
+            pageTitle: 'WattFlow · Adaptive indoor & outdoor cycling training',
+            navFeatures: 'Features',
+            navAudience: "Who it's for",
+            navZoneLab: 'Zone Lab',
+            navRoadmap: 'Roadmap',
+            navCtaShort: 'Open',
+            navCtaFull: 'Open App',
+            heroTitle: 'Adaptive cycling plans built for indoor trainers and open roads.',
+            heroSub: 'WattFlow reads your ride files, pinpoints what limits your legs, and exports structured intervals straight to your trainer or head unit.',
+            heroCta: 'Start training free',
+            tabWorkout: 'ERG Ride',
+            tabAdapt: 'Rainy Day',
+            tabCoach: '5-Axis Coach',
+            cockpitMeta: 'Sample baseline: FTP 210 W · 70 kg · 3.00 W/kg',
+            wMeta: 'Tuesday · Indoor ERG · 62 min',
+            wTitle: 'Sweet Spot Level 3 (3 × 12 min steady blocks)',
+            wStep1Name: '10m Progressive Warmup',
+            wStep2Name: '3 × 12m Sweet Spot / 4m Z1 recovery',
+            wStep3Name: '8m Cooldown',
+            aMeta: 'Saturday · Heavy rain hits outdoor slot',
+            aTitle: 'Convert immediately to a 60m indoor ride or quick 30m HIIT',
+            aRow1Name: 'Original outdoor plan',
+            aRow1Val: '90m Z2 · 45–55 km',
+            aRow2Name: 'Rain → Indoor Equivalent',
+            aRow2Val: '60m Z2/Z3 tempo load',
+            aRow3Name: 'Or choose Quick 30m HIIT',
+            aRow3Val: '30m sharp intervals',
+            aRow4Name: '1-bike wheel-swap prompt',
+            aRow4Val: 'Stay on trainer until Wed',
+            cMeta: 'Parsed from .FIT / Intervals.icu · Last 28 days',
+            cTitle: 'Solid aerobic floor, cleared for threshold blocks this week',
+            cRow1Name: '3-Zone Distribution (28d)',
+            cRow2Name: 'Aerobic Durability (Pw:HR)',
+            cRow2Val: '3.4% (< 5% solid base)',
+            cRow3Name: 'Load & Freshness (42d PMC)',
+            sideWorkout: {
+              l1: 'Planned Load & HR Target',
+              v1: 'TSS 74 · IF 0.86 · 145–160 bpm',
+              l2: 'Trainer Folder & File Export',
+              v2: 'MyWhoosh: Sweet Spot · .ZWO / .ERG / .FIT',
+              note: 'Steps Time in Zone cleanly from 30m to 60m across 5 progressive levels and eases load if fatigue stacks up.'
+            },
+            sideAdapt: {
+              l1: 'Adjusted Load & Weekly Streak',
+              v1: 'Keeps >= 80% streak intact without burnout',
+              l2: 'Rear-wheel swaps on 1 bike',
+              v2: 'Clustered to 1 swap per week',
+              note: 'Never forces mid-week double sessions to make up a missed day; swap to rest or shorten cleanly in one tap.'
+            },
+            sideCoach: {
+              l1: 'Readiness & Data Confidence',
+              v1: 'Green · High Confidence (>= 28 days)',
+              l2: 'Next Workout Guidance',
+              v2: 'Keep Z1 >= 75% and schedule 1 Threshold day',
+              note: 'Heat guardrail (> 28°C): checks cooling fan and hydration before flagging aerobic drift as low endurance.'
+            },
+            whyTitle: 'Why steady weekly rides still stall out',
+            whyLead: 'Most training apps either hand you blind workouts without explaining why, or bury you in twenty charts that break the moment rain or overtime hits.',
+            why1Pain: 'Twenty graphs, zero clear next action',
+            why1Mech: '5-Axis Diagnosis in one plain verdict',
+            why1Fix: 'WattFlow inspects your .FIT/.TCX/.GPX files and Intervals.icu history to tell whether you lack aerobic base, sit in the Tempo grey zone, or need higher VO2max ceiling.',
+            why2Pain: 'Rigid schedules collapse when work or rain interferes',
+            why2Mech: 'One-tap Swap Day & 1-bike clustering',
+            why2Fix: 'Swap a session onto a rest day, convert outdoor slots into 60m indoor or 30m quick rides, and cluster indoor days together to avoid constant rear-wheel swaps.',
+            why3Pain: 'Tropical heat and indoor power gaps skew metrics',
+            why3Mech: 'Separate Indoor FTP & >28°C heat guardrail',
+            why3Fix: 'Tracks a dedicated indoor FTP for ERG rides, filters out uncalibrated estimated watts, and flags cooling/hydration checks whenever Pw:HR drifts in humid weather.',
+            why4Pain: 'Structured endurance shouldn’t force weight loss',
+            why4Mech: '12-Week Endurance Build & safe deficit cap',
+            why4Fix: 'Pick Endurance & Fitness Build or Gran Fondo to fuel at full maintenance/performance calories, or choose a cut cycle capped safely at 0.7% body weight per week.',
+            audTitle: 'Built for real schedules, from first-time riders to smart-trainer setups',
+            audLead: 'Select your riding profile to see how WattFlow structures your week.',
+            pTab0: 'One-bike hybrid',
+            pTab1: 'Time-crunched 3–8h',
+            pTab2: 'Endurance & FTP',
+            pTab3: 'Weight cut + FTP',
+            pTab4: 'No power meter yet',
+            pKeySetup: 'Supported gear',
+            pKeyCycle: 'Best cycle match',
+            pKeyWin: 'Biggest win',
+            pKeyRhythm: 'Sample week rhythm',
+            personas: [
+              {
+                title: 'One road or gravel bike shared between indoor trainer and weekend rides',
+                copy: 'Clustered Hybrid mode groups indoor sessions early in the week and keeps outdoor rides together, firing timely reminders only when the rear wheel changes.',
+                setup: 'Smart Trainer + single road or gravel bike',
+                cycle: '12-Week Endurance Build / 16-Week Base',
+                win: 'Cuts rear-wheel swaps to once weekly + separate Indoor FTP',
+                rhythm: 'Mon, Tue Indoor · Thu, Sat Outdoor'
+              },
+              {
+                title: 'Busy 3 to 8 hours per week around work and family',
+                copy: 'Set distinct weekday and weekend minute caps. When rain or late meetings hit, swap onto a rest day or switch to a 30m quick session right from Today.',
+                setup: 'Early morning or evening rides, 3–6 days/week',
+                cycle: '8-Week Focused Cut / 12-Week Endurance Build',
+                win: 'Schedules adapt cleanly without losing >= 80% weekly streaks',
+                rhythm: 'Weekdays 45–60m · Weekends 90–120m'
+              },
+              {
+                title: 'Building durable stamina and raising FTP without dieting',
+                copy: 'Follow progressive Sweet Spot (L1–L5), Over-Unders, and 30/15s VO2max ladders, pick your preferred FTP test, and export .ZWO/.ERG/.FIT straight to your device.',
+                setup: 'Smart Trainer / Power Meter + Garmin, Wahoo, or Magene',
+                cycle: '12-Week Endurance Build / 12-Week Gran Fondo',
+                win: 'Spot aerobic bottlenecks via Pw:HR & export workouts in 1 tap',
+                rhythm: '2 key quality rides + 1–2 Z2 aerobic + 1 Long Ride'
+              },
+              {
+                title: 'Steady fat loss while protecting muscle and threshold power',
+                copy: 'Estimates daily calories (Mifflin-St Jeor + NEAT) and 1.8–2.1 g/kg protein targets while warning against unsafe deficits over 0.7% body weight per week.',
+                setup: 'Works from zero sensors up to full power setups',
+                cycle: '16-Week Base Cut · 8/12-Week Cut · 4-Week Maintenance Loop',
+                win: '14-day pace tracking & projected goal-date curve',
+                rhythm: '2–3 fat-oxidation Z2/Sweet Spot rides + fatigue checks'
+              },
+              {
+                title: 'Riding with a heart-rate strap or breathing cues before buying a power meter',
+                copy: 'Pick HR or RPE sensor mode. Zones automatically prioritize %LTHR, Karvonen %HRR, or Tanaka HRmax and convert session strain via Banister TRIMP and sRPE.',
+                setup: 'Any bike + chest/watch HR monitor or phone timer',
+                cycle: '16-Week Base / 12-Week Endurance Build',
+                win: 'Accurate aerobic pacing and load tracking without watts',
+                rhythm: 'Talk Test benchmarks, BPM targets & 1–10 RPE scale'
+              }
+            ],
+            labTitle: 'Calculate your 7 power zones and trainer workout folders',
+            labLead: 'Adjust FTP and body weight to inspect continuous Z1–Z7 Coggan bands plus Sweet Spot (88–94% FTP) mapped straight to your trainer app.',
+            labFtpLabel: 'Current FTP',
+            labWeightLabel: 'Body Weight',
+            labAppLabel: 'Indoor Training App',
+            labWkgLabel: 'Power-to-weight ratio:',
+            labGapNote: 'Closes the 94% FTP gap between Sweet Spot and Threshold',
+            thZone: 'Zone',
+            thPct: '% FTP',
+            thWatts: 'Watts',
+            thFolder: 'App Folder / Target',
+            zoneNames: {
+              Z1: 'Z1 Recovery',
+              Z2: 'Z2 Endurance',
+              Z3: 'Z3 Tempo',
+              SS: 'SS Sweet Spot',
+              Z4: 'Z4 Threshold',
+              Z5: 'Z5 VO2max',
+              Z6: 'Z6 Anaerobic',
+              Z7: 'Z7 Neuromuscular'
+            },
+            featTitle: 'Everything ready to ride today',
+            featLead: 'Built to guide the whole loop: weekly planning, on-bike timing, and post-ride diagnostics.',
+            f1Title: '6 dynamic cycles & daily adaptation',
+            f1Desc: 'Schedules load and recovery weeks in 3:1 or 2:1 cadence (Masters 40+), tracking >= 80% weekly consistency streaks.',
+            f1Li1: 'Six goals ready: 8/12/16-week Weight Cuts, repeating 4w Maintenance, 12w Endurance Build, and 50–100 km Gran Fondo.',
+            f1Li2: 'One-tap Swap Day, Rain → Indoor 60m, or Quick 30m HIIT overrides with conditional 1-bike wheel-swap cues.',
+            f1Li3: 'Built-in Session Timer with screen Wake Lock and one-tap .ics calendar export with reminders.',
+            f2Title: 'Progressive blocks & Smart Trainer export',
+            f2Desc: 'Every indoor session carries structured power blocks that scale Time in Zone across five progression levels.',
+            f2Li1: 'Sweet Spot ladders (30m to 60m TiZ), Threshold Over-Unders (95%/105%), and VO2max (4×4m, 30/15s, Hard-Start).',
+            f2Li2: 'Three selectable FTP test protocols: Ramp Test, 20m Coggan, and Kolie Moore 53m Empirical Baseline.',
+            f2Li3: 'One-tap download in .ZWO (MyWhoosh, Zwift, Rouvy), .ERG/.MRC (TrainerRoad, Wahoo), and binary .FIT Workout files.',
+            f3Title: '5-Axis Diagnosis & multi-device telemetry',
+            f3Desc: 'Parses .FIT, .TCX, and .GPX files directly in your browser and automatically deduplicates dual-recorded trainer/watch rides.',
+            f3Li1: 'Supports exports from Magene C606, Garmin, Wahoo, MyWhoosh, and Zwift even when completely offline.',
+            f3Li2: 'Two-way Intervals.icu hub (pushes 14-day workouts, pulls non-Strava rides + HRV/RHR/sleep) plus compliant 7-day Strava sync.',
+            f3Li3: 'Computes 42d CTL/ATL/TSB & Ramp Rate, 28d 3-Zone TID, Pw:HR durability, and 90d 5s/1m/5m/20m power peaks.',
+            f4Title: 'Offline-first speed & long-term progress',
+            f4Desc: 'Boots straight from on-device cache when offline, or syncs across devices with Google sign-in or a 6-digit email code.',
+            f4Li1: 'Add to iPhone Home Screen from Safari to open straight into Today in under half a second.',
+            f4Li2: 'Current Cycle and All-Time weight chart with 14-day rate of change and projected goal date.',
+            f4Li3: 'Generates 9:16 season recap story cards (PNG) plus one-tap full JSON backup export and restore.',
+            roadTitle: 'What we are building next',
+            roadLead: 'Upcoming capabilities mapped directly to our public milestones on GitHub.',
+            r1Status: 'Awaiting partner review · M6',
+            r1Title: 'Direct Garmin Connect & Wahoo Cloud sync',
+            r1Desc: 'OAuth 2.0 + PKCE and webhook handlers are code-complete and awaiting Garmin Starter and Wahoo Production review to pull rides, HRV, and sleep automatically and push structured workouts to Edge and ELEMNT.',
+            r2Status: 'Next up · M3 (D08–D09)',
+            r2Title: 'Periodized daily fueling & heat Watt derating',
+            r2Desc: 'Splits daily calories and carbs across Rest, Z2, Intensity, and Long Ride days; adds on-bike 30–90 g carb/hr + electrolyte targets and -3% to -8% heat/humidity power derating.',
+            r3Status: 'Following · M4–M5 (D10–D15)',
+            r3Title: 'Polarized plans, climbing & off-bike strength',
+            r3Desc: 'Adds Polarized 80/20, Pyramidal, and Time-Crunched (3–5h/wk) models; 100–160 km Century, Climbing W/kg, Fast Group Ride, and 4w Return-to-Ride plans; plus Rønnestad strength and knee/back mobility.',
+            roadLink: 'Track live issues & milestones on GitHub Projects',
+            trustTitle: 'Your ride data stays yours',
+            t1Title: 'Full offline mode, zero signup wall',
+            t1Copy: 'Start immediately on your browser or phone Home Screen with all plans and ride logs stored locally on your device.',
+            t2Title: 'Per-account isolation & encryption',
+            t2Copy: 'When cloud sync is enabled, database rows are isolated per user and partner integration credentials use server-side AES-256-GCM encryption.',
+            t3Title: 'Never sold, never trains outside AI',
+            t3Copy: 'Disconnect Garmin, Wahoo, Intervals.icu, or Strava anytime in Settings or request full deletion of all stored rows.',
+            closeTitle: 'Build your weekly cycling plan in under two minutes.',
+            closeCta: 'Open WattFlow',
+            closeHint: 'iPhone tip: open in Safari, tap Share then Add to Home Screen before signing in to keep your session isolated cleanly.',
+            footerTag: 'Cycling schedules, power zones & weight tracking.',
+            fLinkApp: 'Open App',
+            fLinkPrivacy: 'Privacy Policy',
+            fLinkTerms: 'Terms of Use'
+          }
+        };
+
+        var ZONES = [
+          { id: 'Z1', minPct: 0, maxPct: 55, pctLabel: '< 55%', color: 'var(--zone-z1)' },
+          { id: 'Z2', minPct: 56, maxPct: 75, pctLabel: '56–75%', color: 'var(--zone-z2)' },
+          { id: 'Z3', minPct: 76, maxPct: 87, pctLabel: '76–87%', color: 'var(--zone-z3)' },
+          { id: 'SS', minPct: 88, maxPct: 94, pctLabel: '88–94%', color: 'var(--zone-ss)' },
+          { id: 'Z4', minPct: 95, maxPct: 105, pctLabel: '95–105%', color: 'var(--zone-z4)' },
+          { id: 'Z5', minPct: 106, maxPct: 120, pctLabel: '106–120%', color: 'var(--zone-z5)' },
+          { id: 'Z6', minPct: 121, maxPct: 150, pctLabel: '121–150%', color: 'var(--zone-z6)' },
+          { id: 'Z7', minPct: 151, maxPct: null, pctLabel: '> 150%', color: 'var(--zone-z7)' }
+        ];
+
+        var APP_FOLDERS = {
+          MyWhoosh: {
+            Z1: 'Workouts → Beginner / Taper',
+            Z2: 'Workouts → Endurance',
+            Z3: 'Workouts → Tempo',
+            SS: 'Workouts → Sweet Spot',
+            Z4: 'Workouts → Threshold',
+            Z5: 'Workouts → VO2 Max',
+            Z6: 'Workouts → Anaerobic',
+            Z7: 'Workouts → Sprints / Neuromuscular'
+          },
+          Zwift: {
+            Z1: 'Workouts → Recovery',
+            Z2: 'Workouts → Endurance',
+            Z3: 'Workouts → Tempo',
+            SS: 'Workouts → Sweet Spot',
+            Z4: 'Workouts → Threshold',
+            Z5: 'Workouts → VO2 Max',
+            Z6: 'Workouts → Anaerobic',
+            Z7: 'Workouts → Sprints'
+          },
+          TrainerRoad: {
+            Z1: 'ERG / Rouvy: < 55% FTP',
+            Z2: 'ERG / Rouvy: 56–75% FTP',
+            Z3: 'ERG / Rouvy: 76–87% FTP',
+            SS: 'ERG / Rouvy: 88–94% FTP',
+            Z4: 'ERG / Rouvy: 95–105% FTP',
+            Z5: 'ERG / Rouvy: 106–120% FTP',
+            Z6: 'ERG / Rouvy: 121–150% FTP',
+            Z7: 'ERG / Rouvy: > 150% FTP'
+          }
+        };
+
+        var state = {
+          lang: document.documentElement.lang === 'en' ? 'en' : 'vi',
+          cockpit: 'workout',
+          persona: 0,
+          ftp: 210,
+          weight: 70,
+          indoorApp: 'MyWhoosh'
+        };
+
+        var headerEl = document.getElementById('site-header');
+        function syncHeaderScroll() {
+          if (!headerEl) return;
+          if (window.scrollY > 12) headerEl.classList.add('is-scrolled');
+          else headerEl.classList.remove('is-scrolled');
+        }
+        window.addEventListener('scroll', syncHeaderScroll, { passive: true });
+        syncHeaderScroll();
+
+        function formatWatts(ftp, z) {
+          if (z.minPct === 0 && z.maxPct !== null) {
+            return '< ' + Math.round((ftp * z.maxPct) / 100) + ' W';
+          }
+          if (z.maxPct === null) {
+            return '> ' + Math.round((ftp * z.minPct) / 100) + ' W';
+          }
+          return Math.round((ftp * z.minPct) / 100) + '–' + Math.round((ftp * z.maxPct) / 100) + ' W';
+        }
+
+        function renderCockpitSide() {
+          var dict = COPY[state.lang];
+          var side =
+            state.cockpit === 'adapt'
+              ? dict.sideAdapt
+              : state.cockpit === 'coach'
+                ? dict.sideCoach
+                : dict.sideWorkout;
+          document.getElementById('side-label-1').textContent = side.l1;
+          var v1 = document.getElementById('side-val-1');
+          v1.textContent = side.v1;
+          v1.className = 'side-value tabular-nums ' + (state.cockpit === 'adapt' ? 'outdoor' : 'volt');
+          document.getElementById('side-label-2').textContent = side.l2;
+          document.getElementById('side-val-2').textContent = side.v2;
+          document.getElementById('side-note').textContent = side.note;
+        }
+
+        function renderPersona() {
+          var dict = COPY[state.lang];
+          var item = dict.personas[state.persona] || dict.personas[0];
+          document.getElementById('persona-title').textContent = item.title;
+          document.getElementById('persona-copy').textContent = item.copy;
+          document.getElementById('persona-setup').textContent = item.setup;
+          document.getElementById('persona-cycle').textContent = item.cycle;
+          document.getElementById('persona-win').textContent = item.win;
+          document.getElementById('persona-rhythm').textContent = item.rhythm;
+
+          var stage = document.getElementById('persona-stage');
+          if (stage) stage.setAttribute('aria-labelledby', 'p-tab-' + state.persona);
+        }
+
+        function renderZoneLab() {
+          var dict = COPY[state.lang];
+          document.getElementById('lab-ftp-out').textContent = state.ftp + ' W';
+          document.getElementById('lab-weight-out').textContent = state.weight + ' kg';
+          document.getElementById('lab-wkg').textContent = (state.ftp / state.weight).toFixed(2) + ' W/kg';
+
+          var tbody = document.getElementById('zone-table-body');
+          var folders = APP_FOLDERS[state.indoorApp] || APP_FOLDERS.MyWhoosh;
+          var rowsHtml = '';
+          for (var i = 0; i < ZONES.length; i += 1) {
+            var z = ZONES[i];
+            rowsHtml +=
+              '<tr>' +
+              '<td><span class="zone-code-cell"><span class="zone-swatch" style="background:' +
+              z.color +
+              '"></span><span>' +
+              dict.zoneNames[z.id] +
+              '</span></span><div class="zone-folder-mobile">' +
+              folders[z.id] +
+              '</div></td>' +
+              '<td class="zone-pct-cell tabular-nums">' +
+              z.pctLabel +
+              '</td>' +
+              '<td class="zone-watts-cell tabular-nums">' +
+              formatWatts(state.ftp, z) +
+              '</td>' +
+              '<td class="zone-col-folder">' +
+              folders[z.id] +
+              '</td>' +
+              '</tr>';
+          }
+          tbody.innerHTML = rowsHtml;
+        }
+
+        function applyLanguage(lang) {
+          state.lang = lang === 'en' ? 'en' : 'vi';
+          document.documentElement.lang = state.lang;
+          try {
+            localStorage.setItem('wattflow_lang', state.lang);
+          } catch (_e) {}
+
+          var dict = COPY[state.lang];
+          document.title = dict.pageTitle;
+
+          var nodes = document.querySelectorAll('[data-i18n]');
+          for (var i = 0; i < nodes.length; i += 1) {
+            var key = nodes[i].getAttribute('data-i18n');
+            if (key && dict[key] !== undefined) {
+              nodes[i].textContent = dict[key];
+            }
+          }
+
+          document.getElementById('btn-lang-vi').setAttribute('aria-pressed', String(state.lang === 'vi'));
+          document.getElementById('btn-lang-en').setAttribute('aria-pressed', String(state.lang === 'en'));
+
+          renderCockpitSide();
+          renderPersona();
+          renderZoneLab();
+        }
+
+        document.getElementById('btn-lang-vi').addEventListener('click', function () {
+          applyLanguage('vi');
+        });
+        document.getElementById('btn-lang-en').addEventListener('click', function () {
+          applyLanguage('en');
+        });
+
+        function wireTabListKeyboard(buttons) {
+          for (var i = 0; i < buttons.length; i += 1) {
+            buttons[i].addEventListener('keydown', function (ev) {
+              if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+              ev.preventDefault();
+              var idx = Array.prototype.indexOf.call(buttons, ev.currentTarget);
+              var nextIdx =
+                ev.key === 'ArrowRight'
+                  ? (idx + 1) % buttons.length
+                  : (idx - 1 + buttons.length) % buttons.length;
+              buttons[nextIdx].focus();
+              buttons[nextIdx].click();
+            });
+          }
+        }
+
+        var cockpitTabIds = [
+          { key: 'workout', tabId: 'cockpit-tab-workout', panelId: 'cockpit-panel-workout' },
+          { key: 'adapt', tabId: 'cockpit-tab-adapt', panelId: 'cockpit-panel-adapt' },
+          { key: 'coach', tabId: 'cockpit-tab-coach', panelId: 'cockpit-panel-coach' }
+        ];
+        var cockpitButtons = cockpitTabIds.map(function (entry) {
+          return document.getElementById(entry.tabId);
+        });
+        cockpitTabIds.forEach(function (entry, idx) {
+          cockpitButtons[idx].addEventListener('click', function () {
+            state.cockpit = entry.key;
+            cockpitTabIds.forEach(function (other) {
+              var active = other.key === entry.key;
+              document.getElementById(other.tabId).setAttribute('aria-selected', String(active));
+              var panel = document.getElementById(other.panelId);
+              if (active) panel.removeAttribute('hidden');
+              else panel.setAttribute('hidden', '');
+            });
+            renderCockpitSide();
+          });
+        });
+        wireTabListKeyboard(cockpitButtons);
+
+        var personaButtons = document.querySelectorAll('[data-persona]');
+        for (var p = 0; p < personaButtons.length; p += 1) {
+          personaButtons[p].addEventListener('click', function (ev) {
+            var idx = Number(ev.currentTarget.getAttribute('data-persona')) || 0;
+            state.persona = idx;
+            for (var j = 0; j < personaButtons.length; j += 1) {
+              personaButtons[j].setAttribute('aria-selected', String(j === idx));
+            }
+            renderPersona();
+            ev.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+          });
+        }
+        wireTabListKeyboard(personaButtons);
+
+        var ftpInput = document.getElementById('lab-ftp');
+        var weightInput = document.getElementById('lab-weight');
+        ftpInput.addEventListener('input', function () {
+          state.ftp = Number(ftpInput.value) || 210;
+          renderZoneLab();
+        });
+        weightInput.addEventListener('input', function () {
+          state.weight = Number(weightInput.value) || 70;
+          renderZoneLab();
+        });
+
+        var appButtons = document.querySelectorAll('[data-app]');
+        for (var a = 0; a < appButtons.length; a += 1) {
+          appButtons[a].addEventListener('click', function (ev) {
+            var chosen = ev.currentTarget.getAttribute('data-app') || 'MyWhoosh';
+            state.indoorApp = chosen;
+            for (var k = 0; k < appButtons.length; k += 1) {
+              appButtons[k].setAttribute('aria-pressed', String(appButtons[k].getAttribute('data-app') === chosen));
+            }
+            renderZoneLab();
+          });
+        }
+
+        applyLanguage(state.lang);
+      })();
+    </script>
   </body>
 </html>

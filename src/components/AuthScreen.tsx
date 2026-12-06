@@ -129,7 +129,7 @@ export function AuthScreen() {
         email: trimmed,
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo: `${window.location.origin}/app`,
           data: { preferred_lang: lang },
         },
       });
@@ -243,7 +243,7 @@ export function AuthScreen() {
       const { error } = await client.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: window.location.origin,
+          redirectTo: `${window.location.origin}/app`,
           queryParams: { prompt: 'select_account' },
         },
       });
@@ -472,6 +472,12 @@ export function AuthScreen() {
       </main>
 
       <footer className="mx-auto flex w-full max-w-md flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-[var(--rule)] px-4 py-3 text-[13px] text-[var(--text-muted)]">
+        <a
+          href="/home"
+          className="inline-flex min-h-[44px] items-center underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+        >
+          {t.auth.homeLink}
+        </a>
         <a
           href="/privacy"
           className="inline-flex min-h-[44px] items-center underline-offset-4 hover:text-[var(--text-primary)] hover:underline"

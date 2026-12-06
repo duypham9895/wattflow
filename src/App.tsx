@@ -167,7 +167,9 @@ function WattFlowActiveShell() {
 
     const targetPath = buildPathForRoute(route, todayLookup.day.dayKey);
     if (
-      (initialResolution.shouldReplaceUrl || window.location.pathname === '/') &&
+      (initialResolution.shouldReplaceUrl ||
+        window.location.pathname === '/' ||
+        window.location.pathname === '/app') &&
       window.location.pathname + window.location.search !== targetPath
     ) {
       window.history.replaceState(null, '', targetPath);
@@ -408,9 +410,9 @@ function WattFlowShell() {
       !cloudLoading &&
       (authMode === 'auth_gate' || !data.profile.onboarded) &&
       !hasAuthCallbackParams() &&
-      window.location.pathname !== '/'
+      window.location.pathname !== '/app'
     ) {
-      window.history.replaceState(null, '', '/');
+      window.history.replaceState(null, '', '/app');
     }
   }, [authMode, cloudLoading, data.profile.onboarded]);
 

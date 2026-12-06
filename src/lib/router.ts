@@ -121,7 +121,7 @@ export function parseRouteFromUrl(
     };
   }
 
-  if (cleanPath === '/') {
+  if (cleanPath === '/' || cleanPath === '/app') {
     return {
       route: { tab: 'today', dayKey, progressView: 'analytics' },
       isRootBare: !params.has('day'),
@@ -256,7 +256,8 @@ export function resolveInitialRoute(
     const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
     return {
       route: parsed.route,
-      shouldReplaceUrl: cleanPath === '/' || !KNOWN_PATHS.has(cleanPath),
+      shouldReplaceUrl:
+        cleanPath === '/' || cleanPath === '/app' || !KNOWN_PATHS.has(cleanPath),
     };
   }
 
