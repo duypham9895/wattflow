@@ -20,7 +20,7 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--rule)] bg-[#0B0E11]/95 backdrop-blur-md pb-safe"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--rule)] bg-[#0C0D0F]/95 backdrop-blur-md pb-safe"
     >
       <div
         role="tablist"
@@ -35,7 +35,7 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
               role="tab"
               aria-selected={isActive}
               onClick={() => onSelectTab(id)}
-              className={`wf-btn relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-center ${
+              className={`wf-btn relative flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-center ${
                 isActive
                   ? 'text-[var(--accent-volt)]'
                   : 'text-[var(--text-secondary)]'
@@ -47,8 +47,8 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
                   className="absolute top-0 h-0.5 w-8 rounded-full bg-[var(--accent-volt)]"
                 />
               )}
-              <Icon className="h-5 w-5 shrink-0" strokeWidth={isActive ? 2.25 : 1.75} />
-              <span className="text-[12px] font-semibold leading-tight">
+              <Icon className="h-5 w-5 shrink-0" strokeWidth={isActive ? 2.2 : 1.75} />
+              <span className="text-[13px] font-semibold leading-tight">
                 {t.tabs[id]}
               </span>
             </button>

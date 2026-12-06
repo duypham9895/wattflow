@@ -42,6 +42,17 @@ import {
 
 export type AuthMode = 'auth_gate' | 'guest' | 'cloud';
 
+export function hasDayActivity(log?: WorkoutLog): boolean {
+  if (!log) return false;
+  return Boolean(
+    log.completed ||
+      log.stravaActivityId ||
+      (log.note && log.note.trim().length > 0) ||
+      log.fatigue ||
+      Object.values(log.checklist ?? {}).some(Boolean),
+  );
+}
+
 interface BootstrapResponse {
   profile: Record<string, unknown>;
   cycles: Array<Record<string, unknown>>;
@@ -512,22 +523,49 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
 
   const swapWeekDays = useCallback(
     (weekNumber: number, fromDay: DayOfWeekIndex, toDay: DayOfWeekIndex) => {
+      if (fromDay === toDay) return;
+      const week = weeks.find((w) => w.weekNumber === weekNumber);
+      if (!week) return;
+      const fromDate = week.days.find((d) => d.dayOfWeek === fromDay)?.date;
+      const toDate = week.days.find((d) => d.dayOfWeek === toDay)?.date;
+      if (!fromDate || !toDate) return;
+      if (
+        hasDayActivity(data.logs[makeLogKey(activeCycle.id, fromDate)]) ||
+        hasDayActivity(data.logs[makeLogKey(activeCycle.id, toDate)])
+      ) {
+        return;
+      }
       updateCycleSwaps((prev) => ({
         ...prev,
         swappedPairs: [...prev.swappedPairs, { weekNumber, fromDay, toDay }],
       }));
     },
-    [updateCycleSwaps],
+    [weeks, data.logs, activeCycle.id, updateCycleSwaps],
   );
 
   const undoWeekSwap = useCallback(
     (weekNumber: number) => {
+      const pairs = activeCycle.customSwaps.swappedPairs.filter(
+        (s) => s.weekNumber === weekNumber,
+      );
+      if (pairs.length === 0) return;
+      const week = weeks.find((w) => w.weekNumber === weekNumber);
+      if (!week) return;
+      const touchesLoggedDay = pairs.some((pair) => {
+        const fromDate = week.days.find((d) => d.dayOfWeek === pair.fromDay)?.date;
+        const toDate = week.days.find((d) => d.dayOfWeek === pair.toDay)?.date;
+        return Boolean(
+          (fromDate && hasDayActivity(data.logs[makeLogKey(activeCycle.id, fromDate)])) ||
+            (toDate && hasDayActivity(data.logs[makeLogKey(activeCycle.id, toDate)])),
+        );
+      });
+      if (touchesLoggedDay) return;
       updateCycleSwaps((prev) => ({
         ...prev,
         swappedPairs: prev.swappedPairs.filter((s) => s.weekNumber !== weekNumber),
       }));
     },
-    [updateCycleSwaps],
+    [activeCycle.customSwaps.swappedPairs, activeCycle.id, weeks, data.logs, updateCycleSwaps],
   );
 
   const setRainOverride = useCallback(
@@ -639,9 +677,10 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         targetWeightKg: params.targetWeightKg,
       });
 
+      const initialWeightDate = params.startDate > todayIso ? todayIso : params.startDate;
       const weightEntry: WeightEntry = {
         id: 'initial',
-        date: params.startDate,
+        date: initialWeightDate,
         weightKg: Number(params.currentWeightKg.toFixed(1)),
       };
 

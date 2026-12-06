@@ -3,7 +3,7 @@ import { useWattFlow } from '../store/useWattFlowStore';
 
 export function Header() {
   const { lang, setLang, t } = useLanguage();
-  const { authMode, data, updateProfile } = useWattFlow();
+  const { data, updateProfile } = useWattFlow();
 
   const handleSelectLang = (next: 'vi' | 'en') => {
     setLang(next);
@@ -13,7 +13,7 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--rule)] bg-[#0B0E11]/95 backdrop-blur-md pt-safe">
+    <header className="sticky top-0 z-30 border-b border-[var(--rule)] bg-[#0C0D0F]/95 backdrop-blur-md pt-safe">
       <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 pb-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <svg
@@ -24,7 +24,7 @@ export function Header() {
             aria-hidden="true"
             className="shrink-0 rounded-lg"
           >
-            <rect width="512" height="512" rx="112" fill="#14191F" />
+            <rect width="512" height="512" rx="112" fill="#15171A" />
             <path
               d="M126 328C96 270 104 196 150 148C198 98 274 92 332 132"
               stroke="#38BDF8"
@@ -40,14 +40,9 @@ export function Header() {
               strokeLinecap="round"
             />
           </svg>
-          <span className="truncate text-lg font-bold tracking-tight text-[var(--text-primary)]">
+          <span className="font-display truncate text-[18px] font-bold tracking-tight text-[var(--text-primary)]">
             {t.app.name}
           </span>
-          {authMode !== 'auth_gate' && (
-            <span className="rounded-full bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-              {authMode === 'cloud' ? t.app.cloudBadge : t.app.guestBadge}
-            </span>
-          )}
         </div>
 
         <div
@@ -59,7 +54,7 @@ export function Header() {
             type="button"
             onClick={() => handleSelectLang('vi')}
             aria-pressed={lang === 'vi'}
-            className={`wf-btn min-h-[36px] min-w-[44px] rounded-full px-3 text-sm font-semibold ${
+            className={`wf-btn min-h-[36px] min-w-[44px] rounded-full px-3 text-[13px] font-semibold ${
               lang === 'vi'
                 ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                 : 'text-[var(--text-secondary)]'
@@ -71,7 +66,7 @@ export function Header() {
             type="button"
             onClick={() => handleSelectLang('en')}
             aria-pressed={lang === 'en'}
-            className={`wf-btn min-h-[36px] min-w-[44px] rounded-full px-3 text-sm font-semibold ${
+            className={`wf-btn min-h-[36px] min-w-[44px] rounded-full px-3 text-[13px] font-semibold ${
               lang === 'en'
                 ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                 : 'text-[var(--text-secondary)]'

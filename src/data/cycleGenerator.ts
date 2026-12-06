@@ -550,7 +550,11 @@ export function generateCycle(
         const originalType = slot.type;
         const rainMode = cycle.customSwaps.rainOverrides[date];
 
-        if (rainMode === 'indoor_equiv' && slot.type === 'outdoor') {
+        if (
+          rainMode === 'indoor_equiv' &&
+          slot.type === 'outdoor' &&
+          profile.rideMode !== 'outdoor'
+        ) {
           const isLong =
             slot.archetype === 'outdoor_sat_long' ||
             slot.archetype === 'gran_fondo_sat' ||
@@ -569,7 +573,16 @@ export function generateCycle(
             cadenceTarget: '85–90 rpm',
             checklistKeys: ['indoor_fan', 'indoor_towel', 'indoor_c606'],
           };
-        } else if (rainMode === 'quick_30m' && slot.type !== 'rest') {
+        } else if (
+          rainMode === 'quick_30m' &&
+          slot.type !== 'rest' &&
+          !isDeload &&
+          slot.archetype !== 'recovery_sun' &&
+          slot.archetype !== 'deload_indoor_mon' &&
+          slot.archetype !== 'outdoor_thu_deload' &&
+          slot.archetype !== 'outdoor_sat_deload' &&
+          profile.rideMode !== 'outdoor'
+        ) {
           slot = {
             type: 'indoor',
             archetype: 'quick_30m_hiit',

@@ -58,13 +58,13 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
             type="button"
             onClick={() => dialogRef.current?.close()}
             aria-label={t.plan.cancelBtn}
-            className="wf-btn flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+            className="wf-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-2">
+        <div className="border-y border-[var(--rule)]">
           {CYCLE_LIST.map((ct) => {
             const copy = t.cycleTypes[ct];
             const selected = type === ct;
@@ -74,17 +74,17 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setType(ct)}
-                className={`wf-btn flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left ${
+                className={`wf-btn flex min-h-[44px] w-full items-center justify-between gap-2 border-b border-[var(--rule)] px-3 py-3 text-left ${
                   selected
-                    ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-volt)]'
-                    : 'bg-[var(--bg-app)]'
+                    ? 'border-l-2 border-l-[var(--accent-volt)] pl-3'
+                    : 'border-l-2 border-l-transparent pl-3 wf-hover-elevated'
                 }`}
               >
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-[var(--text-primary)]">{copy.title}</p>
-                  <p className="text-xs text-[var(--text-secondary)]">{copy.subtitle}</p>
+                  <p className="text-[13px] text-[var(--text-secondary)]">{copy.subtitle}</p>
                 </div>
-                <span className="shrink-0 text-xs font-bold text-[var(--accent-volt)]">
+                <span className="shrink-0 text-[13px] font-bold text-[var(--accent-volt)]">
                   {copy.badge}
                 </span>
               </button>
@@ -92,8 +92,8 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
           })}
         </div>
 
-        <div className="space-y-1">
-          <label htmlFor="nc-name" className="block text-xs font-medium text-[var(--text-secondary)]">
+        <div className="min-w-0 space-y-1">
+          <label htmlFor="nc-name" className="block text-[13px] font-medium text-[var(--text-secondary)]">
             {t.plan.newCycleNameLabel}
           </label>
           <input
@@ -102,13 +102,13 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
             value={customName}
             onChange={(e) => setCustomName(e.target.value)}
             placeholder={t.cycleTypes[type].title}
-            className="min-h-[44px] w-full px-3"
+            className="min-h-[44px] min-w-0 max-w-full w-full px-3"
           />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label htmlFor="nc-start" className="block text-xs font-medium text-[var(--text-secondary)]">
+          <div className="min-w-0 space-y-1">
+            <label htmlFor="nc-start" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.plan.newCycleStartDateLabel}
             </label>
             <input
@@ -117,11 +117,11 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
               required
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="tabular-nums min-h-[44px] w-full px-3"
+              className="tabular-nums min-h-[44px] min-w-0 max-w-full w-full px-3"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="nc-target" className="block text-xs font-medium text-[var(--text-secondary)]">
+          <div className="min-w-0 space-y-1">
+            <label htmlFor="nc-target" className="block text-[13px] font-medium text-[var(--text-secondary)]">
               {t.plan.newCycleTargetWeightLabel}
             </label>
             <input
@@ -132,12 +132,12 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
               value={type === 'maintenance_4w' ? currentWeightKg : targetWeight}
               disabled={type === 'maintenance_4w'}
               onChange={(e) => setTargetWeight(e.target.value)}
-              className="tabular-nums min-h-[44px] w-full px-3 disabled:opacity-50"
+              className="tabular-nums min-h-[44px] min-w-0 max-w-full w-full px-3 disabled:opacity-50"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
+        <div className="grid grid-cols-2 gap-2.5 border-t border-[var(--rule)] pt-4">
           <button
             type="button"
             autoFocus

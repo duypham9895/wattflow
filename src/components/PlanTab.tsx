@@ -1,5 +1,5 @@
 import { ArrowUpRight, CalendarPlus, Check, ChevronDown, Plus } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type { DayKey, PhaseId, PlannedDay } from '../types/wattflow';
@@ -12,10 +12,20 @@ interface PlanTabProps {
   onOpenDayInToday: (dayKey: DayKey) => void;
 }
 
+type PlanFilter = 'all' | 'remaining' | 'indoor' | 'outdoor';
+
 function getTypeDotClass(type: PlannedDay['type']) {
   if (type === 'indoor') return 'bg-[var(--indoor)]';
   if (type === 'outdoor') return 'bg-[var(--outdoor)]';
   return 'bg-[var(--recovery)]';
+}
+
+function formatTotalDuration(totalMin: number): string {
+  const hrs = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  if (hrs > 0 && mins > 0) return `${hrs}h ${mins}m`;
+  if (hrs > 0) return `${hrs}h`;
+  return `${mins}m`;
 }
 
 export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
@@ -32,132 +42,188 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
     toggleWorkoutComplete,
   } = useWattFlow();
 
+  const [filter, setFilter] = useState<PlanFilter>('all');
   const newCycleRef = useRef<HTMLDialogElement | null>(null);
 
   const uniquePhases = Array.from(new Set(weeks.map((w) => w.phase))) as PhaseId[];
 
   const handleJumpToCurrent = () => {
     const el = document.getElementById(`plan-week-${currentWeekNumber}`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!el) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   };
 
+  const dayMatchesFilter = (day: PlannedDay): boolean => {
+    if (filter === 'all') return true;
+    if (filter === 'remaining') {
+      return day.type !== 'rest' && !getLog(day.date).completed;
+    }
+    return day.type === filter;
+  };
+
+  let totalVisibleDays = 0;
+
   return (
-    <div className="space-y-5">
-      {/* Season Switcher + .ics Export + New Cycle */}
-      <section className="space-y-3 rounded-2xl bg-[var(--bg-surface)] p-4">
+    <div className="wf-panel space-y-5">
+      {/* Typographic Season Masthead (Zero outer card box) */}
+      <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             {t.plan.heading}
           </h1>
           <button
             type="button"
             onClick={() => newCycleRef.current?.showModal()}
-            className="wf-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent-volt)] px-3.5 text-xs font-bold text-[var(--accent-volt-ink)]"
+            className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--accent-volt)] px-4 text-[13px] font-bold text-[var(--accent-volt-ink)]"
           >
-            <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+            <Plus className="h-4 w-4" strokeWidth={2.5} />
             <span>{t.plan.newCycleBtn.replace('+ ', '')}</span>
           </button>
         </div>
 
-        <div className="space-y-2">
-          <span className="block text-xs font-medium text-[var(--text-secondary)]">
-            {t.plan.seasonLabel}
-          </span>
-          <div className="space-y-1.5">
-            {data.cycles.map((c) => {
-              const title = lang === 'vi' ? c.nameVi : c.nameEn;
-              const statusText =
-                c.status === 'active'
-                  ? t.plan.statusActive
-                  : c.status === 'completed'
-                    ? t.plan.statusCompleted
-                    : t.plan.statusArchived;
-              const isSelected = c.id === activeCycle.id;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => setActiveCycle(c.id)}
-                  className={`wf-btn flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left ${
-                    isSelected
-                      ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-volt)]'
-                      : 'bg-[var(--bg-app)] wf-hover-elevated'
+        {/* Hairline Season Selector */}
+        <div className="border-y border-[var(--rule)] divide-y divide-[var(--rule)]">
+          {data.cycles.map((c) => {
+            const title = lang === 'vi' ? c.nameVi : c.nameEn;
+            const statusText =
+              c.status === 'active'
+                ? t.plan.statusActive
+                : c.status === 'completed'
+                  ? t.plan.statusCompleted
+                  : t.plan.statusArchived;
+            const isSelected = c.id === activeCycle.id;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setActiveCycle(c.id)}
+                className={`wf-btn flex min-h-[48px] w-full items-center justify-between gap-3 px-2 py-2.5 text-left ${
+                  isSelected
+                    ? 'border-l-2 border-[var(--accent-volt)] bg-[var(--bg-surface)] pl-3'
+                    : 'wf-hover-surface'
+                }`}
+              >
+                <span className="min-w-0 text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
+                  {title}
+                </span>
+                <span
+                  className={`shrink-0 text-[13px] font-semibold ${
+                    c.status === 'active'
+                      ? 'text-[var(--outdoor-text)]'
+                      : 'text-[var(--text-muted)]'
                   }`}
                 >
-                  <span className="min-w-0 text-sm font-semibold leading-snug text-[var(--text-primary)]">
-                    {title}
-                  </span>
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                      c.status === 'active'
-                        ? 'bg-[var(--outdoor-bg)] text-[var(--outdoor-text)]'
-                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                  {statusText}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Overall Completion & Actions */}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="tabular-nums text-[14px] text-[var(--text-secondary)]">
+              {t.plan.overallProgress}: {completedRidesCount}/{totalRidesCount}{' '}
+              {t.plan.ridesCompleted} ({completionPercent}%)
+            </p>
+
+            <button
+              type="button"
+              onClick={handleJumpToCurrent}
+              className="min-h-[36px] text-[13px] font-semibold text-[var(--accent-volt)] underline underline-offset-2"
+            >
+              {t.plan.jumpToCurrent}
+            </button>
+          </div>
+
+          <div
+            aria-hidden="true"
+            className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]"
+          >
+            <div
+              className="wf-progress-bar h-full rounded-full bg-[var(--accent-volt)]"
+              style={{ width: `${completionPercent}%` }}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            {/* Segmented Filter */}
+            <div
+              role="group"
+              aria-label={t.plan.heading}
+              className="inline-flex max-w-full flex-wrap rounded-xl border border-[var(--rule)] bg-[var(--bg-surface)] p-1"
+            >
+              {(['all', 'remaining', 'indoor', 'outdoor'] as const).map((key) => {
+                const active = filter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setFilter(key)}
+                    className={`wf-btn min-h-[38px] rounded-lg px-3 text-[13px] font-semibold ${
+                      active
+                        ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                        : 'text-[var(--text-secondary)]'
                     }`}
                   >
-                    {statusText}
-                  </span>
-                </button>
-              );
-            })}
+                    {t.plan.filters[key]}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => downloadCycleIcs(activeCycle, weeks, t, lang)}
+              className="wf-btn inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3.5 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface"
+            >
+              <CalendarPlus className="h-4 w-4 text-[var(--indoor)]" />
+              <span>{t.plan.exportIcsBtn}</span>
+            </button>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <p className="tabular-nums text-sm text-[var(--text-secondary)]">
-            {t.plan.overallProgress}: {completedRidesCount}/{totalRidesCount}{' '}
-            {t.plan.ridesCompleted} ({completionPercent}%)
-          </p>
-
-          <button
-            type="button"
-            onClick={handleJumpToCurrent}
-            className="text-xs font-semibold text-[var(--accent-volt)] underline underline-offset-2"
-          >
-            {t.plan.jumpToCurrent}
-          </button>
-        </div>
-
-        <div
-          aria-hidden="true"
-          className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]"
-        >
-          <div
-            className="h-full rounded-full bg-[var(--accent-volt)] transition-[width] duration-300"
-            style={{ width: `${completionPercent}%` }}
-          />
-        </div>
-
-        <button
-          type="button"
-          onClick={() => downloadCycleIcs(activeCycle, weeks, t, lang)}
-          className="wf-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--bg-elevated)] px-3.5 text-sm font-semibold text-[var(--text-primary)] wf-hover-surface"
-        >
-          <CalendarPlus className="h-4 w-4 text-[var(--indoor)]" />
-          <span>{t.plan.exportIcsBtn}</span>
-        </button>
       </section>
 
-      {/* Phases & Weeks */}
+      {/* Phases & Hairline Agenda Ledger */}
       {uniquePhases.map((phaseId) => {
         const phaseWeeks = weeks.filter((w) => w.phase === phaseId);
         const phaseCopy = t.phases[phaseId];
 
+        const visibleWeeks = phaseWeeks
+          .map((week) => ({
+            week,
+            matchingDays: week.days.filter(dayMatchesFilter),
+          }))
+          .filter((item) => filter === 'all' || item.matchingDays.length > 0);
+
+        if (visibleWeeks.length === 0) return null;
+
         return (
           <section key={phaseId} className="space-y-2.5">
-            <div className="px-1">
-              <h2 className="text-base font-bold text-[var(--text-primary)]">
+            <div>
+              <h2 className="text-[17px] font-bold text-[var(--text-primary)]">
                 {phaseCopy.name}
               </h2>
-              <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
                 {phaseCopy.focus}
               </p>
             </div>
 
-            <div className="space-y-2.5">
-              {phaseWeeks.map((week) => {
+            <div className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
+              {visibleWeeks.map(({ week, matchingDays }) => {
+                totalVisibleDays += matchingDays.length;
                 const isCurrentWeek = week.weekNumber === currentWeekNumber;
                 const ridingDays = week.days.filter((d) => d.type !== 'rest');
+                const plannedMinutes = ridingDays.reduce(
+                  (sum, d) => sum + d.durationMin,
+                  0,
+                );
                 const doneInWeek = ridingDays.filter(
                   (d) => getLog(d.date).completed,
                 ).length;
@@ -166,52 +232,56 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                   <details
                     key={week.weekNumber}
                     id={`plan-week-${week.weekNumber}`}
-                    open={isCurrentWeek}
-                    className={`wf-week overflow-hidden rounded-2xl bg-[var(--bg-surface)] ${
-                      isCurrentWeek ? 'ring-1 ring-[var(--accent-volt)]/60' : ''
+                    open={isCurrentWeek || filter !== 'all'}
+                    className={`wf-week ${
+                      isCurrentWeek
+                        ? 'border-l-2 border-[var(--accent-volt)] bg-[var(--bg-surface)]/50 pl-3'
+                        : ''
                     }`}
                   >
-                    <summary className="flex min-h-[60px] items-center justify-between gap-3 px-4 py-3 select-none">
+                    <summary className="flex min-h-[60px] items-center justify-between gap-3 py-3 pr-1 select-none">
                       <div className="flex min-w-0 items-center gap-2.5">
                         <ChevronDown className="wf-chevron h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="tabular-nums text-sm font-bold text-[var(--text-primary)]">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="tabular-nums text-[15px] font-bold text-[var(--text-primary)]">
                               {t.plan.weekPrefix} {week.weekNumber}
                             </span>
                             {isCurrentWeek && (
-                              <span className="rounded-full bg-[var(--accent-volt)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-volt-ink)]">
+                              <span className="text-[13px] font-bold text-[var(--accent-volt)]">
                                 {t.plan.currentWeekTag}
                               </span>
                             )}
                             {week.isDeload && (
-                              <span className="rounded-full bg-[var(--amber-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber-text)]">
+                              <span className="text-[13px] font-semibold text-[var(--amber-text)]">
                                 {t.plan.deloadTag}
                               </span>
                             )}
                             {week.hasFtpTest && (
-                              <span className="rounded-full bg-[var(--indoor-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--indoor-text)]">
+                              <span className="text-[13px] font-semibold text-[var(--indoor-text)]">
                                 {t.plan.ftpTag}
                               </span>
                             )}
                           </div>
-                          <p className="tabular-nums mt-0.5 text-xs text-[var(--text-secondary)]">
+                          <p className="tabular-nums mt-0.5 text-[13px] text-[var(--text-secondary)]">
                             {formatDateRange(week.startDate, week.endDate, lang)} ·{' '}
-                            {t.plan.targetWeightLabel} {week.targetWeightKg.toFixed(1)} kg
+                            {formatTotalDuration(plannedMinutes)} ({ridingDays.length}{' '}
+                            {t.plan.filters.ridesShort}) · {t.plan.targetWeightLabel}{' '}
+                            {week.targetWeightKg.toFixed(1)} kg
                           </p>
                         </div>
                       </div>
 
                       <div className="shrink-0 text-right">
-                        <span className="tabular-nums text-sm font-bold text-[var(--text-primary)]">
+                        <span className="tabular-nums text-[14px] font-bold text-[var(--text-primary)]">
                           {doneInWeek}/{ridingDays.length}
                         </span>
                         <div
                           aria-hidden="true"
-                          className="mt-1 h-1.5 w-14 overflow-hidden rounded-full bg-[var(--bg-elevated)]"
+                          className="mt-1 h-1 w-14 overflow-hidden rounded-full bg-[var(--bg-elevated)]"
                         >
                           <div
-                            className="h-full rounded-full bg-[var(--accent-volt)]"
+                            className="wf-progress-bar h-full rounded-full bg-[var(--accent-volt)]"
                             style={{
                               width: `${
                                 ridingDays.length > 0
@@ -225,7 +295,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                     </summary>
 
                     <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]">
-                      {week.days.map((day) => {
+                      {matchingDays.map((day) => {
                         const dayLog = getLog(day.date);
                         const workoutCopy = t.workouts[day.archetype];
                         const isDone = dayLog.completed;
@@ -233,7 +303,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                         return (
                           <li
                             key={day.dayKey}
-                            className="flex items-center gap-2 px-3 py-1.5"
+                            className="flex items-center gap-2 py-1.5"
                           >
                             <button
                               type="button"
@@ -256,7 +326,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                             <button
                               type="button"
                               onClick={() => onOpenDayInToday(day.dayKey)}
-                              className="wf-btn flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left wf-hover-elevated"
+                              className="wf-btn flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left wf-hover-surface"
                             >
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
@@ -264,21 +334,21 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                                     aria-hidden="true"
                                     className={`h-2 w-2 shrink-0 rounded-full ${getTypeDotClass(day.type)}`}
                                   />
-                                  <span className="tabular-nums text-xs font-semibold text-[var(--text-secondary)]">
+                                  <span className="tabular-nums text-[13px] font-semibold text-[var(--text-secondary)]">
                                     {t.weekdaysShort[day.dayOfWeek]} ·{' '}
                                     {formatDateShort(day.date, lang)}
                                   </span>
-                                  <span className="tabular-nums text-xs text-[var(--text-muted)]">
+                                  <span className="tabular-nums text-[13px] text-[var(--text-muted)]">
                                     {day.distanceKm ?? `${day.durationMin}m`}
                                   </span>
                                   {day.isSwapped && (
-                                    <span className="rounded bg-[var(--amber-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--amber-text)]">
+                                    <span className="text-[13px] font-semibold text-[var(--amber-text)]">
                                       {t.plan.swappedTag}
                                     </span>
                                   )}
                                 </div>
                                 <p
-                                  className={`truncate text-sm font-medium ${
+                                  className={`truncate text-[15px] font-medium ${
                                     isDone
                                       ? 'text-[var(--text-muted)] line-through'
                                       : 'text-[var(--text-primary)]'
@@ -301,6 +371,12 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
           </section>
         );
       })}
+
+      {filter !== 'all' && totalVisibleDays === 0 && (
+        <p className="border-t border-[var(--rule)] py-6 text-center text-[14px] text-[var(--text-secondary)]">
+          {t.plan.filters.emptyFiltered}
+        </p>
+      )}
 
       <NewCycleModal dialogRef={newCycleRef} />
     </div>

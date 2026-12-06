@@ -98,7 +98,7 @@ export function OnboardingWizard() {
 
       <main className="mx-auto w-full max-w-xl flex-1 space-y-5 px-4 py-6">
         <div className="flex items-center justify-between gap-2">
-          <span className="tabular-nums text-xs font-bold uppercase tracking-wide text-[var(--accent-volt)]">
+          <span className="tabular-nums text-[13px] font-bold uppercase tracking-wide text-[var(--accent-volt)]">
             {t.onboarding.stepLabel.replace('{step}', String(step))}
           </span>
           <div className="flex gap-1.5" aria-hidden="true">
@@ -114,7 +114,7 @@ export function OnboardingWizard() {
         </div>
 
         {step === 1 && (
-          <section className="space-y-4 rounded-2xl bg-[var(--bg-surface)] p-5">
+          <section className="wf-panel space-y-5 border-y border-[var(--rule)] py-5">
             <div>
               <h1 className="text-xl font-bold text-[var(--text-primary)]">
                 {t.onboarding.step1Title}
@@ -125,7 +125,7 @@ export function OnboardingWizard() {
             </div>
 
             <div className="space-y-2">
-              <span className="block text-xs font-semibold text-[var(--text-secondary)]">
+              <span className="block text-[13px] font-semibold text-[var(--text-secondary)]">
                 {t.onboarding.genderLabel}
               </span>
               <div className="grid grid-cols-2 gap-2.5">
@@ -148,8 +148,8 @@ export function OnboardingWizard() {
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label htmlFor="ob-height" className="block text-xs font-medium text-[var(--text-secondary)]">
+              <div className="min-w-0 space-y-1">
+                <label htmlFor="ob-height" className="block text-[13px] font-medium text-[var(--text-secondary)]">
                   {t.onboarding.heightLabel}
                 </label>
                 <input
@@ -158,11 +158,11 @@ export function OnboardingWizard() {
                   inputMode="numeric"
                   value={heightCm}
                   onChange={(e) => setHeightCm(e.target.value)}
-                  className="tabular-nums min-h-[44px] w-full px-3"
+                  className="tabular-nums min-h-[44px] min-w-0 max-w-full w-full px-3"
                 />
               </div>
-              <div className="space-y-1">
-                <label htmlFor="ob-birth-year" className="block text-xs font-medium text-[var(--text-secondary)]">
+              <div className="min-w-0 space-y-1">
+                <label htmlFor="ob-birth-year" className="block text-[13px] font-medium text-[var(--text-secondary)]">
                   {t.onboarding.birthYearLabel}
                 </label>
                 <input
@@ -171,11 +171,11 @@ export function OnboardingWizard() {
                   inputMode="numeric"
                   value={birthYear}
                   onChange={(e) => setBirthYear(e.target.value)}
-                  className="tabular-nums min-h-[44px] w-full px-3"
+                  className="tabular-nums min-h-[44px] min-w-0 max-w-full w-full px-3"
                 />
               </div>
-              <div className="space-y-1">
-                <label htmlFor="ob-cur-weight" className="block text-xs font-medium text-[var(--text-secondary)]">
+              <div className="min-w-0 space-y-1">
+                <label htmlFor="ob-cur-weight" className="block text-[13px] font-medium text-[var(--text-secondary)]">
                   {t.onboarding.currentWeightLabel}
                 </label>
                 <input
@@ -185,11 +185,11 @@ export function OnboardingWizard() {
                   step="0.1"
                   value={currentWeight}
                   onChange={(e) => setCurrentWeight(e.target.value)}
-                  className="tabular-nums min-h-[44px] w-full px-3"
+                  className="tabular-nums min-h-[44px] min-w-0 max-w-full w-full px-3"
                 />
               </div>
-              <div className="space-y-1">
-                <label htmlFor="ob-tgt-weight" className="block text-xs font-medium text-[var(--text-secondary)]">
+              <div className="min-w-0 space-y-1">
+                <label htmlFor="ob-tgt-weight" className="block text-[13px] font-medium text-[var(--text-secondary)]">
                   {t.onboarding.targetWeightLabel}
                 </label>
                 <input
@@ -199,7 +199,7 @@ export function OnboardingWizard() {
                   step="0.1"
                   value={targetWeight}
                   onChange={(e) => setTargetWeight(e.target.value)}
-                  className="tabular-nums min-h-[44px] w-full px-3"
+                  className="tabular-nums min-h-[44px] min-w-0 max-w-full w-full px-3"
                 />
               </div>
             </div>
@@ -216,7 +216,7 @@ export function OnboardingWizard() {
         )}
 
         {step === 2 && (
-          <section className="space-y-4 rounded-2xl bg-[var(--bg-surface)] p-5">
+          <section className="wf-panel space-y-5 border-y border-[var(--rule)] py-5">
             <div>
               <h1 className="text-xl font-bold text-[var(--text-primary)]">
                 {t.onboarding.step2Title}
@@ -228,14 +228,14 @@ export function OnboardingWizard() {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                <span className="text-[13px] font-semibold text-[var(--text-secondary)]">
                   {t.onboarding.weeklyDaysLabel}
                 </span>
-                <span className="tabular-nums text-xs font-bold text-[var(--accent-volt)]">
+                <span className="tabular-nums text-[13px] font-bold text-[var(--accent-volt)]">
                   {weeklyDays.length}/6
                 </span>
               </div>
-              <div className="grid grid-cols-7 gap-1">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-1">
                 {ALL_DAYS.map((d) => {
                   const active = weeklyDays.includes(d);
                   return (
@@ -244,7 +244,7 @@ export function OnboardingWizard() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => toggleDay(d)}
-                      className={`wf-btn min-h-[44px] rounded-xl text-xs font-bold ${
+                      className={`wf-btn min-h-[44px] rounded-xl text-[13px] font-bold ${
                         active
                           ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
                           : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
@@ -255,11 +255,11 @@ export function OnboardingWizard() {
                   );
                 })}
               </div>
-              <p className="text-xs text-[var(--text-muted)]">{t.onboarding.weeklyDaysHint}</p>
+              <p className="text-[13px] text-[var(--text-muted)]">{t.onboarding.weeklyDaysHint}</p>
             </div>
 
             <div className="space-y-2">
-              <span className="block text-xs font-semibold text-[var(--text-secondary)]">
+              <span className="block text-[13px] font-semibold text-[var(--text-secondary)]">
                 {t.onboarding.rideModeLabel}
               </span>
               <div className="grid grid-cols-1 gap-2">
@@ -269,16 +269,16 @@ export function OnboardingWizard() {
                     type="button"
                     aria-pressed={rideMode === m}
                     onClick={() => setRideMode(m)}
-                    className={`wf-btn flex min-h-[48px] flex-col items-start rounded-xl px-3.5 py-2.5 text-left ${
+                    className={`wf-btn flex min-h-[48px] flex-col items-start border-b border-[var(--rule)] px-1 py-3 text-left ${
                       rideMode === m
-                        ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-volt)]'
-                        : 'bg-[var(--bg-elevated)]/60'
+                        ? 'border-l-2 border-l-[var(--accent-volt)] pl-3'
+                        : 'border-l-2 border-l-transparent pl-3 wf-hover-elevated'
                     }`}
                   >
                     <span className="text-sm font-bold text-[var(--text-primary)]">
                       {t.rideModes[m].title}
                     </span>
-                    <span className="text-xs text-[var(--text-secondary)]">
+                    <span className="text-[13px] text-[var(--text-secondary)]">
                       {t.rideModes[m].desc}
                     </span>
                   </button>
@@ -287,7 +287,7 @@ export function OnboardingWizard() {
             </div>
 
             {rideMode === 'hybrid' && (
-              <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl bg-[var(--bg-elevated)] p-3">
+              <label className="flex min-h-[44px] cursor-pointer items-start gap-3 border-y border-[var(--rule)] py-3">
                 <input
                   type="checkbox"
                   checked={clusterHybrid}
@@ -298,7 +298,7 @@ export function OnboardingWizard() {
                   <span className="block text-sm font-semibold text-[var(--text-primary)]">
                     {t.onboarding.clusterLabel}
                   </span>
-                  <span className="block text-xs text-[var(--text-secondary)]">
+                  <span className="block text-[13px] text-[var(--text-secondary)]">
                     {t.onboarding.clusterHint}
                   </span>
                 </div>
@@ -306,15 +306,15 @@ export function OnboardingWizard() {
             )}
 
             {rideMode !== 'outdoor' && (
-              <div className="space-y-1">
-                <label htmlFor="ob-indoor-app" className="block text-xs font-semibold text-[var(--text-secondary)]">
+              <div className="min-w-0 space-y-1">
+                <label htmlFor="ob-indoor-app" className="block text-[13px] font-semibold text-[var(--text-secondary)]">
                   {t.onboarding.indoorAppLabel}
                 </label>
                 <select
                   id="ob-indoor-app"
                   value={indoorApp}
                   onChange={(e) => setIndoorApp(e.target.value as IndoorApp)}
-                  className="min-h-[44px] w-full px-3"
+                  className="min-h-[44px] min-w-0 max-w-full w-full px-3"
                 >
                   {(['MyWhoosh', 'Zwift', 'Rouvy', 'TrainerRoad', 'BikeComputer'] as const).map((app) => (
                     <option key={app} value={app}>
@@ -326,7 +326,7 @@ export function OnboardingWizard() {
             )}
 
             <div className="space-y-2">
-              <span className="block text-xs font-semibold text-[var(--text-secondary)]">
+              <span className="block text-[13px] font-semibold text-[var(--text-secondary)]">
                 {t.onboarding.sensorTierLabel}
               </span>
               <div className="grid grid-cols-1 gap-2">
@@ -336,16 +336,16 @@ export function OnboardingWizard() {
                     type="button"
                     aria-pressed={sensorTier === tier}
                     onClick={() => setSensorTier(tier)}
-                    className={`wf-btn flex min-h-[48px] flex-col items-start rounded-xl px-3.5 py-2.5 text-left ${
+                    className={`wf-btn flex min-h-[48px] flex-col items-start border-b border-[var(--rule)] px-1 py-3 text-left ${
                       sensorTier === tier
-                        ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-volt)]'
-                        : 'bg-[var(--bg-elevated)]/60'
+                        ? 'border-l-2 border-l-[var(--accent-volt)] pl-3'
+                        : 'border-l-2 border-l-transparent pl-3 wf-hover-elevated'
                     }`}
                   >
                     <span className="text-sm font-bold text-[var(--text-primary)]">
                       {t.sensorTiers[tier].title}
                     </span>
-                    <span className="text-xs text-[var(--text-secondary)]">
+                    <span className="text-[13px] text-[var(--text-secondary)]">
                       {t.sensorTiers[tier].desc}
                     </span>
                   </button>
@@ -353,8 +353,8 @@ export function OnboardingWizard() {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="ob-bike" className="block text-xs font-medium text-[var(--text-secondary)]">
+            <div className="min-w-0 space-y-1">
+              <label htmlFor="ob-bike" className="block text-[13px] font-medium text-[var(--text-secondary)]">
                 {t.onboarding.bikeInfoLabel}
               </label>
               <input
@@ -363,7 +363,7 @@ export function OnboardingWizard() {
                 value={bikeInfo}
                 onChange={(e) => setBikeInfo(e.target.value)}
                 placeholder={t.onboarding.bikeInfoPlaceholder}
-                className="min-h-[44px] w-full px-3"
+                className="min-h-[44px] min-w-0 max-w-full w-full px-3"
               />
             </div>
 
@@ -389,7 +389,7 @@ export function OnboardingWizard() {
         )}
 
         {step === 3 && (
-          <section className="space-y-4 rounded-2xl bg-[var(--bg-surface)] p-5">
+          <section className="wf-panel space-y-5 border-y border-[var(--rule)] py-5">
             <div>
               <h1 className="text-xl font-bold text-[var(--text-primary)]">
                 {t.onboarding.step3Title}
@@ -409,21 +409,21 @@ export function OnboardingWizard() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setCycleType(ct)}
-                    className={`wf-btn flex min-h-[56px] w-full items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-left ${
+                    className={`wf-btn flex min-h-[56px] w-full items-center justify-between gap-3 border-b border-[var(--rule)] px-1 py-3 text-left ${
                       active
-                        ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-volt)]'
-                        : 'bg-[var(--bg-elevated)]/60'
+                        ? 'border-l-2 border-l-[var(--accent-volt)] pl-3'
+                        : 'border-l-2 border-l-transparent pl-3 wf-hover-elevated'
                     }`}
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-[var(--text-primary)]">
                         {copy.title}
                       </p>
-                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                      <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
                         {copy.subtitle}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-[var(--bg-app)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-volt)]">
+                    <span className="tabular-nums shrink-0 px-1 py-1 text-[13px] font-semibold text-[var(--accent-volt)]">
                       {CYCLE_DEFAULTS[ct].totalWeeks}w
                     </span>
                   </button>
@@ -431,8 +431,8 @@ export function OnboardingWizard() {
               })}
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="ob-start-date" className="block text-xs font-medium text-[var(--text-secondary)]">
+            <div className="min-w-0 space-y-1">
+              <label htmlFor="ob-start-date" className="block text-[13px] font-medium text-[var(--text-secondary)]">
                 {t.onboarding.startDateLabel}
               </label>
               <input
@@ -440,7 +440,7 @@ export function OnboardingWizard() {
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="tabular-nums min-h-[44px] w-full px-3"
+                className="tabular-nums min-h-[44px] min-w-0 max-w-full w-full px-3"
               />
             </div>
 
