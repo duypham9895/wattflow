@@ -365,6 +365,9 @@ export interface TranslationSchema {
     stravaSyncedCount: string;
     stravaGuestNotice: string;
     stravaPopupNote: string;
+    stravaConnectError: string;
+    stravaNotConfigured: string;
+    stravaSyncError: string;
     kpiWeight: string;
     kpiWeightDelta: string;
     kpiLost: string;
@@ -1233,6 +1236,9 @@ export const vi: TranslationSchema = {
     stravaSyncedCount: 'Đã cập nhật {n} buổi tập từ Strava.',
     stravaGuestNotice: 'Đăng nhập tài khoản để nối Strava.',
     stravaPopupNote: 'Đồng bộ 7 ngày gần nhất (Ride, VirtualRide, GravelRide) và tự loại công suất ước tính thiếu Power Meter.',
+    stravaConnectError: 'Chưa thể nối Strava lúc này. Kiểm tra kết nối và thử lại.',
+    stravaNotConfigured: 'Kết nối Strava trực tiếp đang tạm đóng. Bạn vẫn đồng bộ được qua tệp .FIT hoặc Intervals.icu.',
+    stravaSyncError: 'Chưa kéo được buổi đạp từ Strava. Thử lại sau vài giây.',
     kpiWeight: 'Cân nặng hiện tại',
     kpiWeightDelta: 'Biến động cân',
     kpiLost: 'Đã giảm',

@@ -165,6 +165,7 @@ interface BootstrapResponse {
   integrations?: Partial<IntegrationsState>;
   stravaConnected: boolean;
   stravaLastSyncedAt: string | null;
+  stravaOAuthEnabled?: boolean;
 }
 
 interface WattFlowContextValue {
@@ -509,6 +510,7 @@ function mapBootstrapToV2(
     integrations: mapBootstrapIntegrations(res.integrations),
     stravaConnected: Boolean(res.stravaConnected),
     stravaLastSyncedAt: res.stravaLastSyncedAt ?? null,
+    stravaOAuthEnabled: res.stravaOAuthEnabled ?? true,
   };
 }
 
@@ -762,6 +764,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
                 : prev.wellnessHistory,
             stravaConnected: mapped.stravaConnected,
             stravaLastSyncedAt: mapped.stravaLastSyncedAt,
+            stravaOAuthEnabled: mapped.stravaOAuthEnabled,
           }));
         }
 
@@ -1695,7 +1698,13 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       const resp = await fetch('/api/strava/connect', {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!resp.ok) return { ok: false, error: 'connect_failed' };
+      if (!resp.ok) {
+        const errBody = (await resp.json().catch(() => null)) as { error?: string } | null;
+        return {
+          ok: false,
+          error: errBody?.error === 'strava_not_configured' ? 'not_configured' : 'connect_failed',
+        };
+      }
       const json = (await resp.json()) as { url?: string };
       if (!json.url) return { ok: false, error: 'missing_url' };
       pendingStravaReturnRef.current = true;

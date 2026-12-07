@@ -216,6 +216,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
+    const stravaOAuthEnabled = Boolean(
+      process.env.STRAVA_CLIENT_ID &&
+        process.env.STRAVA_CLIENT_SECRET &&
+        (process.env.STRAVA_STATE_SECRET || process.env.INTEGRATION_TOKEN_SECRET || '').length >=
+          16 &&
+        process.env.APP_BASE_URL,
+    );
+
     const needsDuySeed =
       userEmail === DUY_SEED_EMAIL && cyclesData.length === 0;
 
@@ -231,6 +239,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         integrations: buildIntegrationsPayload(providerConnectionsData),
         stravaConnected: Boolean(stravaRes.data?.strava_athlete_id),
         stravaLastSyncedAt: stravaRes.data?.last_synced_at ?? null,
+        stravaOAuthEnabled,
       });
     }
 
@@ -340,6 +349,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       integrations: buildIntegrationsPayload(providerConnectionsData),
       stravaConnected: Boolean(stravaRes.data?.strava_athlete_id),
       stravaLastSyncedAt: stravaRes.data?.last_synced_at ?? null,
+      stravaOAuthEnabled,
     });
   } catch (err) {
     if (err instanceof UnauthorizedError) {

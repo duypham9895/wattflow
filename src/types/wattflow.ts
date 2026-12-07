@@ -289,6 +289,7 @@ export interface WattFlowDataV2 {
   integrations?: IntegrationsState;
   stravaConnected: boolean;
   stravaLastSyncedAt?: string | null;
+  stravaOAuthEnabled?: boolean;
 }
 
 export interface PlannedDay {
