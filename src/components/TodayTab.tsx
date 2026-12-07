@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   Award,
   Bike,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -63,6 +64,7 @@ interface TodayTabProps {
   onSelectDay: (dayKey: DayKey) => void;
   onGoToZones: () => void;
   onGoToPlan: () => void;
+  onOpenLibraryForDate?: (dateIso: string) => void;
 }
 
 function getTypeStyle(type: PlannedDay['type']) {
@@ -95,6 +97,7 @@ export function TodayTab({
   onSelectDay,
   onGoToZones,
   onGoToPlan,
+  onOpenLibraryForDate,
 }: TodayTabProps) {
   const { lang, t } = useLanguage();
   const {
@@ -670,7 +673,9 @@ export function TodayTab({
                 </span>
                 {selectedDay.importedSource && (
                   <span className="text-[13px] font-semibold text-[var(--indoor-text)]">
-                    {t.today.syncedFromMyWhooshBadge}
+                    {selectedDay.importedSource === 'wattflow_library'
+                      ? t.today.libraryBadge
+                      : t.today.syncedFromMyWhooshBadge}
                   </span>
                 )}
                 {log.stravaActivityId && (
@@ -1161,7 +1166,22 @@ export function TodayTab({
                       className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--rule-ui)] px-3.5 text-[13px] font-semibold text-[var(--indoor-text)] wf-hover-elevated"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>{t.today.revertImportedBtn}</span>
+                      <span>
+                        {selectedDay.importedSource === 'wattflow_library'
+                          ? t.today.revertLibraryBtn
+                          : t.today.revertImportedBtn}
+                      </span>
+                    </button>
+                  )}
+
+                  {onOpenLibraryForDate && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenLibraryForDate(selectedDay.date)}
+                      className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--rule-ui)] px-3.5 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-elevated"
+                    >
+                      <BookOpen className="h-3.5 w-3.5 text-[var(--accent-volt)]" />
+                      <span>{t.today.pickFromLibraryBtn}</span>
                     </button>
                   )}
                 </div>

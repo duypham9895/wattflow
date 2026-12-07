@@ -18,6 +18,8 @@ import type {
   SensorTier,
   TidModel,
   WorkoutArchetype,
+  WorkoutDifficulty,
+  WorkoutLibraryCategory,
 } from '../types/wattflow';
 
 export interface TranslationSchema {
@@ -176,7 +178,10 @@ export interface TranslationSchema {
     readinessSwitchZ2Btn: string;
     readinessSwapBtn: string;
     syncedFromMyWhooshBadge: string;
+    libraryBadge: string;
     revertImportedBtn: string;
+    revertLibraryBtn: string;
+    pickFromLibraryBtn: string;
     stravaSyncedBadge: string;
     stravaDuration: string;
     stravaDistance: string;
@@ -254,6 +259,8 @@ export interface TranslationSchema {
   >;
   plan: {
     heading: string;
+    subTabs: Record<'schedule' | 'library', string>;
+    libraryTag: string;
     seasonLabel: string;
     newCycleBtn: string;
     exportIcsBtn: string;
@@ -576,6 +583,37 @@ export interface TranslationSchema {
     providerDisconnectBtn: string;
     providerActionDone: string;
     providerActionError: string;
+  };
+  library: {
+    heading: string;
+    subheading: string;
+    searchPlaceholder: string;
+    searchAria: string;
+    categoryGroupAria: string;
+    allCategories: string;
+    categories: Record<WorkoutLibraryCategory, string>;
+    durationLabel: string;
+    durationOptions: Record<'all' | 'short' | 'medium' | 'long', string>;
+    difficultyLabel: string;
+    difficulties: Record<'all' | WorkoutDifficulty, string>;
+    resultsCount: string;
+    emptyState: string;
+    resetFiltersBtn: string;
+    targetBanner: string;
+    clearTargetBtn: string;
+    assignDateLabel: string;
+    assignBtn: string;
+    assignedSuccess: string;
+    openInTodayBtn: string;
+    pushIntervalsBtn: string;
+    pushIntervalsBusy: string;
+    pushIntervalsSuccess: string;
+    pushIntervalsError: string;
+    stepsHeading: string;
+    estimatedKjLabel: string;
+    expandAria: string;
+    collapseAria: string;
+    coachNoteLabel: string;
   };
 }
 
@@ -903,7 +941,10 @@ export const vi: TranslationSchema = {
     readinessSwitchZ2Btn: 'Đổi sang bài 30p gọn',
     readinessSwapBtn: 'Dời sang ngày nghỉ',
     syncedFromMyWhooshBadge: 'Đồng bộ từ MyWhoosh',
+    libraryBadge: 'Thư viện WattFlow',
     revertImportedBtn: 'Khôi phục bài WattFlow',
+    revertLibraryBtn: 'Khôi phục bài mặc định',
+    pickFromLibraryBtn: 'Đổi bài từ Thư viện',
     stravaSyncedBadge: 'Đã nhập từ Strava',
     stravaDuration: 'Thời gian',
     stravaDistance: 'Quãng đường',
@@ -1200,6 +1241,11 @@ export const vi: TranslationSchema = {
   },
   plan: {
     heading: 'Lộ trình & Chu kỳ',
+    subTabs: {
+      schedule: 'Lộ trình',
+      library: 'Thư viện bài tập',
+    },
+    libraryTag: 'Thư viện',
     seasonLabel: 'Chu kỳ đang theo dõi',
     newCycleBtn: '+ Tạo chu kỳ mới',
     exportIcsBtn: 'Xuất tệp lịch (.ics)',
@@ -1626,5 +1672,56 @@ export const vi: TranslationSchema = {
     providerDisconnectBtn: 'Ngắt nối',
     providerActionDone: 'Đã đồng bộ xong dữ liệu mới nhất.',
     providerActionError: 'Chưa hoàn tất kết nối với nền tảng này. Hãy thử lại sau.',
+  },
+  library: {
+    heading: 'Thư viện Bài tập WattFlow',
+    subheading: '72 giáo án cấu trúc chuẩn sinh lý theo %FTP cá nhân. Xem trước từng pha, gắn vào lịch tập hoặc xuất trực tiếp sang MyWhoosh, Zwift, Garmin và Intervals.icu.',
+    searchPlaceholder: 'Tìm bài tập, vùng (vd. Sweet Spot)',
+    searchAria: 'Tìm kiếm bài tập trong thư viện',
+    categoryGroupAria: 'Lọc theo nhóm bài tập',
+    allCategories: 'Tất cả nhóm',
+    categories: {
+      recovery: 'Hồi phục',
+      endurance: 'Nền Z2',
+      tempo: 'Tempo Z3',
+      sweet_spot: 'Sweet Spot',
+      over_unders: 'Trên-Dưới',
+      threshold: 'Ngưỡng Z4',
+      vo2max: 'VO2max',
+      climbing: 'Leo đèo',
+      anaerobic_testing: 'Kỵ khí & Test',
+    },
+    durationLabel: 'Thời lượng',
+    durationOptions: {
+      all: 'Mọi thời lượng',
+      short: 'Ngắn (<= 45p)',
+      medium: 'Vừa (46–70p)',
+      long: 'Dài (> 70p)',
+    },
+    difficultyLabel: 'Cấp độ',
+    difficulties: {
+      all: 'Tất cả cấp độ',
+      beginner: 'Cơ bản',
+      intermediate: 'Trung bình',
+      advanced: 'Nâng cao',
+    },
+    resultsCount: '{n} bài tập phù hợp',
+    emptyState: 'Không có bài tập khớp bộ lọc hiện tại.',
+    resetFiltersBtn: 'Đặt lại bộ lọc',
+    targetBanner: 'Đang chọn bài cho ngày {date}',
+    clearTargetBtn: 'Bỏ chọn ngày',
+    assignDateLabel: 'Gắn vào ngày tập',
+    assignBtn: 'Gắn vào lịch',
+    assignedSuccess: 'Đã gắn "{title}" vào ngày {date}.',
+    openInTodayBtn: 'Mở ngày này ở Hôm nay',
+    pushIntervalsBtn: 'Đẩy sang Intervals.icu / MyWhoosh',
+    pushIntervalsBusy: 'Đang đẩy bài tập...',
+    pushIntervalsSuccess: 'Đã đẩy "{title}" lên lịch Intervals.icu ({date}).',
+    pushIntervalsError: 'Chưa đẩy được sang Intervals.icu. Hãy kiểm tra kết nối trong Cài đặt.',
+    stepsHeading: 'Chi tiết các pha công suất',
+    estimatedKjLabel: 'Ước tính ~{kj} kJ',
+    expandAria: 'Mở chi tiết bài tập',
+    collapseAria: 'Thu gọn chi tiết bài tập',
+    coachNoteLabel: 'Ghi chú HLV',
   },
 };

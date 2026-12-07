@@ -43,7 +43,39 @@ export type ImportedWorkoutSource =
   | 'mywhoosh_json'
   | 'mywhoosh_zwo'
   | 'intervals_calendar'
-  | 'erg_mrc';
+  | 'erg_mrc'
+  | 'wattflow_library';
+
+export type WorkoutLibraryCategory =
+  | 'recovery'
+  | 'endurance'
+  | 'tempo'
+  | 'sweet_spot'
+  | 'over_unders'
+  | 'threshold'
+  | 'vo2max'
+  | 'climbing'
+  | 'anaerobic_testing';
+
+export type WorkoutDifficulty = 'beginner' | 'intermediate' | 'advanced';
+
+export interface LibraryWorkout {
+  id: string;
+  category: WorkoutLibraryCategory;
+  difficulty: WorkoutDifficulty;
+  titleVi: string;
+  titleEn: string;
+  focusVi: string;
+  focusEn: string;
+  coachNoteVi: string;
+  coachNoteEn: string;
+  cadenceTarget: string;
+  durationMin: number;
+  plannedIf: number;
+  plannedTss: number;
+  primaryZone: PowerZoneId;
+  blocks: WorkoutBlock[];
+}
 
 export interface ImportedWorkoutOverride {
   id: string;

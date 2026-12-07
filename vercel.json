@@ -8,6 +8,7 @@
     { "source": "/app/(.*)", "destination": "/app.html" },
     { "source": "/today", "destination": "/app.html" },
     { "source": "/plan", "destination": "/app.html" },
+    { "source": "/plan/(.*)", "destination": "/app.html" },
     { "source": "/zones", "destination": "/app.html" },
     { "source": "/progress", "destination": "/app.html" },
     { "source": "/progress/(.*)", "destination": "/app.html" },

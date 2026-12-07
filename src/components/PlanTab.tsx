@@ -6,6 +6,7 @@ import {
   readPersistedUiState,
   type PlanFilter,
 } from '../lib/router';
+import type { PlanSubView } from '../lib/router';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type { DayKey, PhaseId, PlannedDay } from '../types/wattflow';
 import { addDays, formatDateFull, formatDateRange, formatDateShort } from '../utils/dates';
@@ -17,10 +18,19 @@ const loadNewCycleModal = () => import('./NewCycleModal');
 const NewCycleModal = lazy(() =>
   loadNewCycleModal().then((m) => ({ default: m.NewCycleModal })),
 );
+const loadWorkoutLibraryView = () => import('./WorkoutLibraryView');
+const WorkoutLibraryView = lazy(() =>
+  loadWorkoutLibraryView().then((m) => ({ default: m.WorkoutLibraryView })),
+);
 
 interface PlanTabProps {
   currentWeekNumber: number;
+  view: PlanSubView;
+  onChangeView: (view: PlanSubView) => void;
+  targetDateForLibrary?: string | null;
+  onClearTargetDate?: () => void;
   onOpenDayInToday: (dayKey: DayKey) => void;
+  onOpenDateInToday: (dateIso: string) => void;
 }
 
 function getTypeDotClass(type: PlannedDay['type']) {
@@ -37,7 +47,15 @@ function formatTotalDuration(totalMin: number): string {
   return `${mins}m`;
 }
 
-export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
+export function PlanTab({
+  currentWeekNumber,
+  view,
+  onChangeView,
+  targetDateForLibrary,
+  onClearTargetDate,
+  onOpenDayInToday,
+  onOpenDateInToday,
+}: PlanTabProps) {
   const { lang, t } = useLanguage();
   const {
     data,
@@ -63,7 +81,9 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
   );
   const [myWhooshPullBusy, setMyWhooshPullBusy] = useState(false);
   const planFileInputRef = useRef<HTMLInputElement | null>(null);
-  const importedCount = Object.keys(activeCycle.customSwaps.importedWorkouts ?? {}).length;
+  const importedCount = Object.values(activeCycle.customSwaps.importedWorkouts ?? {}).filter(
+    (entry) => entry.source !== 'wattflow_library',
+  ).length;
   const showMyWhooshControls =
     data.profile.planSource === 'mywhoosh_sync' || data.profile.indoorApp === 'MyWhoosh';
 
@@ -142,6 +162,28 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
 
   return (
     <div className="wf-panel space-y-5">
+      <div role="group" aria-label={t.plan.heading} className="grid grid-cols-2 border-b border-[var(--rule)]">
+        {(['schedule', 'library'] as const).map((item) => (
+          <button
+            key={item}
+            type="button"
+            aria-pressed={view === item}
+            aria-controls={`plan-${item}`}
+            onClick={() => onChangeView(item)}
+            onMouseEnter={item === 'library' ? () => void loadWorkoutLibraryView() : undefined}
+            onFocus={item === 'library' ? () => void loadWorkoutLibraryView() : undefined}
+            className={`wf-btn -mb-px min-h-[48px] border-b-2 px-3 text-[15px] font-semibold ${
+              view === item
+                ? 'border-b-[var(--accent-volt)] text-[var(--accent-volt)]'
+                : 'border-b-transparent text-[var(--text-secondary)] wf-hover-surface'
+            }`}
+          >
+            {t.plan.subTabs[item]}
+          </button>
+        ))}
+      </div>
+
+      <div id="plan-schedule" hidden={view !== 'schedule'} className="space-y-5">
       {/* Typographic Season Masthead (Zero outer card box) */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -625,7 +667,9 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                                   )}
                                   {day.importedSource && (
                                     <span className="text-[13px] font-semibold text-[var(--indoor-text)]">
-                                      {t.plan.syncedMyWhooshTag}
+                                      {day.importedSource === 'wattflow_library'
+                                        ? t.plan.libraryTag
+                                        : t.plan.syncedMyWhooshTag}
                                     </span>
                                   )}
                                   {day.offBike?.kind === 'heavy_strength' && (
@@ -709,6 +753,19 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
       <Suspense fallback={null}>
         <NewCycleModal dialogRef={newCycleRef} />
       </Suspense>
+      </div>
+
+      {view === 'library' && (
+        <div id="plan-library">
+          <Suspense fallback={null}>
+            <WorkoutLibraryView
+              targetDate={targetDateForLibrary}
+              onClearTargetDate={onClearTargetDate}
+              onOpenDateInToday={onOpenDateInToday}
+            />
+          </Suspense>
+        </div>
+      )}
     </div>
   );
 }
