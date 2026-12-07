@@ -21,6 +21,7 @@ fs.writeFileSync(
     `export { mapStravaSummaryToTransientActivity, fetchStravaCyclingActivitiesWindow } from ${JSON.stringify(path.join(root, 'api/strava/sync.ts'))};`,
     `export { enrichGarminActivityRowWithFtp, ensureFreshGarminToken, pushGarminWorkoutsWithRetry } from ${JSON.stringify(path.join(root, 'api/garmin.ts'))};`,
     `export { ensureFreshWahooToken, fetchWahooWorkoutsWithRetry, pushWahooPlansWithRetry } from ${JSON.stringify(path.join(root, 'api/wahoo.ts'))};`,
+    `export { isEmptySwaps } from ${JSON.stringify(path.join(root, 'api/bootstrap.ts'))};`,
   ].join('\n'),
   'utf8',
 );
@@ -537,6 +538,122 @@ try {
     assert.equal(wahooPlanRefreshes, 1);
     assert.equal(wahooPlanRes.retriedAuth, true);
     assert.equal(wahooPlanRes.pushedCount, 1);
+
+    // 10. Intervals.icu planned workout calendar pull normalizer (for MyWhoosh <-> Intervals sync)
+    const skippedWattFlowEcho = mod.normalizeIntervalsPlannedEvent({
+      id: 910,
+      category: 'WORKOUT',
+      type: 'VirtualRide',
+      external_id: 'wattflow:cycle-12w:2026-12-08',
+      start_date_local: '2026-12-08T00:00:00',
+      name: 'WattFlow Echo',
+    });
+    assert.equal(skippedWattFlowEcho, null, 'Must skip WattFlow own pushed calendar events');
+
+    const skippedRunPlan = mod.normalizeIntervalsPlannedEvent({
+      id: 911,
+      category: 'WORKOUT',
+      type: 'Run',
+      start_date_local: '2026-12-08T00:00:00',
+      name: 'Easy Jog',
+    });
+    assert.equal(skippedRunPlan, null, 'Must skip non-cycling workout events');
+
+    const structuredIntervalsPlan = mod.normalizeIntervalsPlannedEvent(
+      {
+        id: 912,
+        category: 'WORKOUT',
+        type: 'VirtualRide',
+        start_date_local: '2026-12-09T00:00:00',
+        name: 'MyWhoosh SS Builder',
+        description: 'Synced from MyWhoosh via Intervals',
+        workout_doc: {
+          ftp: 220,
+          steps: [
+            { duration: 600, warmup: true, power: { start: 50, end: 70, units: '%ftp' }, cadence: { value: 90 } },
+            {
+              reps: 2,
+              steps: [
+                { duration: 600, power: { value: 90, units: '%ftp' }, cadence: { value: 88 } },
+                { duration: 180, power: { value: 55, units: '%ftp' } },
+              ],
+            },
+            { duration: 480, cooldown: true, power: { start: 60, end: 45, units: '%ftp' } },
+          ],
+        },
+      },
+      220,
+    );
+    assert.ok(structuredIntervalsPlan);
+    assert.equal(structuredIntervalsPlan.date, '2026-12-09');
+    assert.equal(structuredIntervalsPlan.isIndoor, true);
+    assert.equal(structuredIntervalsPlan.blocks.length, 6);
+    assert.equal(structuredIntervalsPlan.durationMin, 44);
+    assert.ok(structuredIntervalsPlan.plannedTss > 0 && structuredIntervalsPlan.plannedIf > 0.7);
+
+    const summaryOnlyIntervalsPlan = mod.normalizeIntervalsPlannedEvent(
+      {
+        id: 913,
+        category: 'WORKOUT',
+        type: 'Ride',
+        start_date_local: '2026-12-11T05:00:00',
+        name: 'Group Tempo Ride',
+        moving_time: 3600,
+        icu_intensity: 80,
+      },
+      220,
+    );
+    assert.ok(summaryOnlyIntervalsPlan);
+    assert.equal(summaryOnlyIntervalsPlan.isIndoor, false);
+    assert.equal(summaryOnlyIntervalsPlan.blocks.length, 3);
+    assert.equal(summaryOnlyIntervalsPlan.durationMin, 60);
+
+    // Zero/missing duration steps inside workout_doc must be skipped; high-IF summary stays non-inverted
+    const intervalsZeroAndHigh = mod.normalizeIntervalsPlannedEvent(
+      {
+        id: 914,
+        category: 'WORKOUT',
+        type: 'VirtualRide',
+        start_date_local: '2026-12-12T00:00:00',
+        name: 'Cue & Anaerobics',
+        workout_doc: {
+          ftp: 220,
+          steps: [
+            { text: 'Cadence drill cue only' },
+            { duration: 0, power: { value: 90 } },
+            { duration: 300, power: { value: 85, units: '%ftp' } },
+          ],
+        },
+      },
+      220,
+    );
+    assert.equal(intervalsZeroAndHigh?.blocks.length, 1, 'Cue-only/zero-duration steps must be ignored');
+
+    const highIfSummary = mod.normalizeIntervalsPlannedEvent(
+      {
+        id: 915,
+        category: 'WORKOUT',
+        type: 'VirtualRide',
+        start_date_local: '2026-12-13T00:00:00',
+        name: 'Anaerobic Sprint Summary',
+        moving_time: 2400,
+        icu_intensity: 1.28,
+      },
+      220,
+    );
+    assert.ok(highIfSummary);
+    assert.ok(
+      highIfSummary.blocks.every((b) => b.powerPctLow <= b.powerPctHigh),
+      'High-IF summary fallback must preserve powerPctLow <= powerPctHigh',
+    );
+
+    // api/bootstrap.ts isEmptySwaps preserves cycles that contain importedWorkouts
+    assert.equal(mod.isEmptySwaps({ swappedPairs: [], rainOverrides: {} }), true);
+    assert.equal(mod.isEmptySwaps({ swappedPairs: [], rainOverrides: {}, importedWorkouts: {} }), true);
+    assert.equal(
+      mod.isEmptySwaps({ swappedPairs: [], rainOverrides: {}, importedWorkouts: { '2026-12-10': { id: 'x' } } }),
+      false,
+    );
   } finally {
     if (prevTokenEnv === undefined) delete process.env.INTEGRATION_TOKEN_SECRET;
     else process.env.INTEGRATION_TOKEN_SECRET = prevTokenEnv;

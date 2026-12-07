@@ -86,6 +86,8 @@ export function buildCycleIcsContent(
       }
 
       const copy = t.workouts[day.archetype];
+      const rideTitle = day.customTitle ?? copy.title;
+      const rideTip = day.customDescription || copy.coachTip;
       const { startHHMM, endHHMM, isEarlyMorning } = addMinutesToTimeWindow(
         day.timeWindow,
         day.durationMin,
@@ -103,7 +105,7 @@ export function buildCycleIcsContent(
         day.indoorInstruction ? `${day.indoorInstruction}` : '',
         day.distanceKm ? `${day.distanceKm}` : `${day.durationMin} min`,
         offBikeSummary,
-        copy.coachTip,
+        rideTip,
       ].filter(Boolean);
 
       lines.push('BEGIN:VEVENT');
@@ -112,7 +114,7 @@ export function buildCycleIcsContent(
       lines.push(`DTSTART;TZID=Asia/Ho_Chi_Minh:${dtStart}`);
       lines.push(`DTEND;TZID=Asia/Ho_Chi_Minh:${dtEnd}`);
       lines.push(
-        `SUMMARY:${escapeIcsText(`WattFlow · ${copy.title}${hasStrength ? ' + Strength' : ''}`)}`,
+        `SUMMARY:${escapeIcsText(`WattFlow · ${rideTitle}${hasStrength ? ' + Strength' : ''}`)}`,
       );
       lines.push(`DESCRIPTION:${escapeIcsText(descParts.join('\n'))}`);
 
@@ -120,19 +122,19 @@ export function buildCycleIcsContent(
         // Night-before reminder (8h prior = ~21:00) + 30m prior (04:30)
         lines.push('BEGIN:VALARM');
         lines.push('ACTION:DISPLAY');
-        lines.push(`DESCRIPTION:${escapeIcsText(copy.title)}`);
+        lines.push(`DESCRIPTION:${escapeIcsText(rideTitle)}`);
         lines.push('TRIGGER:-PT8H');
         lines.push('END:VALARM');
 
         lines.push('BEGIN:VALARM');
         lines.push('ACTION:DISPLAY');
-        lines.push(`DESCRIPTION:${escapeIcsText(copy.title)}`);
+        lines.push(`DESCRIPTION:${escapeIcsText(rideTitle)}`);
         lines.push('TRIGGER:-PT30M');
         lines.push('END:VALARM');
       } else {
         lines.push('BEGIN:VALARM');
         lines.push('ACTION:DISPLAY');
-        lines.push(`DESCRIPTION:${escapeIcsText(copy.title)}`);
+        lines.push(`DESCRIPTION:${escapeIcsText(rideTitle)}`);
         lines.push('TRIGGER:-PT15M');
         lines.push('END:VALARM');
       }

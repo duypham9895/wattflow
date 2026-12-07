@@ -16,6 +16,27 @@ export interface WorkoutPushInput {
   blocks?: WorkoutBlockInput[];
 }
 
+export interface NormalizedPlannedBlock extends WorkoutBlockInput {
+  id: string;
+  labelVi: string;
+  labelEn: string;
+  zoneId: 'Z1' | 'Z2' | 'Z3' | 'SS' | 'Z4' | 'Z5' | 'Z6' | 'Z7';
+}
+
+export interface NormalizedPlannedEvent {
+  id: string;
+  externalId: string;
+  date: string;
+  name: string;
+  description?: string;
+  isIndoor: boolean;
+  durationMin: number;
+  blocks: NormalizedPlannedBlock[];
+  plannedTss?: number;
+  plannedIf?: number;
+  cadenceTarget?: string;
+}
+
 export interface NormalizedRideRow {
   source: 'intervals' | 'wahoo' | 'garmin';
   external_id: string;
@@ -88,6 +109,248 @@ export function buildIntervalsBulkEventsPayload(
         }
       : {}),
   }));
+}
+
+function zoneIdForPctServer(pct: number): NormalizedPlannedBlock['zoneId'] {
+  if (pct <= 55) return 'Z1';
+  if (pct <= 75) return 'Z2';
+  if (pct <= 87) return 'Z3';
+  if (pct <= 94) return 'SS';
+  if (pct <= 105) return 'Z4';
+  if (pct <= 120) return 'Z5';
+  if (pct <= 150) return 'Z6';
+  return 'Z7';
+}
+
+function clampServerPct(val: number): number {
+  if (!Number.isFinite(val)) return 65;
+  return Math.max(25, Math.min(250, Math.round(val)));
+}
+
+function resolveIntervalsPowerValue(rawVal: unknown, units: string, ftp: number): number {
+  const num = Number(rawVal);
+  if (!Number.isFinite(num) || num <= 0) return 65;
+  if (units === 'w' || units === 'watts' || (num > 250 && ftp >= 50)) {
+    return clampServerPct((num / Math.max(50, ftp)) * 100);
+  }
+  return num <= 3.5 ? clampServerPct(num * 100) : clampServerPct(num);
+}
+
+function flattenIntervalsSteps(
+  rawSteps: unknown[],
+  docFtp: number,
+  out: NormalizedPlannedBlock[],
+): void {
+  for (const item of rawSteps) {
+    if (!item || typeof item !== 'object') continue;
+    const step = item as Record<string, unknown>;
+    if (Array.isArray(step.steps)) {
+      const reps = Math.max(1, Math.min(30, Math.round(Number(step.reps ?? 1) || 1)));
+      for (let r = 0; r < reps; r += 1) {
+        flattenIntervalsSteps(step.steps, docFtp, out);
+      }
+      continue;
+    }
+
+    const rawDur = Number(step.duration);
+    if (!Number.isFinite(rawDur) || rawDur <= 0) continue;
+    const durSec = Math.max(15, Math.round(rawDur));
+
+    let pctLow = 65;
+    let pctHigh = 65;
+    if (step.power && typeof step.power === 'object') {
+      const pObj = step.power as Record<string, unknown>;
+      const units = String(pObj.units ?? '%ftp').toLowerCase();
+      if (pObj.start !== undefined || pObj.end !== undefined) {
+        const s = resolveIntervalsPowerValue(pObj.start ?? pObj.value, units, docFtp);
+        const e = resolveIntervalsPowerValue(pObj.end ?? pObj.value ?? pObj.start, units, docFtp);
+        pctLow = Math.min(s, e);
+        pctHigh = Math.max(s, e);
+      } else {
+        const v = resolveIntervalsPowerValue(pObj.value, units, docFtp);
+        pctLow = v;
+        pctHigh = v;
+      }
+    } else if (typeof step.power === 'number') {
+      const v = resolveIntervalsPowerValue(step.power, '%ftp', docFtp);
+      pctLow = v;
+      pctHigh = v;
+    }
+
+    const avgPct = (pctLow + pctHigh) / 2;
+    const zoneId = zoneIdForPctServer(avgPct);
+    const kind: WorkoutBlockInput['kind'] = step.warmup
+      ? 'warmup'
+      : step.cooldown
+        ? 'cooldown'
+        : avgPct >= 76
+          ? 'work'
+          : avgPct <= 58
+            ? 'rest'
+            : 'steady';
+    const labelMap: Record<WorkoutBlockInput['kind'], { vi: string; en: string }> = {
+      warmup: { vi: 'Khởi động', en: 'Warm-up' },
+      steady: { vi: 'Đạp đều', en: 'Steady' },
+      work: { vi: `Vào nhịp ${zoneId}`, en: `${zoneId} Work` },
+      rest: { vi: 'Hồi phục nhẹ', en: 'Recovery' },
+      cooldown: { vi: 'Thả lỏng', en: 'Cool-down' },
+    };
+
+    let cadenceRpm: string | undefined;
+    if (step.cadence && typeof step.cadence === 'object') {
+      const cObj = step.cadence as Record<string, unknown>;
+      const cVal = Number(cObj.value ?? cObj.start ?? 0);
+      if (Number.isFinite(cVal) && cVal >= 40 && cVal <= 140) {
+        cadenceRpm = `${Math.round(cVal)} rpm`;
+      }
+    } else if (typeof step.cadence === 'number' && step.cadence >= 40 && step.cadence <= 140) {
+      cadenceRpm = `${Math.round(step.cadence)} rpm`;
+    }
+
+    out.push({
+      id: `icu-${out.length + 1}`,
+      kind,
+      labelVi: labelMap[kind].vi,
+      labelEn: labelMap[kind].en,
+      durationSec: durSec,
+      powerPctLow: pctLow,
+      powerPctHigh: pctHigh,
+      zoneId,
+      ...(cadenceRpm ? { cadenceRpm } : {}),
+    });
+  }
+}
+
+export function normalizeIntervalsPlannedEvent(
+  raw: Record<string, unknown>,
+  defaultFtpWatts = 200,
+): NormalizedPlannedEvent | null {
+  const category = String(raw.category || 'WORKOUT').toUpperCase();
+  if (category !== 'WORKOUT') return null;
+
+  const extIdRaw = String(raw.external_id || '');
+  if (extIdRaw.startsWith('wattflow:')) return null;
+
+  const actType = String(raw.type || '');
+  if (actType && !CYCLING_TYPES.has(actType)) return null;
+
+  const id = raw.id != null ? String(raw.id) : '';
+  const startLocal = String(raw.start_date_local || raw.start_date || '');
+  const date = /^\d{4}-\d{2}-\d{2}/.test(startLocal) ? startLocal.slice(0, 10) : '';
+  const name = String(raw.name || '').trim();
+  if (!id || !date || !name) return null;
+
+  const doc =
+    raw.workout_doc && typeof raw.workout_doc === 'object'
+      ? (raw.workout_doc as Record<string, unknown>)
+      : null;
+  const docFtp = roundOrNull(doc?.ftp) ?? defaultFtpWatts;
+
+  const blocks: NormalizedPlannedBlock[] = [];
+  if (doc && Array.isArray(doc.steps)) {
+    flattenIntervalsSteps(doc.steps, docFtp, blocks);
+  }
+
+  let totalSec = blocks.reduce((acc, b) => acc + b.durationSec, 0);
+  if (blocks.length === 0) {
+    const rawSec =
+      roundOrNull(raw.moving_time ?? raw.elapsed_time ?? doc?.duration) ?? 2700;
+    totalSec = Math.max(600, Math.min(8 * 3600, rawSec));
+    const rawIf = roundOrNull(raw.icu_intensity, 2);
+    const estIf =
+      rawIf !== null
+        ? rawIf > 2
+          ? rawIf / 100
+          : rawIf
+        : Number(raw.icu_training_load) > 0
+          ? Math.sqrt(Number(raw.icu_training_load) / ((totalSec / 3600) * 100))
+          : 0.68;
+    const targetPct = clampServerPct(estIf * 100);
+    const wuSec = totalSec >= 2100 ? 480 : 300;
+    const cdSec = totalSec >= 2100 ? 360 : 240;
+    const mainSec = Math.max(300, totalSec - wuSec - cdSec);
+    const mainKind: WorkoutBlockInput['kind'] = targetPct >= 76 ? 'work' : 'steady';
+    const mainLo = clampServerPct(Math.max(48, targetPct - 3));
+    const mainHi = clampServerPct(Math.max(mainLo, targetPct + 3));
+    blocks.push(
+      {
+        id: 'icu-wu',
+        kind: 'warmup',
+        labelVi: 'Khởi động',
+        labelEn: 'Warm-up',
+        durationSec: wuSec,
+        powerPctLow: 50,
+        powerPctHigh: 65,
+        zoneId: 'Z1',
+      },
+      {
+        id: 'icu-main',
+        kind: mainKind,
+        labelVi: mainKind === 'work' ? `Vào nhịp ${zoneIdForPctServer(targetPct)}` : 'Đạp đều',
+        labelEn: mainKind === 'work' ? `${zoneIdForPctServer(targetPct)} Work` : 'Steady',
+        durationSec: mainSec,
+        powerPctLow: mainLo,
+        powerPctHigh: mainHi,
+        zoneId: zoneIdForPctServer(targetPct),
+      },
+      {
+        id: 'icu-cd',
+        kind: 'cooldown',
+        labelVi: 'Thả lỏng',
+        labelEn: 'Cool-down',
+        durationSec: cdSec,
+        powerPctLow: 45,
+        powerPctHigh: 55,
+        zoneId: 'Z1',
+      },
+    );
+    totalSec = wuSec + mainSec + cdSec;
+  }
+
+  let sumPow4 = 0;
+  const rpms: number[] = [];
+  for (const b of blocks) {
+    const midFrac = ((b.powerPctLow + b.powerPctHigh) / 2) / 100;
+    sumPow4 += b.durationSec * Math.pow(midFrac, 4);
+    if (b.cadenceRpm) {
+      const m = b.cadenceRpm.match(/\d+/);
+      if (m) rpms.push(Number(m[0]));
+    }
+  }
+  const plannedIf =
+    totalSec > 0 ? Number(Math.pow(sumPow4 / totalSec, 0.25).toFixed(2)) : undefined;
+  const plannedTss =
+    plannedIf !== undefined
+      ? Math.round((totalSec / 3600) * Math.pow(plannedIf, 2) * 100)
+      : roundOrNull(raw.icu_training_load) ?? undefined;
+
+  const isIndoor =
+    actType === 'VirtualRide' ||
+    Boolean(raw.indoor) ||
+    /mywhoosh|zwift|rouvy|trainer|erg/i.test(`${name} ${String(raw.description || '')}`) ||
+    actType === '';
+
+  const desc = typeof raw.description === 'string' ? raw.description.trim().slice(0, 600) : '';
+  const cadenceTarget =
+    rpms.length > 0
+      ? Math.min(...rpms) === Math.max(...rpms)
+        ? `${rpms[0]} rpm`
+        : `${Math.min(...rpms)}–${Math.max(...rpms)} rpm`
+      : undefined;
+
+  return {
+    id: `icu-${id}`,
+    externalId: `intervals:${id}`,
+    date,
+    name: name.slice(0, 140),
+    ...(desc ? { description: desc } : {}),
+    isIndoor,
+    durationMin: Math.max(10, Math.round(totalSec / 60)),
+    blocks,
+    plannedIf,
+    plannedTss,
+    ...(cadenceTarget ? { cadenceTarget } : {}),
+  };
 }
 
 export function normalizeIntervalsActivity(

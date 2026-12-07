@@ -42,6 +42,7 @@ import type {
   Gender,
   IndoorApp,
   NeatLevel,
+  PlanSource,
   RideActivity,
   RideMode,
   SensorTier,
@@ -1804,6 +1805,24 @@ export function ProgressTab({
               </select>
             </div>
           )}
+
+          <div className="col-span-2 space-y-1">
+            <label htmlFor="st-plan-source" className="block text-[13px] font-medium text-[var(--text-secondary)]">
+              {t.progress.planSourceLabel}
+            </label>
+            <select
+              id="st-plan-source"
+              value={data.profile.planSource ?? 'wattflow'}
+              onChange={(e) => updateProfile({ planSource: e.target.value as PlanSource })}
+              className="min-h-[44px] w-full pl-3 pr-9"
+            >
+              {(['wattflow', 'mywhoosh_sync'] as const).map((src) => (
+                <option key={src} value={src}>
+                  {t.planSources[src].title}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <div className="col-span-2 sm:col-span-1 space-y-1">
             <label htmlFor="st-baseline-vol" className="block text-[13px] font-medium text-[var(--text-secondary)]">

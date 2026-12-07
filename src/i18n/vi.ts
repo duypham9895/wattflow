@@ -12,6 +12,7 @@ import type {
   IndoorApp,
   NeatLevel,
   PhaseId,
+  PlanSource,
   PowerZoneId,
   RideMode,
   SensorTier,
@@ -47,6 +48,7 @@ export interface TranslationSchema {
   sensorTiers: Record<SensorTier, { title: string; desc: string }>;
   rideModes: Record<RideMode, { title: string; desc: string }>;
   indoorApps: Record<IndoorApp, string>;
+  planSources: Record<PlanSource, { title: string; desc: string }>;
   baselineVolumes: Record<BaselineVolume, { title: string; desc: string }>;
   deloadCadences: Record<DeloadCadence, string>;
   tidModels: Record<TidModel, { title: string; desc: string }>;
@@ -107,6 +109,7 @@ export interface TranslationSchema {
     clusterLabel: string;
     clusterHint: string;
     indoorAppLabel: string;
+    planSourceLabel: string;
     sensorTierLabel: string;
     step3Title: string;
     step3Sub: string;
@@ -172,6 +175,8 @@ export interface TranslationSchema {
     readinessYellowTitle: string;
     readinessSwitchZ2Btn: string;
     readinessSwapBtn: string;
+    syncedFromMyWhooshBadge: string;
+    revertImportedBtn: string;
     stravaSyncedBadge: string;
     stravaDuration: string;
     stravaDistance: string;
@@ -256,6 +261,16 @@ export interface TranslationSchema {
     pushIntervalsBusy: string;
     pushIntervalsSuccess: string;
     pushIntervalsError: string;
+    myWhooshSyncBanner: string;
+    pullIntervalsBtn: string;
+    pullIntervalsBusy: string;
+    pullIntervalsSuccess: string;
+    pullIntervalsEmpty: string;
+    pullIntervalsError: string;
+    importMyWhooshBtn: string;
+    importMyWhooshSuccess: string;
+    importMyWhooshError: string;
+    syncedMyWhooshTag: string;
     overallProgress: string;
     ridesCompleted: string;
     jumpToCurrent: string;
@@ -437,6 +452,7 @@ export interface TranslationSchema {
     rideModeLabel: string;
     clusterHybridLabel: string;
     indoorAppLabel: string;
+    planSourceLabel: string;
     sensorTierLabel: string;
     weeklyDaysLabel: string;
     weekdayCapLabel: string;
@@ -534,6 +550,20 @@ export interface TranslationSchema {
     intervalsSyncReceipt: string;
     intervalsPushReceipt: string;
     intervalsError: string;
+    myWhooshSyncTitle: string;
+    myWhooshSyncSub: string;
+    myWhooshPullIntervalsBtn: string;
+    myWhooshPullBusy: string;
+    myWhooshPullReceipt: string;
+    myWhooshPullEmpty: string;
+    myWhooshPullError: string;
+    myWhooshImportBtn: string;
+    myWhooshImportStartLabel: string;
+    myWhooshImportReceipt: string;
+    myWhooshImportError: string;
+    myWhooshClearImportedBtn: string;
+    myWhooshSyncedCount: string;
+    myWhooshConnectIntervalsHint: string;
     directSyncTitle: string;
     directSyncSub: string;
     garminTitle: string;
@@ -693,6 +723,16 @@ export const vi: TranslationSchema = {
     TrainerRoad: 'TrainerRoad',
     BikeComputer: 'Đồng hồ đạp xe / Tự chỉnh lực',
   },
+  planSources: {
+    wattflow: {
+      title: 'Giáo án tự động WattFlow',
+      desc: 'Tự xếp khối bài tuần theo mục tiêu và thiết bị của bạn.',
+    },
+    mywhoosh_sync: {
+      title: 'Đồng bộ lịch tập từ MyWhoosh',
+      desc: 'Kéo lịch từ Intervals.icu hoặc nhập tệp .JSON / .ZWO / .ERG từ MyWhoosh.',
+    },
+  },
   baselineVolumes: {
     low: {
       title: '< 3 giờ / tuần',
@@ -796,6 +836,7 @@ export const vi: TranslationSchema = {
     clusterLabel: 'Gom cụm ngày Indoor liền nhau & Outdoor liền nhau',
     clusterHint: 'Giảm số lần tháo lắp bánh sau khi dùng chung 1 xe cho Smart Trainer.',
     indoorAppLabel: 'Ứng dụng tập Indoor',
+    planSourceLabel: 'Nguồn giáo án ưu tiên',
     sensorTierLabel: 'Cảm biến đang có',
     step3Title: 'Chọn Chu kỳ đầu tiên',
     step3Sub: 'Bạn có thể tạo thêm hoặc đổi chu kỳ bất kỳ lúc nào sau khi hoàn tất.',
@@ -861,6 +902,8 @@ export const vi: TranslationSchema = {
     readinessYellowTitle: 'Cơ thể đang mỏi nhẹ: Giữ chặt vùng dễ',
     readinessSwitchZ2Btn: 'Đổi sang bài 30p gọn',
     readinessSwapBtn: 'Dời sang ngày nghỉ',
+    syncedFromMyWhooshBadge: 'Đồng bộ từ MyWhoosh',
+    revertImportedBtn: 'Khôi phục bài WattFlow',
     stravaSyncedBadge: 'Đã nhập từ Strava',
     stravaDuration: 'Thời gian',
     stravaDistance: 'Quãng đường',
@@ -1164,6 +1207,16 @@ export const vi: TranslationSchema = {
     pushIntervalsBusy: 'Đang đẩy bài lên Intervals.icu...',
     pushIntervalsSuccess: 'Đã đẩy {n} buổi tới lên Intervals.icu (MyWhoosh / Zwift / Garmin / Wahoo).',
     pushIntervalsError: 'Không đẩy được lịch lên Intervals.icu. Hãy kiểm tra lại kết nối.',
+    myWhooshSyncBanner: 'Đang dùng chế độ đồng bộ lịch tập từ MyWhoosh ({n} buổi đã gắn vào chu kỳ).',
+    pullIntervalsBtn: 'Kéo lịch từ MyWhoosh / Intervals',
+    pullIntervalsBusy: 'Đang kéo lịch tập...',
+    pullIntervalsSuccess: 'Đã đồng bộ {n} buổi tập từ lịch Intervals.icu.',
+    pullIntervalsEmpty: 'Không có bài mới trong khoảng 7 ngày trước tới 35 ngày tới.',
+    pullIntervalsError: 'Chưa kéo được lịch từ Intervals.icu. Kiểm tra kết nối ở Cài đặt.',
+    importMyWhooshBtn: 'Nhập tệp MyWhoosh (.json/.zwo)',
+    importMyWhooshSuccess: 'Đã gắn {n} bài tập từ tệp vào lịch.',
+    importMyWhooshError: 'Tệp không đúng định dạng .json, .zwo, .erg hoặc .mrc.',
+    syncedMyWhooshTag: 'MyWhoosh',
     overallProgress: 'Tiến độ chu kỳ',
     ridesCompleted: 'buổi đã tập',
     jumpToCurrent: 'Tới tuần hiện tại',
@@ -1421,6 +1474,7 @@ export const vi: TranslationSchema = {
     rideModeLabel: 'Hình thức tập',
     clusterHybridLabel: 'Gom cụm Indoor / Outdoor',
     indoorAppLabel: 'App Indoor',
+    planSourceLabel: 'Nguồn giáo án',
     sensorTierLabel: 'Cảm biến',
     weeklyDaysLabel: 'Các ngày đạp trong tuần',
     weekdayCapLabel: 'Rảnh ngày thường (phút)',
@@ -1546,6 +1600,20 @@ export const vi: TranslationSchema = {
     intervalsSyncReceipt: 'Đã kéo {acts} buổi đạp và {well} ngày HRV/giấc ngủ từ Intervals.icu.',
     intervalsPushReceipt: 'Đã đẩy {n} buổi tới lên lịch Intervals.icu.',
     intervalsError: 'Intervals.icu từ chối mã hoặc Athlete ID. Hãy kiểm tra lại.',
+    myWhooshSyncTitle: 'Đồng bộ lịch tập từ MyWhoosh',
+    myWhooshSyncSub: 'Nạp trực tiếp lịch bài tập bạn chạy trên MyWhoosh (qua Intervals.icu hoặc tệp .JSON / .ZWO / .ERG) để WattFlow tự tính tải TSS, dinh dưỡng và độ sẵn sàng.',
+    myWhooshPullIntervalsBtn: 'Kéo lịch tập từ Intervals.icu',
+    myWhooshPullBusy: 'Đang kéo lịch...',
+    myWhooshPullReceipt: 'Đã cập nhật {n} buổi tập từ lịch Intervals.icu.',
+    myWhooshPullEmpty: 'Chưa thấy bài tập mới trên lịch Intervals.icu (7 ngày trước tới 35 ngày tới).',
+    myWhooshPullError: 'Chưa kéo được lịch Intervals.icu. Hãy kiểm tra lại kết nối phía trên.',
+    myWhooshImportBtn: 'Nhập tệp MyWhoosh (.JSON / .ZWO / .ERG)',
+    myWhooshImportStartLabel: 'Gắn bài chưa có ngày từ',
+    myWhooshImportReceipt: 'Đã nhập và gắn {n} buổi tập vào chu kỳ hiện tại.',
+    myWhooshImportError: 'Không đọc được bài tập nào từ tệp đã chọn.',
+    myWhooshClearImportedBtn: 'Xoá lịch đã đồng bộ',
+    myWhooshSyncedCount: '{n} buổi đã đồng bộ',
+    myWhooshConnectIntervalsHint: 'Kết nối Intervals.icu phía trên (đã liên kết MyWhoosh) để kéo lịch tự động, hoặc nhập trực tiếp tệp .JSON / .ZWO / .ERG bên dưới.',
     directSyncTitle: 'Garmin Connect & Wahoo Cloud Trực Tiếp',
     directSyncSub: 'Kênh đồng bộ trực tiếp không qua app trung gian.',
     garminTitle: 'Garmin Connect',

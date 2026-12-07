@@ -8,6 +8,7 @@ import type {
   DayOfWeekIndex,
   Gender,
   IndoorApp,
+  PlanSource,
   RideMode,
   SensorTier,
 } from '../types/wattflow';
@@ -58,6 +59,7 @@ export function OnboardingWizard() {
   const [rideMode, setRideMode] = useState<RideMode>('hybrid');
   const [clusterHybrid, setClusterHybrid] = useState(true);
   const [indoorApp, setIndoorApp] = useState<IndoorApp>('MyWhoosh');
+  const [planSource, setPlanSource] = useState<PlanSource>('wattflow');
   const [sensorTier, setSensorTier] = useState<SensorTier>('hr');
 
   // Step 3: Season & Start Date
@@ -104,6 +106,7 @@ export function OnboardingWizard() {
         rideMode,
         clusterHybrid,
         indoorApp,
+        planSource,
         sensorTier,
         preferredLang: lang,
       },
@@ -394,23 +397,53 @@ export function OnboardingWizard() {
             )}
 
             {rideMode !== 'outdoor' && (
-              <div className="min-w-0 space-y-1">
-                <label htmlFor="ob-indoor-app" className="block text-[13px] font-semibold text-[var(--text-secondary)]">
-                  {t.onboarding.indoorAppLabel}
-                </label>
-                <select
-                  id="ob-indoor-app"
-                  value={indoorApp}
-                  onChange={(e) => setIndoorApp(e.target.value as IndoorApp)}
-                  className="min-h-[44px] min-w-0 max-w-full w-full pl-3 pr-9"
-                >
-                  {(['MyWhoosh', 'Zwift', 'Rouvy', 'TrainerRoad', 'BikeComputer'] as const).map((app) => (
-                    <option key={app} value={app}>
-                      {t.indoorApps[app]}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <>
+                <div className="min-w-0 space-y-1">
+                  <label htmlFor="ob-indoor-app" className="block text-[13px] font-semibold text-[var(--text-secondary)]">
+                    {t.onboarding.indoorAppLabel}
+                  </label>
+                  <select
+                    id="ob-indoor-app"
+                    value={indoorApp}
+                    onChange={(e) => setIndoorApp(e.target.value as IndoorApp)}
+                    className="min-h-[44px] min-w-0 max-w-full w-full pl-3 pr-9"
+                  >
+                    {(['MyWhoosh', 'Zwift', 'Rouvy', 'TrainerRoad', 'BikeComputer'] as const).map((app) => (
+                      <option key={app} value={app}>
+                        {t.indoorApps[app]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <span className="block text-[13px] font-semibold text-[var(--text-secondary)]">
+                    {t.onboarding.planSourceLabel}
+                  </span>
+                  <div className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
+                    {(['wattflow', 'mywhoosh_sync'] as const).map((src) => (
+                      <button
+                        key={src}
+                        type="button"
+                        aria-pressed={planSource === src}
+                        onClick={() => setPlanSource(src)}
+                        className={`wf-btn flex min-h-[48px] w-full flex-col items-start border-l-2 px-3 py-3 text-left ${
+                          planSource === src
+                            ? 'border-l-[var(--accent-volt)] bg-[var(--bg-elevated)]'
+                            : 'border-l-transparent wf-hover-elevated'
+                        }`}
+                      >
+                        <span className="text-sm font-bold text-[var(--text-primary)]">
+                          {t.planSources[src].title}
+                        </span>
+                        <span className="text-[13px] text-[var(--text-secondary)]">
+                          {t.planSources[src].desc}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
 
             <div className="space-y-2">

@@ -37,6 +37,30 @@ export type IndoorApp =
   | 'TrainerRoad'
   | 'BikeComputer';
 
+export type PlanSource = 'wattflow' | 'mywhoosh_sync';
+
+export type ImportedWorkoutSource =
+  | 'mywhoosh_json'
+  | 'mywhoosh_zwo'
+  | 'intervals_calendar'
+  | 'erg_mrc';
+
+export interface ImportedWorkoutOverride {
+  id: string;
+  date: string; // YYYY-MM-DD
+  name: string;
+  description?: string;
+  source: ImportedWorkoutSource;
+  isIndoor: boolean;
+  durationMin: number;
+  blocks: WorkoutBlock[];
+  plannedTss?: number;
+  plannedIf?: number;
+  cadenceTarget?: string;
+  externalId?: string;
+  syncedAt: string;
+}
+
 export type CycleType =
   | 'base_cut_16w'
   | 'cut_8w'
@@ -107,6 +131,7 @@ export interface UserProfile {
   sensorTier: SensorTier;
   rideMode: RideMode;
   indoorApp: IndoorApp;
+  planSource: PlanSource;
   bikeInfo: string;
   trainerInfo: string;
   computerInfo: string;
@@ -135,6 +160,7 @@ export interface CycleAdaptiveState {
   swappedPairs: SwapPair[];
   rainOverrides: Record<string, RainOverrideMode>;
   cycleTypeOverride?: CycleType;
+  importedWorkouts?: Record<string, ImportedWorkoutOverride>;
 }
 
 export type WorkoutBlockKind =
@@ -358,6 +384,9 @@ export interface PlannedDay {
   plannedIf?: number;
   progressionLevel?: number;
   offBike?: OffBikeSession | null;
+  customTitle?: string;
+  customDescription?: string;
+  importedSource?: ImportedWorkoutSource;
 }
 
 export interface PlannedWeek {

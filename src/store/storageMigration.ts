@@ -9,9 +9,13 @@ import type {
   FtpEntry,
   FtpTestProtocol,
   Gender,
+  ImportedWorkoutOverride,
+  ImportedWorkoutSource,
   IndoorApp,
   Language,
   NeatLevel,
+  PlanSource,
+  PowerZoneId,
   RideActivity,
   RideMode,
   SensorTier,
@@ -19,6 +23,8 @@ import type {
   UserProfile,
   WattFlowDataV2,
   WeightEntry,
+  WorkoutBlock,
+  WorkoutBlockKind,
   WorkoutLog,
 } from '../types/wattflow';
 import { getTodayVN } from '../utils/dates';
@@ -119,6 +125,7 @@ export interface TrainingPrefs {
   indoorFtp: number | null;
   ftpTestProtocol: FtpTestProtocol;
   climateMode: ClimateMode;
+  planSource: PlanSource;
   weekdayCapMin: number;
   weekendCapMin: number;
   baselineVolume: BaselineVolume;
@@ -136,6 +143,7 @@ export const DEFAULT_TRAINING_PREFS: TrainingPrefs = {
   indoorFtp: null,
   ftpTestProtocol: 'ramp',
   climateMode: 'cool',
+  planSource: 'wattflow',
   weekdayCapMin: 60,
   weekendCapMin: 120,
   baselineVolume: 'moderate',
@@ -149,6 +157,15 @@ export const DEFAULT_TRAINING_PREFS: TrainingPrefs = {
 
 const VALID_FTP_PROTOCOLS: FtpTestProtocol[] = ['ramp', 'coggan_20m', 'kolie_moore'];
 const VALID_CLIMATE_MODES: ClimateMode[] = ['cool', 'warm_humid', 'indoor_warm', 'hot_humid'];
+const VALID_PLAN_SOURCES: PlanSource[] = ['wattflow', 'mywhoosh_sync'];
+const VALID_IMPORTED_SOURCES: ImportedWorkoutSource[] = [
+  'mywhoosh_json',
+  'mywhoosh_zwo',
+  'intervals_calendar',
+  'erg_mrc',
+];
+const VALID_BLOCK_KINDS: WorkoutBlockKind[] = ['warmup', 'steady', 'work', 'rest', 'cooldown'];
+const VALID_POWER_ZONES: PowerZoneId[] = ['Z1', 'Z2', 'Z3', 'SS', 'Z4', 'Z5', 'Z6', 'Z7'];
 const VALID_BASELINES: BaselineVolume[] = ['low', 'moderate', 'high'];
 const VALID_DELOADS: DeloadCadence[] = ['3:1', '2:1'];
 const VALID_TID_MODELS: TidModel[] = ['auto', 'polarized', 'pyramidal', 'sweet_spot'];
@@ -187,6 +204,9 @@ export function parseTrainingPrefs(
     climateMode: VALID_CLIMATE_MODES.includes(obj.climateMode as ClimateMode)
       ? (obj.climateMode as ClimateMode)
       : fallback.climateMode,
+    planSource: VALID_PLAN_SOURCES.includes(obj.planSource as PlanSource)
+      ? (obj.planSource as PlanSource)
+      : fallback.planSource,
     weekdayCapMin: clampInt(obj.weekdayCapMin, 30, 120, fallback.weekdayCapMin),
     weekendCapMin: clampInt(obj.weekendCapMin, 45, 360, fallback.weekendCapMin),
     baselineVolume: VALID_BASELINES.includes(obj.baselineVolume as BaselineVolume)
@@ -222,6 +242,7 @@ export function serializeTrainingPrefs(profile: UserProfile): TrainingPrefs {
     indoorFtp: profile.indoorFtp,
     ftpTestProtocol: profile.ftpTestProtocol,
     climateMode: profile.climateMode,
+    planSource: profile.planSource,
     weekdayCapMin: profile.weekdayCapMin,
     weekendCapMin: profile.weekendCapMin,
     baselineVolume: profile.baselineVolume,
@@ -537,6 +558,87 @@ export function sanitizeRideActivities(raw: unknown): RideActivity[] {
   return out.sort((x, y) => y.startTimeIso.localeCompare(x.startTimeIso));
 }
 
+function sanitizeImportedBlocks(raw: unknown): WorkoutBlock[] {
+  if (!Array.isArray(raw)) return [];
+  const blocks: WorkoutBlock[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const item = raw[i];
+    if (!item || typeof item !== 'object') continue;
+    const b = item as Partial<WorkoutBlock>;
+    const dur = Number(b.durationSec);
+    const low = Number(b.powerPctLow);
+    const high = Number(b.powerPctHigh);
+    if (!Number.isFinite(dur) || dur <= 0 || !Number.isFinite(low) || !Number.isFinite(high)) {
+      continue;
+    }
+    const kind: WorkoutBlockKind = VALID_BLOCK_KINDS.includes(b.kind as WorkoutBlockKind)
+      ? (b.kind as WorkoutBlockKind)
+      : 'steady';
+    const zoneId: PowerZoneId = VALID_POWER_ZONES.includes(b.zoneId as PowerZoneId)
+      ? (b.zoneId as PowerZoneId)
+      : 'Z2';
+    const clampedLow = Math.max(25, Math.min(250, Math.round(low)));
+    const clampedHigh = Math.max(25, Math.min(250, Math.round(high)));
+    blocks.push({
+      id: typeof b.id === 'string' && b.id ? b.id : `imp-${i + 1}`,
+      kind,
+      labelVi: typeof b.labelVi === 'string' && b.labelVi ? b.labelVi : kind,
+      labelEn: typeof b.labelEn === 'string' && b.labelEn ? b.labelEn : kind,
+      durationSec: Math.max(15, Math.min(28800, Math.round(dur))),
+      powerPctLow: Math.min(clampedLow, clampedHigh),
+      powerPctHigh: Math.max(clampedLow, clampedHigh),
+      zoneId,
+      ...(typeof b.cadenceRpm === 'string' && b.cadenceRpm ? { cadenceRpm: b.cadenceRpm } : {}),
+    });
+  }
+  return blocks;
+}
+
+export function sanitizeImportedWorkouts(raw: unknown): Record<string, ImportedWorkoutOverride> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, ImportedWorkoutOverride> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (!val || typeof val !== 'object') continue;
+    const w = val as Partial<ImportedWorkoutOverride>;
+    const date = isIsoDate(w.date) ? w.date : isIsoDate(key) ? key : '';
+    const name = typeof w.name === 'string' ? w.name.trim() : '';
+    const durNum = Number(w.durationMin);
+    if (!date || !name || !Number.isFinite(durNum) || durNum <= 0) continue;
+    const source: ImportedWorkoutSource = VALID_IMPORTED_SOURCES.includes(
+      w.source as ImportedWorkoutSource,
+    )
+      ? (w.source as ImportedWorkoutSource)
+      : 'mywhoosh_json';
+    const blocks = sanitizeImportedBlocks(w.blocks);
+    out[date] = {
+      id: typeof w.id === 'string' && w.id ? w.id : `imp-${date}`,
+      date,
+      name: name.slice(0, 140),
+      ...(typeof w.description === 'string' && w.description.trim()
+        ? { description: w.description.trim().slice(0, 600) }
+        : {}),
+      source,
+      isIndoor: typeof w.isIndoor === 'boolean' ? w.isIndoor : true,
+      durationMin: Math.max(10, Math.min(480, Math.round(durNum))),
+      blocks,
+      ...(typeof w.plannedTss === 'number' && Number.isFinite(w.plannedTss) && w.plannedTss >= 0
+        ? { plannedTss: Math.round(w.plannedTss) }
+        : {}),
+      ...(typeof w.plannedIf === 'number' && Number.isFinite(w.plannedIf) && w.plannedIf >= 0
+        ? { plannedIf: Number(w.plannedIf.toFixed(2)) }
+        : {}),
+      ...(typeof w.cadenceTarget === 'string' && w.cadenceTarget.trim()
+        ? { cadenceTarget: w.cadenceTarget.trim().slice(0, 32) }
+        : {}),
+      ...(typeof w.externalId === 'string' && w.externalId.trim()
+        ? { externalId: w.externalId.trim().slice(0, 120) }
+        : {}),
+      syncedAt: typeof w.syncedAt === 'string' && w.syncedAt ? w.syncedAt : new Date().toISOString(),
+    };
+  }
+  return out;
+}
+
 export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Omit<Partial<WattFlowDataV2>, 'version'> & { version?: number };
@@ -606,6 +708,12 @@ export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
               : {},
           ...(VALID_CYCLE_TYPES.includes(override as CycleType)
             ? { cycleTypeOverride: override as CycleType }
+            : {}),
+          ...(c.customSwaps?.importedWorkouts
+            ? (() => {
+                const importedWorkouts = sanitizeImportedWorkouts(c.customSwaps.importedWorkouts);
+                return Object.keys(importedWorkouts).length > 0 ? { importedWorkouts } : {};
+              })()
             : {}),
         },
         summary: c.summary,
