@@ -3,6 +3,8 @@ import { signOAuthState } from '../_lib/hmacState.js';
 import { requireAuthUser, UnauthorizedError } from '../_lib/supabaseAdmin.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  res.setHeader('Cache-Control', 'private, no-store');
+
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -10,9 +12,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const user = await requireAuthUser(req);
     const clientId = process.env.STRAVA_CLIENT_ID;
+    const clientSecret = process.env.STRAVA_CLIENT_SECRET;
+    const stateSecret =
+      process.env.STRAVA_STATE_SECRET || process.env.INTEGRATION_TOKEN_SECRET || '';
     const baseUrl = (process.env.APP_BASE_URL || '').replace(/\/+$/, '');
-    if (!clientId || !baseUrl) {
-      return res.status(500).json({ error: 'Missing STRAVA_CLIENT_ID or APP_BASE_URL' });
+    if (!clientId || !clientSecret || stateSecret.length < 16 || !baseUrl) {
+      return res.status(503).json({ error: 'strava_not_configured' });
     }
 
     const state = signOAuthState(user.id);

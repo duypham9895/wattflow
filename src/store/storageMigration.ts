@@ -631,6 +631,9 @@ export function sanitizeV2Data(raw: unknown): WattFlowDataV2 | null {
     stravaConnected: Boolean(obj.stravaConnected),
     stravaLastSyncedAt:
       typeof obj.stravaLastSyncedAt === 'string' ? obj.stravaLastSyncedAt : null,
+    ...(typeof obj.stravaOAuthEnabled === 'boolean'
+      ? { stravaOAuthEnabled: obj.stravaOAuthEnabled }
+      : {}),
   };
 }
 

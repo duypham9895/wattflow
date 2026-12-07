@@ -125,7 +125,7 @@ export function ProgressTab({
   const [fitImportBusy, setFitImportBusy] = useState(false);
   const [fitImportMsg, setFitImportMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [stravaBusy, setStravaBusy] = useState(false);
-  const [stravaMsg, setStravaMsg] = useState<string | null>(null);
+  const [stravaMsg, setStravaMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [birthYearDraft, setBirthYearDraft] = useState(String(data.profile.birthYear));
   const [heightDraft, setHeightDraft] = useState(String(data.profile.heightCm));
   const [showAllRides, setShowAllRides] = useState(false);
@@ -415,11 +415,15 @@ export function ProgressTab({
     if (!res.ok) {
       stravaConnectingRef.current = false;
       setStravaBusy(false);
-      setStravaMsg(
-        res.error === 'not_signed_in'
-          ? t.progress.stravaGuestNotice
-          : t.auth.errorGeneric,
-      );
+      setStravaMsg({
+        kind: 'error',
+        text:
+          res.error === 'not_signed_in'
+            ? t.progress.stravaGuestNotice
+            : res.error === 'not_configured'
+              ? t.progress.stravaNotConfigured
+              : t.progress.stravaConnectError,
+      });
       return;
     }
     stravaTimeoutRef.current = window.setTimeout(() => {
@@ -437,9 +441,12 @@ export function ProgressTab({
     const res = await syncStravaNow();
     setStravaBusy(false);
     if (res.ok) {
-      setStravaMsg(t.progress.stravaSyncedCount.replace('{n}', String(res.syncedCount ?? 0)));
+      setStravaMsg({
+        kind: 'ok',
+        text: t.progress.stravaSyncedCount.replace('{n}', String(res.syncedCount ?? 0)),
+      });
     } else {
-      setStravaMsg(t.auth.errorGeneric);
+      setStravaMsg({ kind: 'error', text: t.progress.stravaSyncError });
     }
   };
 
@@ -1572,12 +1579,16 @@ export function ProgressTab({
             <p className="text-[13px] text-[var(--amber-text)]">{t.progress.stravaGuestNotice}</p>
             <button
               type="button"
-              onClick={handleStravaConnect}
-              className="wf-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--strava)] px-4 text-sm font-bold text-[var(--accent-volt-ink)]"
+              onClick={openAuthGate}
+              className="wf-btn flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[var(--bg-elevated)] px-4 text-sm font-bold text-[var(--accent-volt)] wf-hover-surface"
             >
-              <span>{t.progress.stravaConnectBtn}</span>
+              {t.auth.signInPromptBtn}
             </button>
           </div>
+        ) : !data.stravaConnected && data.stravaOAuthEnabled === false ? (
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            {t.progress.stravaNotConfigured}
+          </p>
         ) : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {!data.stravaConnected ? (
@@ -1608,12 +1619,19 @@ export function ProgressTab({
             role="alert"
             className="border-l-2 border-[var(--danger)] pl-3 py-2 text-[13px] font-medium text-[var(--danger)]"
           >
-            {t.auth.errorGeneric}
+            {t.progress.stravaConnectError}
           </p>
         )}
         {(stravaToast === 'connected' || stravaMsg) && (
-          <p className="border-l-2 border-[var(--outdoor)] pl-3 py-2 text-[13px] font-medium text-[var(--outdoor-text)]">
-            {stravaToast === 'connected' ? t.progress.stravaConnectedStatus : stravaMsg}
+          <p
+            role={stravaToast !== 'connected' && stravaMsg?.kind === 'error' ? 'alert' : undefined}
+            className={`border-l-2 pl-3 py-2 text-[13px] font-medium ${
+              stravaToast !== 'connected' && stravaMsg?.kind === 'error'
+                ? 'border-[var(--danger)] text-[var(--danger)]'
+                : 'border-[var(--outdoor)] text-[var(--outdoor-text)]'
+            }`}
+          >
+            {stravaToast === 'connected' ? t.progress.stravaConnectedStatus : stravaMsg?.text}
           </p>
         )}
       </section>

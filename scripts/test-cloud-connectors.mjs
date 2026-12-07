@@ -15,6 +15,7 @@ fs.writeFileSync(
   entryFile,
   [
     "export * from '../../../api/_lib/cryptoBox';",
+    "export * from '../../../api/_lib/hmacState';",
     "export * from '../../../api/_lib/pkceState';",
     "export * from '../../../api/_lib/providerPayloads';",
   ].join('\n'),
@@ -61,6 +62,24 @@ try {
   assert.equal(verifiedWahoo?.userId, 'user-uuid-1');
   assert.equal(verifiedWahoo?.codeVerifier, pkce.codeVerifier);
   assert.equal(mod.verifyPkceState(wahooState, 'garmin', testSecret), null, 'Wrong provider must fail');
+
+  // 2b. Strava HMAC OAuth state checks & INTEGRATION_TOKEN_SECRET fallback
+  const stravaState = mod.signOAuthState('strava-user-1', testSecret);
+  assert.equal(mod.verifyOAuthState(stravaState, testSecret), 'strava-user-1');
+  assert.equal(mod.verifyOAuthState(`${stravaState}x`, testSecret), null, 'Tampered Strava state must fail');
+  const prevStravaSecret = process.env.STRAVA_STATE_SECRET;
+  const prevIntegrationSecret = process.env.INTEGRATION_TOKEN_SECRET;
+  try {
+    delete process.env.STRAVA_STATE_SECRET;
+    process.env.INTEGRATION_TOKEN_SECRET = 'fallback-integration-secret-at-least-32-chars';
+    const fallbackState = mod.signOAuthState('strava-user-fallback');
+    assert.equal(mod.verifyOAuthState(fallbackState), 'strava-user-fallback');
+  } finally {
+    if (prevStravaSecret === undefined) delete process.env.STRAVA_STATE_SECRET;
+    else process.env.STRAVA_STATE_SECRET = prevStravaSecret;
+    if (prevIntegrationSecret === undefined) delete process.env.INTEGRATION_TOKEN_SECRET;
+    else process.env.INTEGRATION_TOKEN_SECRET = prevIntegrationSecret;
+  }
 
   // 3. Intervals.icu bulk event payload builder (.zwo XML attachment)
   const bulk = mod.buildIntervalsBulkEventsPayload('cycle-12w', [
