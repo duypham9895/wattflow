@@ -219,11 +219,19 @@ interface WattFlowContextValue {
   setRainOverride: (workoutDate: string, mode: RainOverrideMode | null) => void;
   importWorkoutsToCycle: (entries: ImportedWorkoutOverride[]) => number;
   clearImportedWorkout: (workoutDate: string) => void;
-  clearAllImportedWorkouts: () => void;
+  clearAllImportedWorkouts: (scope?: 'external' | 'all') => void;
   pullCalendarFromIntervals: (
     daysBack?: number,
     daysAhead?: number,
   ) => Promise<{ ok: boolean; importedCount?: number; error?: string }>;
+  pushSingleWorkoutToIntervals: (workout: {
+    date: string;
+    name: string;
+    description?: string;
+    isIndoor: boolean;
+    durationMin: number;
+    blocks: WorkoutBlock[];
+  }) => Promise<{ ok: boolean; error?: string }>;
   addFtpEntry: (entry: Omit<FtpEntry, 'id'>) => void;
   deleteFtpEntry: (id: string) => void;
   addWeightEntry: (entry: Omit<WeightEntry, 'id'>) => void;
@@ -1244,11 +1252,23 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
   const updateCycleSwaps = useCallback(
     (updater: (prev: CycleRecord['customSwaps']) => CycleRecord['customSwaps']) => {
       localMutationVersionRef.current += 1;
-      const nextSwaps = updater(activeCycle.customSwaps);
+      const latestData = dataRef.current;
+      const targetCycle =
+        latestData.cycles.find((c) => c.id === latestData.activeCycleId) ??
+        latestData.cycles[0] ??
+        activeCycle;
+      const targetCycleId = targetCycle.id;
+      const nextSwaps = updater(targetCycle.customSwaps);
+      dataRef.current = {
+        ...latestData,
+        cycles: latestData.cycles.map((c) =>
+          c.id === targetCycleId ? { ...c, customSwaps: nextSwaps } : c,
+        ),
+      };
       setData((prev) => ({
         ...prev,
         cycles: prev.cycles.map((c) =>
-          c.id === activeCycle.id ? { ...c, customSwaps: nextSwaps } : c,
+          c.id === targetCycleId ? { ...c, customSwaps: nextSwaps } : c,
         ),
       }));
       syncSupabaseRow(async (userId) => {
@@ -1256,7 +1276,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
         await client
           .from('cycles')
           .update({ custom_swaps_json: nextSwaps })
-          .eq('id', activeCycle.id)
+          .eq('id', targetCycleId)
           .eq('user_id', userId);
       });
     },
@@ -1344,13 +1364,20 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       const count = Object.keys(sanitized).length;
       if (count === 0) return 0;
 
-      updateCycleSwaps((prev) => ({
-        ...prev,
-        importedWorkouts: {
-          ...(prev.importedWorkouts ?? {}),
-          ...sanitized,
-        },
-      }));
+      updateCycleSwaps((prev) => {
+        const nextRain = { ...prev.rainOverrides };
+        for (const dateKey of Object.keys(sanitized)) {
+          delete nextRain[dateKey];
+        }
+        return {
+          ...prev,
+          rainOverrides: nextRain,
+          importedWorkouts: {
+            ...(prev.importedWorkouts ?? {}),
+            ...sanitized,
+          },
+        };
+      });
       return count;
     },
     [updateCycleSwaps],
@@ -1374,14 +1401,30 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     [updateCycleSwaps],
   );
 
-  const clearAllImportedWorkouts = useCallback(() => {
-    updateCycleSwaps((prev) => {
-      if (!prev.importedWorkouts) return prev;
-      const nextSwaps = { ...prev };
-      delete nextSwaps.importedWorkouts;
-      return nextSwaps;
-    });
-  }, [updateCycleSwaps]);
+  const clearAllImportedWorkouts = useCallback(
+    (scope: 'external' | 'all' = 'external') => {
+      updateCycleSwaps((prev) => {
+        if (!prev.importedWorkouts) return prev;
+        if (scope === 'all') {
+          const nextSwaps = { ...prev };
+          delete nextSwaps.importedWorkouts;
+          return nextSwaps;
+        }
+        const retained: Record<string, ImportedWorkoutOverride> = {};
+        for (const [k, v] of Object.entries(prev.importedWorkouts)) {
+          if (v.source === 'wattflow_library') retained[k] = v;
+        }
+        const nextSwaps = { ...prev };
+        if (Object.keys(retained).length > 0) {
+          nextSwaps.importedWorkouts = retained;
+        } else {
+          delete nextSwaps.importedWorkouts;
+        }
+        return nextSwaps;
+      });
+    },
+    [updateCycleSwaps],
+  );
 
   const setActiveCycle = useCallback((cycleId: string) => {
     localMutationVersionRef.current += 1;
@@ -2165,6 +2208,78 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     [session, todayIso, weeks, activeCycle.id, data.profile.preferredLang],
   );
 
+  const pushSingleWorkoutToIntervals = useCallback(
+    async (workout: {
+      date: string;
+      name: string;
+      description?: string;
+      isIndoor: boolean;
+      durationMin: number;
+      blocks: WorkoutBlock[];
+    }) => {
+      const token = session?.access_token ?? sessionRef.current?.access_token;
+      if (!token) return { ok: false, error: 'not_signed_in' };
+
+      const payload = {
+        date: workout.date,
+        name: workout.name,
+        description: workout.description ?? '',
+        isIndoor: workout.isIndoor,
+        durationMin: workout.durationMin,
+        blocks: workout.blocks.map((b) => ({
+          kind: b.kind,
+          durationSec: b.durationSec,
+          powerPctLow: b.powerPctLow,
+          powerPctHigh: b.powerPctHigh,
+          cadenceRpm: b.cadenceRpm,
+        })),
+        zwoXml:
+          workout.blocks.length > 0
+            ? buildZwoContent({
+                name: workout.name,
+                description: workout.description ?? '',
+                blocks: workout.blocks,
+              })
+            : undefined,
+      };
+
+      try {
+        const resp = await fetch('/api/intervals?action=push-plan', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            cycleId: activeCycle.id,
+            workouts: [payload],
+          }),
+        });
+        const json = (await resp.json().catch(() => ({}))) as {
+          lastSyncedAt?: string;
+          error?: string;
+        };
+        if (!resp.ok) return { ok: false, error: json.error || 'push_failed' };
+
+        setData((prev) => ({
+          ...prev,
+          integrations: {
+            ...(prev.integrations ?? DEFAULT_INTEGRATIONS_STATE),
+            intervals: {
+              ...(prev.integrations?.intervals ?? DEFAULT_INTEGRATIONS_STATE.intervals),
+              connected: true,
+              lastSyncedAt: json.lastSyncedAt ?? new Date().toISOString(),
+            },
+          },
+        }));
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'network_error' };
+      }
+    },
+    [session, activeCycle.id],
+  );
+
   const pullCalendarFromIntervals = useCallback(
     async (daysBack = 7, daysAhead = 35) => {
       const token = session?.access_token ?? sessionRef.current?.access_token;
@@ -2587,6 +2702,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       clearImportedWorkout,
       clearAllImportedWorkouts,
       pullCalendarFromIntervals,
+      pushSingleWorkoutToIntervals,
       addFtpEntry,
       deleteFtpEntry,
       addWeightEntry,
@@ -2645,6 +2761,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       clearImportedWorkout,
       clearAllImportedWorkouts,
       pullCalendarFromIntervals,
+      pushSingleWorkoutToIntervals,
       addFtpEntry,
       deleteFtpEntry,
       addWeightEntry,

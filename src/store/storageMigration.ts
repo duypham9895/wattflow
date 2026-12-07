@@ -163,6 +163,7 @@ const VALID_IMPORTED_SOURCES: ImportedWorkoutSource[] = [
   'mywhoosh_zwo',
   'intervals_calendar',
   'erg_mrc',
+  'wattflow_library',
 ];
 const VALID_BLOCK_KINDS: WorkoutBlockKind[] = ['warmup', 'steady', 'work', 'rest', 'cooldown'];
 const VALID_POWER_ZONES: PowerZoneId[] = ['Z1', 'Z2', 'Z3', 'SS', 'Z4', 'Z5', 'Z6', 'Z7'];

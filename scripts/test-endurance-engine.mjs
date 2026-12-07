@@ -24,8 +24,10 @@ export * from ${JSON.stringify(path.join(root, 'src/utils/diagnostics.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/utils/mywhooshImport.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/utils/icsExport.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/i18n/en.ts'))};
+export * from ${JSON.stringify(path.join(root, 'src/data/workoutLibrary.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/data/cycleGenerator.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/store/storageMigration.ts'))};
+export { parseRouteFromUrl, buildPathForRoute } from ${JSON.stringify(path.join(root, 'src/lib/router.ts'))};
 `,
 );
 
@@ -829,7 +831,115 @@ MINUTES WATTS
   const sanBlk = roundTripV2?.cycles[0].customSwaps.importedWorkouts?.['2026-12-10']?.blocks[0];
   assert.ok(sanBlk && sanBlk.powerPctLow <= sanBlk.powerPctHigh, 'sanitizeImportedBlocks must normalize low <= high');
 
-  console.log('test-endurance-engine PASS (Zones, Blocks, ZWO/ERG, MyWhoosh Sync, NP/TRIMP/Pw:HR, FIT/TCX/GPX, Diagnostics, Strava TTL, D08 Boer FFM RED-S verified)');
+  // 9. WattFlow Original Structured Workout Library (72 workouts, 9 categories, filters, export, cycle override)
+  const libAll = mod.WORKOUT_LIBRARY;
+  const libCats = mod.WORKOUT_LIBRARY_CATEGORIES;
+  assert.equal(libAll.length, 72, 'Expected 72 original workouts in library');
+  assert.equal(libCats.length, 9, 'Expected 9 library categories');
+  assert.equal(new Set(libAll.map((w) => w.id)).size, 72, 'All workout library IDs must be unique');
+
+  for (const cat of libCats) {
+    const inCat = libAll.filter((w) => w.category === cat);
+    assert.equal(inCat.length, 8, `Category ${cat} must contain 8 workouts`);
+    const sample = inCat[0];
+    const zwoOut = mod.buildZwoContent({
+      name: sample.titleEn,
+      description: sample.focusEn,
+      blocks: sample.blocks,
+    });
+    assert.ok(zwoOut.includes('<workout_file>') && zwoOut.includes('</workout>'), `Valid ZWO export for ${cat}`);
+    const ergOut = mod.buildErgContent({
+      name: sample.titleEn,
+      description: sample.focusEn,
+      blocks: sample.blocks,
+      ftpWatts: 220,
+    });
+    assert.ok(ergOut.content.includes('[COURSE DATA]') && ergOut.ext === 'erg', `Valid ERG export for ${cat}`);
+    const fitBytes = await mod.buildFitWorkoutBytes({
+      name: sample.titleEn,
+      blocks: sample.blocks,
+      ftpWatts: 220,
+    });
+    assert.ok(fitBytes instanceof Uint8Array && fitBytes.byteLength >= 40, `Valid FIT binary export for ${cat}`);
+  }
+
+  const validKinds = new Set(['warmup', 'steady', 'work', 'rest', 'cooldown']);
+  for (const w of libAll) {
+    assert.ok(w.blocks.length >= 2, `${w.id} must have >= 2 blocks`);
+    assert.equal(new Set(w.blocks.map((b) => b.id)).size, w.blocks.length, `${w.id} block IDs must be unique`);
+    assert.ok(w.durationMin >= 20, `${w.id} durationMin >= 20`);
+    assert.ok(w.plannedTss > 0 && w.plannedIf > 0.4, `${w.id} valid TSS/IF`);
+    if (w.category !== 'recovery') {
+      assert.notEqual(w.primaryZone, 'Z1', `${w.id} primaryZone must not fall back to recovery rest Z1`);
+    }
+    for (const b of w.blocks) {
+      assert.ok(validKinds.has(b.kind), `${w.id}:${b.id} invalid kind ${b.kind}`);
+      assert.ok(b.durationSec >= 15, `${w.id}:${b.id} durationSec >= 15`);
+      assert.ok(b.powerPctLow <= b.powerPctHigh, `${w.id}:${b.id} powerPctLow <= powerPctHigh`);
+      if (b.kind !== 'warmup' && b.kind !== 'cooldown' && b.powerPctHigh <= 58) {
+        assert.equal(b.kind, 'rest', `${w.id}:${b.id} recovery interval must have kind 'rest'`);
+      }
+    }
+  }
+  assert.equal(mod.getLibraryWorkoutById('ana-capacity-6x1m')?.primaryZone, 'Z6');
+  assert.equal(mod.getLibraryWorkoutById('ana-crit-2x6-20s')?.primaryZone, 'Z6');
+
+  const ssMedium = mod.filterWorkoutLibrary({ category: 'sweet_spot', durationBucket: 'medium', difficulty: 'intermediate' });
+  assert.ok(ssMedium.length > 0 && ssMedium.every((w) => w.category === 'sweet_spot' && w.durationMin > 45 && w.durationMin <= 70));
+  const shortAll = mod.filterWorkoutLibrary({ durationBucket: 'short' });
+  assert.ok(shortAll.length > 0 && shortAll.every((w) => w.durationMin <= 45));
+  const longAll = mod.filterWorkoutLibrary({ durationBucket: 'long' });
+  assert.ok(longAll.length > 0 && longAll.every((w) => w.durationMin > 70));
+  const queryVi = mod.filterWorkoutLibrary({ query: 'leo deo' });
+  assert.ok(queryVi.some((w) => w.category === 'climbing'), 'Accent-insensitive VI search must match climbing workouts');
+  const queryEn = mod.filterWorkoutLibrary({ query: 'Nordic' });
+  assert.ok(queryEn.some((w) => w.id === 'vo2-nordic-4x4'));
+  const queryVo2 = mod.filterWorkoutLibrary({ query: 'vo2max' });
+  assert.ok(queryVo2.length >= 8 && queryVo2.some((w) => w.id === 'vo2-billat-40-20'), 'vo2max search must match all 8 VO2max workouts');
+  const queryZ6 = mod.filterWorkoutLibrary({ query: 'Z6' });
+  assert.ok(queryZ6.length >= 2, 'Z6 search must match anaerobic Z6 workouts');
+
+  const libParsedRoute = mod.parseRouteFromUrl('/plan/library', '');
+  assert.equal(libParsedRoute.route.tab, 'plan');
+  assert.equal(libParsedRoute.route.planView, 'library');
+  assert.equal(mod.buildPathForRoute(libParsedRoute.route), '/plan/library');
+
+  const pickedSample = mod.getLibraryWorkoutById('ss-classic-3x10');
+  assert.ok(pickedSample);
+  const libOverride = mod.libraryWorkoutToOverride(pickedSample, '2026-12-08', 'vi');
+  assert.equal(libOverride.source, 'wattflow_library');
+
+  const libCycle = mod.createCycleRecord({
+    id: 'lib-cycle',
+    type: 'endurance_build_12w',
+    startDate: '2026-12-07',
+    startWeightKg: 74,
+    targetWeightKg: 74,
+  });
+  libCycle.customSwaps.importedWorkouts = { '2026-12-08': libOverride };
+  const libSanitized = mod.sanitizeV2Data({
+    version: 2,
+    profile: { ...profile, planSource: 'wattflow' },
+    cycles: [libCycle],
+    activeCycleId: libCycle.id,
+    logs: {},
+    ftpHistory: [],
+    weightHistory: [],
+    stravaConnected: false,
+  });
+  assert.equal(libSanitized?.cycles[0].customSwaps.importedWorkouts?.['2026-12-08']?.source, 'wattflow_library');
+
+  const libWeeksWf = mod.generateCycle({ ...profile, planSource: 'wattflow' }, libCycle, '2026-12-07');
+  const tueWf = libWeeksWf[0].days.find((d) => d.date === '2026-12-08');
+  assert.equal(tueWf?.importedSource, 'wattflow_library');
+  assert.equal(tueWf?.customTitle, pickedSample.titleVi);
+
+  const libWeeksMw = mod.generateCycle({ ...profile, planSource: 'mywhoosh_sync' }, libCycle, '2026-12-07');
+  const tueMw = libWeeksMw[0].days.find((d) => d.date === '2026-12-08');
+  assert.equal(tueMw?.importedSource, 'wattflow_library');
+  assert.equal(tueMw?.customTitle, pickedSample.titleVi);
+
+  console.log('test-endurance-engine PASS (Zones, Blocks, ZWO/ERG, Library 72, MyWhoosh Sync, NP/TRIMP/Pw:HR, FIT/TCX/GPX, Diagnostics, Strava TTL, D08 Boer FFM RED-S verified)');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

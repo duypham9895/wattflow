@@ -43,7 +43,9 @@ export function CloudSyncSettings() {
   const intervalsState = integrations?.intervals;
   const garminState = integrations?.garmin;
   const wahooState = integrations?.wahoo;
-  const importedCount = Object.keys(activeCycle.customSwaps.importedWorkouts ?? {}).length;
+  const importedCount = Object.values(activeCycle.customSwaps.importedWorkouts ?? {}).filter(
+    (entry) => entry.source !== 'wattflow_library',
+  ).length;
   const currentPlanSource: PlanSource = data.profile.planSource ?? 'wattflow';
 
   const handleConnectIntervals = async (e: FormEvent) => {
@@ -437,7 +439,7 @@ export function CloudSyncSettings() {
             type="button"
             disabled={mwBusy}
             onClick={() => {
-              clearAllImportedWorkouts();
+              clearAllImportedWorkouts('external');
               setMwMsg(null);
             }}
             className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 px-1 text-[13px] font-semibold text-[var(--text-muted)] wf-hover-surface"

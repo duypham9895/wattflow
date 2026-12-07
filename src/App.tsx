@@ -19,6 +19,7 @@ import {
   patchPersistedUiState,
   resolveInitialRoute,
   type AppRoute,
+  type PlanSubView,
   type ProgressSubView,
 } from './lib/router';
 import { getActivePersistedTimerDayDate } from './lib/timerStorage';
@@ -127,6 +128,7 @@ function WattFlowActiveShell() {
     }
     return todayLookup.day.dayKey;
   });
+  const [libraryTargetDate, setLibraryTargetDate] = useState<string | null>(null);
 
   const scrollPositionsRef = useRef<Partial<Record<TabId, number>>>({});
   const prevCycleIdRef = useRef(activeCycle.id);
@@ -228,6 +230,7 @@ function WattFlowActiveShell() {
     ) => {
       const isSameDestination =
         nextRoute.tab === route.tab &&
+        nextRoute.planView === route.planView &&
         nextRoute.progressView === route.progressView &&
         nextRoute.dayKey === route.dayKey;
 
@@ -276,6 +279,7 @@ function WattFlowActiveShell() {
     },
     [
       route.dayKey,
+      route.planView,
       route.progressView,
       route.tab,
       todayIso,
@@ -290,12 +294,37 @@ function WattFlowActiveShell() {
         {
           tab: 'today',
           dayKey,
+          planView: route.planView,
           progressView: route.progressView,
         },
         { resetScroll: true },
       );
     },
-    [navigate, route.progressView],
+    [navigate, route.planView, route.progressView],
+  );
+
+  const handleOpenDateInToday = useCallback(
+    (dateIso: string) => {
+      for (const w of weeks) {
+        for (const d of w.days) {
+          if (d.date === dateIso) {
+            setLibraryTargetDate(null);
+            setSelectedDayKey(d.dayKey);
+            navigate(
+              {
+                tab: 'today',
+                dayKey: d.dayKey,
+                planView: route.planView,
+                progressView: route.progressView,
+              },
+              { resetScroll: true },
+            );
+            return;
+          }
+        }
+      }
+    },
+    [weeks, navigate, route.planView, route.progressView],
   );
 
   const handleSelectDay = useCallback(
@@ -325,10 +354,42 @@ function WattFlowActiveShell() {
       navigate({
         tab,
         dayKey: tab === 'today' ? selectedDayKey : route.dayKey,
+        planView: route.planView,
         progressView: route.progressView,
       });
     },
-    [navigate, route.dayKey, route.progressView, selectedDayKey],
+    [navigate, route.dayKey, route.planView, route.progressView, selectedDayKey],
+  );
+
+  const handleChangePlanView = useCallback(
+    (nextView: PlanSubView) => {
+      if (nextView !== 'library') {
+        setLibraryTargetDate(null);
+      }
+      navigate({
+        tab: 'plan',
+        dayKey: route.dayKey,
+        planView: nextView,
+        progressView: route.progressView,
+      });
+    },
+    [navigate, route.dayKey, route.progressView],
+  );
+
+  const handleOpenLibraryForDate = useCallback(
+    (dateIso: string) => {
+      setLibraryTargetDate(dateIso);
+      navigate(
+        {
+          tab: 'plan',
+          dayKey: route.dayKey,
+          planView: 'library',
+          progressView: route.progressView,
+        },
+        { resetScroll: true },
+      );
+    },
+    [navigate, route.dayKey, route.progressView],
   );
 
   const handleChangeProgressView = useCallback(
@@ -336,10 +397,11 @@ function WattFlowActiveShell() {
       navigate({
         tab: 'progress',
         dayKey: route.dayKey,
+        planView: route.planView,
         progressView: nextView,
       });
     },
-    [navigate, route.dayKey],
+    [navigate, route.dayKey, route.planView],
   );
 
   return (
@@ -356,6 +418,7 @@ function WattFlowActiveShell() {
             onSelectDay={handleSelectDay}
             onGoToZones={() => handleSelectTab('zones')}
             onGoToPlan={() => handleSelectTab('plan')}
+            onOpenLibraryForDate={handleOpenLibraryForDate}
           />
         </div>
 
@@ -364,7 +427,12 @@ function WattFlowActiveShell() {
             <Suspense fallback={<TabSkeleton />}>
               <PlanTab
                 currentWeekNumber={todayLookup.day.weekNumber}
+                view={route.planView}
+                onChangeView={handleChangePlanView}
+                targetDateForLibrary={libraryTargetDate}
+                onClearTargetDate={() => setLibraryTargetDate(null)}
                 onOpenDayInToday={handleOpenDayFromPlan}
+                onOpenDateInToday={handleOpenDateInToday}
               />
             </Suspense>
           </div>

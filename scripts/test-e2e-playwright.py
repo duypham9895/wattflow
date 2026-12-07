@@ -447,12 +447,99 @@ def run_e2e() -> None:
                     check_layout_and_targets(page, f"E2E-6 Mobility Day {lang} {vp['width']}px")
                     ctx.close()
 
+                # --- E2E-8: Original Structured Workout Library (/plan/library -> assign -> Today badge) ---
+                for lang, vp in [("vi", {"width": 390, "height": 844}), ("en", {"width": 1280, "height": 800})]:
+                    ctx = browser.new_context(viewport=vp)
+                    seed = seed_guest_state(lang=lang)
+                    target_date = seed["cycles"][0]["startDate"]
+                    add_seed_init_script(ctx, lang, seed)
+                    page = ctx.new_page()
+                    page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+                    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+                    page.goto(f"{BASE_URL}/plan/library", wait_until="networkidle")
+                    lib_root = page.locator('[data-testid="workout-library-view"]:visible')
+                    lib_root.wait_for()
+                    assert "72" in lib_root.inner_text(), f"[{lang}] Expected 72 workouts in library summary"
+                    check_layout_and_targets(page, f"E2E-8 Library Browse {lang} {vp['width']}px")
+
+                    # Category + <select> filters + empty state + search + clear + expand layout + assign + revert + Today->Library flow
+                    lib_root.get_by_role("button", name="Sweet Spot", exact=True).click()
+                    page.wait_for_timeout(100)
+                    sweet_count_txt = "8 bài tập phù hợp" if lang == "vi" else "8 workout(s) matched"
+                    assert sweet_count_txt in lib_root.inner_text(), f"[{lang}] Sweet Spot filter should match 8 workouts"
+
+                    lib_root.locator("#lib-duration-filter").select_option("short")
+                    page.wait_for_timeout(80)
+                    lib_root.locator("#lib-duration-filter").select_option("all")
+                    lib_root.locator("#lib-difficulty-filter").select_option("beginner")
+                    page.wait_for_timeout(80)
+                    lib_root.locator("#lib-difficulty-filter").select_option("all")
+
+                    search_input = lib_root.locator('input[inputmode="search"]')
+                    search_input.fill("zzz_no_match_zzz")
+                    page.wait_for_timeout(120)
+                    empty_txt = "Không có bài tập khớp bộ lọc hiện tại." if lang == "vi" else "No workouts match these filters."
+                    assert empty_txt in lib_root.inner_text(), f"[{lang}] Empty state missing on unmatched query"
+                    check_layout_and_targets(page, f"E2E-8 Library Empty {lang} {vp['width']}px")
+                    clear_lbl = "Đặt lại bộ lọc" if lang == "vi" else "Reset Filters"
+                    lib_root.get_by_role("button", name=clear_lbl, exact=True).first.click()
+                    page.wait_for_timeout(80)
+                    lib_root.get_by_role("button", name=clear_lbl, exact=True).click()
+                    page.wait_for_timeout(100)
+                    assert "72" in lib_root.inner_text(), f"[{lang}] Reset Filters did not restore all 72 workouts"
+
+                    lib_root.get_by_role("button", name="Sweet Spot", exact=True).click()
+                    page.wait_for_timeout(100)
+                    first_workout_btn = lib_root.locator('button[aria-expanded]').first
+                    first_workout_btn.click()
+                    page.wait_for_timeout(150)
+                    check_layout_and_targets(page, f"E2E-8 Library Expanded {lang} {vp['width']}px")
+
+                    date_inp = lib_root.locator('input[type="date"]').first
+                    date_inp.fill(target_date)
+                    assign_lbl = "Gắn vào lịch" if lang == "vi" else "Assign to Schedule"
+                    lib_root.get_by_role("button", name=assign_lbl, exact=True).click()
+                    page.wait_for_timeout(150)
+
+                    open_today_lbl = "Mở ngày này ở Hôm nay" if lang == "vi" else "Open in Today"
+                    lib_root.get_by_role("button", name=open_today_lbl, exact=True).click()
+                    page.locator("article:visible").first.wait_for()
+                    badge_txt = "Thư viện WattFlow" if lang == "vi" else "WattFlow Library"
+                    assert badge_txt in page.locator("main").inner_text(), f"[{lang}] Library badge missing on Today card"
+                    check_layout_and_targets(page, f"E2E-8 Today Library Assigned {lang} {vp['width']}px")
+
+                    # Open Schedule adjustments -> Revert to Default, then Pick from Workout Library -> sub-tab toggle clears banner
+                    adj_lbl = "Điều chỉnh lịch / Thời tiết" if lang == "vi" else "Adjust Schedule / Weather"
+                    page.get_by_role("button", name=adj_lbl, exact=True).click()
+                    page.wait_for_timeout(120)
+                    revert_lbl = "Khôi phục bài mặc định" if lang == "vi" else "Revert to Default"
+                    page.get_by_role("button", name=revert_lbl, exact=True).click()
+                    page.wait_for_timeout(150)
+                    assert badge_txt not in page.locator("main").inner_text(), f"[{lang}] Library badge did not clear after revert"
+
+                    pick_lbl = "Đổi bài từ Thư viện" if lang == "vi" else "Pick from Workout Library"
+                    page.get_by_role("button", name=pick_lbl, exact=True).click()
+                    lib_root = page.locator('[data-testid="workout-library-view"]:visible')
+                    lib_root.wait_for()
+                    target_banner_txt = "Đang chọn bài cho ngày" if lang == "vi" else "Selecting a workout for"
+                    assert target_banner_txt in lib_root.inner_text(), f"[{lang}] Target date banner missing from Today->Library jump"
+
+                    sched_tab_lbl = "Lộ trình" if lang == "vi" else "Schedule"
+                    lib_tab_lbl = "Thư viện bài tập" if lang == "vi" else "Workout Library"
+                    page.locator('button[aria-controls="plan-schedule"]', has_text=sched_tab_lbl).click()
+                    page.wait_for_timeout(100)
+                    page.locator('button[aria-controls="plan-library"]', has_text=lib_tab_lbl).click()
+                    lib_root.wait_for()
+                    assert target_banner_txt not in lib_root.inner_text(), f"[{lang}] Stale target date banner persisted after switching away"
+                    ctx.close()
+
             finally:
                 browser.close()
 
             assert len(console_errors) == 0, f"Console errors detected: {console_errors}"
             assert len(page_errors) == 0, f"Page errors detected: {page_errors}"
-            print("test-e2e-playwright PASS (E2E-1..E2E-7 across VI/EN 390px & 1280px verified)")
+            print("test-e2e-playwright PASS (E2E-1..E2E-8 across VI/EN 390px & 1280px verified)")
     finally:
         try:
             os.killpg(os.getpgid(server.pid), signal.SIGTERM)

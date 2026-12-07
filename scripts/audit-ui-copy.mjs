@@ -126,6 +126,7 @@ checkCopyFile('src/i18n/vi.ts', { checkViNominalizations: true });
 checkCopyFile('src/i18n/en.ts', { checkViNominalizations: false });
 checkCopyFile('src/utils/shareCard.ts', { checkViNominalizations: true });
 checkCopyFile('src/data/cycleGenerator.ts', { checkViNominalizations: true });
+checkCopyFile('src/data/workoutLibrary.ts', { checkViNominalizations: true });
 
 const cycleGenPath = path.join(root, 'src/data/cycleGenerator.ts');
 const cycleGenText = fs.readFileSync(cycleGenPath, 'utf8');

@@ -1,12 +1,14 @@
 import type { DayKey, TabId } from '../types/wattflow';
 
 export type ProgressSubView = 'analytics' | 'settings';
+export type PlanSubView = 'schedule' | 'library';
 export type PlanFilter = 'all' | 'remaining' | 'indoor' | 'outdoor';
 export type ProgressScope = 'current' | 'all';
 
 export interface AppRoute {
   tab: TabId;
   dayKey?: DayKey;
+  planView: PlanSubView;
   progressView: ProgressSubView;
 }
 
@@ -26,6 +28,7 @@ const DAY_KEY_RE = /^w\d+-d[1-7]$/;
 const KNOWN_PATHS = new Set([
   '/today',
   '/plan',
+  '/plan/library',
   '/zones',
   '/progress',
   '/progress/settings',
@@ -71,7 +74,7 @@ export function parseRouteFromUrl(
 
   if (hasStravaParam) {
     return {
-      route: { tab: 'progress', progressView: 'settings' },
+      route: { tab: 'progress', planView: 'schedule', progressView: 'settings' },
       isRootBare: false,
       hasStravaParam: true,
     };
@@ -81,9 +84,17 @@ export function parseRouteFromUrl(
   const rawDay = params.get('day');
   const dayKey = rawDay && DAY_KEY_RE.test(rawDay) ? (rawDay as DayKey) : undefined;
 
+  if (cleanPath === '/plan/library') {
+    return {
+      route: { tab: 'plan', planView: 'library', progressView: 'analytics' },
+      isRootBare: false,
+      hasStravaParam: false,
+    };
+  }
+
   if (cleanPath === '/plan') {
     return {
-      route: { tab: 'plan', progressView: 'analytics' },
+      route: { tab: 'plan', planView: 'schedule', progressView: 'analytics' },
       isRootBare: false,
       hasStravaParam: false,
     };
@@ -91,7 +102,7 @@ export function parseRouteFromUrl(
 
   if (cleanPath === '/zones') {
     return {
-      route: { tab: 'zones', progressView: 'analytics' },
+      route: { tab: 'zones', planView: 'schedule', progressView: 'analytics' },
       isRootBare: false,
       hasStravaParam: false,
     };
@@ -99,7 +110,7 @@ export function parseRouteFromUrl(
 
   if (cleanPath === '/progress/settings') {
     return {
-      route: { tab: 'progress', progressView: 'settings' },
+      route: { tab: 'progress', planView: 'schedule', progressView: 'settings' },
       isRootBare: false,
       hasStravaParam: false,
     };
@@ -107,7 +118,7 @@ export function parseRouteFromUrl(
 
   if (cleanPath === '/progress') {
     return {
-      route: { tab: 'progress', progressView: 'analytics' },
+      route: { tab: 'progress', planView: 'schedule', progressView: 'analytics' },
       isRootBare: false,
       hasStravaParam: false,
     };
@@ -115,7 +126,7 @@ export function parseRouteFromUrl(
 
   if (cleanPath === '/today') {
     return {
-      route: { tab: 'today', dayKey, progressView: 'analytics' },
+      route: { tab: 'today', dayKey, planView: 'schedule', progressView: 'analytics' },
       isRootBare: false,
       hasStravaParam: false,
     };
@@ -123,14 +134,14 @@ export function parseRouteFromUrl(
 
   if (cleanPath === '/' || cleanPath === '/app') {
     return {
-      route: { tab: 'today', dayKey, progressView: 'analytics' },
+      route: { tab: 'today', dayKey, planView: 'schedule', progressView: 'analytics' },
       isRootBare: !params.has('day'),
       hasStravaParam: false,
     };
   }
 
   return {
-    route: { tab: 'today', progressView: 'analytics' },
+    route: { tab: 'today', planView: 'schedule', progressView: 'analytics' },
     isRootBare: false,
     hasStravaParam: false,
   };
@@ -140,7 +151,9 @@ export function buildPathForRoute(
   route: AppRoute,
   todayDayKey?: DayKey,
 ): string {
-  if (route.tab === 'plan') return '/plan';
+  if (route.tab === 'plan') {
+    return route.planView === 'library' ? '/plan/library' : '/plan';
+  }
   if (route.tab === 'zones') return '/zones';
   if (route.tab === 'progress') {
     return route.progressView === 'settings'
@@ -231,14 +244,14 @@ export function resolveInitialRoute(
 ): { route: AppRoute; shouldReplaceUrl: boolean } {
   if (typeof window === 'undefined') {
     return {
-      route: { tab: 'today', progressView: 'analytics' },
+      route: { tab: 'today', planView: 'schedule', progressView: 'analytics' },
       shouldReplaceUrl: false,
     };
   }
 
   if (hasAuthCallbackParams()) {
     return {
-      route: { tab: 'today', progressView: 'analytics' },
+      route: { tab: 'today', planView: 'schedule', progressView: 'analytics' },
       shouldReplaceUrl: false,
     };
   }
@@ -266,6 +279,7 @@ export function resolveInitialRoute(
       route: {
         tab: 'today',
         dayKey: activeTimerDayKey,
+        planView: 'schedule',
         progressView: 'analytics',
       },
       shouldReplaceUrl: true,
@@ -284,7 +298,7 @@ export function resolveInitialRoute(
   }
 
   return {
-    route: { tab: 'today', progressView: 'analytics' },
+    route: { tab: 'today', planView: 'schedule', progressView: 'analytics' },
     shouldReplaceUrl: true,
   };
 }

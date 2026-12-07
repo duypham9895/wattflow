@@ -1417,9 +1417,11 @@ export function generateCycle(
             ? `${profile.indoorApp}: ${builtBlocks.summaryText}`
             : slot.indoorInstruction;
 
+        const rawImported = cycle.customSwaps.importedWorkouts?.[date];
         const imported =
-          profile.planSource === 'mywhoosh_sync'
-            ? cycle.customSwaps.importedWorkouts?.[date]
+          rawImported &&
+          (rawImported.source === 'wattflow_library' || profile.planSource === 'mywhoosh_sync')
+            ? rawImported
             : undefined;
         if (imported && rainMode !== 'quick_30m') {
           const inferred = inferArchetypeAndZones(
@@ -1445,7 +1447,9 @@ export function generateCycle(
             distanceKm: imported.isIndoor
               ? undefined
               : estimateOutdoorDistanceLabel(imported.durationMin, 'endurance', isDeload),
-            indoorInstruction: imported.isIndoor ? `MyWhoosh · ${imported.name}` : undefined,
+            indoorInstruction: imported.isIndoor
+              ? `${imported.source === 'wattflow_library' ? profile.indoorApp : 'MyWhoosh'} · ${imported.name}`
+              : undefined,
             powerZones: inferred.powerZones,
             hrZones: inferred.hrZones,
             cadenceTarget: imported.cadenceTarget ?? '85–90 rpm',
