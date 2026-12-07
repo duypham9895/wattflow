@@ -756,6 +756,11 @@ export function ZonesTab() {
                   ? t.zones.nutritionSubEndurance
                   : t.zones.nutritionSubCut}
           </p>
+          {nutrition.rideBurnSource !== 'estimated' && nutrition.measuredRideDays > 0 && (
+            <p className="tabular-nums mt-1.5 border-l-2 border-[var(--outdoor)] pl-2.5 text-[13px] font-medium text-[var(--outdoor-text)]">
+              {t.zones.tdeeMeasuredBadge.replace('{days}', String(nutrition.measuredRideDays))}
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 border-y border-[var(--rule)]">
@@ -778,11 +783,6 @@ export function ZonesTab() {
                 .replace('{neat}', nutrition.nonExerciseTdee.toLocaleString(locale))
                 .replace('{ride}', nutrition.avgDailyRideKcal.toLocaleString(locale))}
             </p>
-            {nutrition.rideBurnSource !== 'estimated' && nutrition.measuredRideDays > 0 && (
-              <p className="tabular-nums mt-0.5 text-[13px] font-medium text-[var(--outdoor-text)]">
-                {t.zones.tdeeMeasuredBadge.replace('{days}', String(nutrition.measuredRideDays))}
-              </p>
-            )}
           </div>
 
           <div className="min-w-0 border-r border-t border-[var(--rule)] py-4 pr-3">

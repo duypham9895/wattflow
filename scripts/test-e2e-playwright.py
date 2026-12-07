@@ -247,7 +247,9 @@ def run_e2e() -> None:
                     check_layout_and_targets(page, f"E2E-7 Progress {lang}")
 
                     page.goto(f"{BASE_URL}/progress/settings", wait_until="networkidle")
-                    page.locator("#intervals-token-input:visible").wait_for()
+                    page.locator("#progress-settings:visible").wait_for()
+                    settings_text = page.locator("#progress-settings").inner_text()
+                    assert "Intervals.icu" in settings_text, f"[{lang}] Intervals.icu section missing in Settings"
                     check_layout_and_targets(page, f"E2E-7 Settings {lang}")
                     ctx.close()
 
