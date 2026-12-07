@@ -1,4 +1,4 @@
-import { makeLogKey } from '../data/cycleGenerator';
+import { makeLogKey, resolveEffectiveTidModel } from '../data/cycleGenerator';
 import type {
   CycleRecord,
   PlannedDay,
@@ -9,6 +9,7 @@ import type {
   WorkoutLog,
 } from '../types/wattflow';
 import { addDays, diffDays } from './dates';
+import { calcAgeFromBirthYear } from './physiology';
 import { computeBanisterTrimpTssEquiv, computePowerTss } from './rideAnalytics';
 
 export type ReadinessState = 'green' | 'yellow' | 'red';
@@ -69,7 +70,7 @@ export interface DiagnosticSummary {
     z3Pct: number;
     totalMin: number;
     greyZoneTrapped: boolean;
-    targetModel: 'polarized' | 'pyramidal';
+    targetModel: 'polarized' | 'pyramidal' | 'sweet_spot';
   };
   durability: {
     status: 'strong' | 'moderate' | 'gap' | 'no_data';
@@ -104,7 +105,18 @@ export interface DiagnosticSummary {
     latestSleepHours: number | null;
     status: 'good' | 'caution' | 'alert' | 'no_data';
   };
+  deloadRecommendation: DeloadRecommendation;
   gaps: DiagnosticGap[];
+}
+
+export interface DeloadRecommendation {
+  shouldSuggestTwoToOne: boolean;
+  severity: 'info' | 'high';
+  reasonsVi: string[];
+  reasonsEn: string[];
+  highFatigueDays14d: number;
+  missedPlannedRides14d: number;
+  wellnessAlertActive: boolean;
 }
 
 function isNonExpiredActivity(a: RideActivity, nowIso: string): boolean {
@@ -392,10 +404,19 @@ export function runRiderDiagnostics(params: {
   const z1Pct = totalTidSec > 0 ? Math.round((z1Sec / totalTidSec) * 100) : 0;
   const z2Pct = totalTidSec > 0 ? Math.round((z2Sec / totalTidSec) * 100) : 0;
   const z3Pct = totalTidSec > 0 ? Math.max(0, 100 - z1Pct - z2Pct) : 0;
-  const targetModel: 'polarized' | 'pyramidal' =
-    plannedWeeklyHours >= 6 ? 'polarized' : 'pyramidal';
+  const targetModel = resolveEffectiveTidModel(
+    profile.tidModel,
+    activeCycle.type,
+    profile.weeklyDays.length,
+    plannedWeeklyMin,
+  );
   const greyZoneTrapped =
-    totalTidSec >= 4 * 3600 && z2Pct >= 28 && z1Pct < 68;
+    totalTidSec >= 4 * 3600 &&
+    (targetModel === 'sweet_spot'
+      ? z2Pct > 45 && z1Pct < 45
+      : targetModel === 'polarized'
+        ? z2Pct >= 22 && z1Pct < 72
+        : z2Pct >= 28 && z1Pct < 68);
 
   // Durability (Pw:HR & EF over 42 days)
   const start42 = addDays(todayIso, -41);
@@ -665,6 +686,87 @@ export function runRiderDiagnostics(params: {
   const severityOrder: Record<GapSeverity, number> = { high: 0, medium: 1, ok: 2 };
   gaps.sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]);
 
+  // Adaptive 2:1 deload recommendation combining Masters/Female signals with fatigue, missed rides & HRV/RHR
+  const start14 = addDays(todayIso, -13);
+  let highFatigueDays14d = 0;
+  for (const log of Object.values(logs)) {
+    if (
+      log.workoutDate >= start14 &&
+      log.workoutDate <= todayIso &&
+      log.fatigue !== undefined &&
+      log.fatigue >= 4
+    ) {
+      highFatigueDays14d += 1;
+    }
+  }
+  let missedPlannedRides14d = 0;
+  for (const [dIso, dPlan] of plannedByDate.entries()) {
+    if (
+      dPlan.type !== 'rest' &&
+      dIso >= start14 &&
+      dIso < todayIso &&
+      !actDatesWithData.has(dIso)
+    ) {
+      missedPlannedRides14d += 1;
+    }
+  }
+  const wellnessAlertActive = wellnessStatus === 'alert' || wellnessStatus === 'caution';
+  const refYear = Number(todayIso.slice(0, 4));
+  const age = calcAgeFromBirthYear(profile.birthYear, Number.isFinite(refYear) ? refYear : undefined);
+  const canSuggest =
+    profile.deloadCadence === '3:1' &&
+    (!profile.dismissedTwoToOneUntil || todayIso > profile.dismissedTwoToOneUntil);
+  const isMasters50 = age >= 50;
+  const isMasters40OrFemale = age >= 40 || profile.gender === 'female';
+  const shouldSuggestTwoToOne =
+    canSuggest &&
+    ((isMasters50 && (highFatigueDays14d >= 1 || missedPlannedRides14d >= 2 || wellnessAlertActive)) ||
+      (isMasters40OrFemale &&
+        (highFatigueDays14d >= 2 ||
+          missedPlannedRides14d >= 2 ||
+          (highFatigueDays14d >= 1 && wellnessAlertActive))) ||
+      highFatigueDays14d >= 3 ||
+      (highFatigueDays14d >= 2 && missedPlannedRides14d >= 2));
+
+  const reasonsVi: string[] = [];
+  const reasonsEn: string[] = [];
+  if (age >= 40) {
+    reasonsVi.push(`Nhóm Masters ${age} tuổi hồi phục chậm hơn sau 3 tuần tải liên tiếp.`);
+    reasonsEn.push(`Masters age ${age} clears fatigue better on 2-week loading waves.`);
+  }
+  if (profile.gender === 'female') {
+    reasonsVi.push('Chu kỳ sinh lý nữ nhạy cảm hơn với khối tải 3:1 kéo dài.');
+    reasonsEn.push('Female recovery balance responds better to 2:1 deload pacing under load.');
+  }
+  if (highFatigueDays14d > 0) {
+    reasonsVi.push(`Ghi nhận ${highFatigueDays14d} buổi mệt mức 4-5/5 trong 14 ngày qua.`);
+    reasonsEn.push(`${highFatigueDays14d} high-fatigue day(s) (4-5/5) logged in last 14 days.`);
+  }
+  if (missedPlannedRides14d > 0) {
+    reasonsVi.push(`Lỡ ${missedPlannedRides14d} buổi đạp theo lịch trong 14 ngày gần đây.`);
+    reasonsEn.push(`${missedPlannedRides14d} planned ride(s) missed in the last 14 days.`);
+  }
+  if (wellnessAlertActive) {
+    reasonsVi.push('Chỉ số HRV / HR nghỉ cảnh báo cơ thể đang cần xả tải sớm.');
+    reasonsEn.push('HRV / resting HR recovery alert active.');
+  }
+
+  const deloadRecommendation: DeloadRecommendation = {
+    shouldSuggestTwoToOne,
+    severity:
+      (isMasters50 && highFatigueDays14d >= 2) ||
+      highFatigueDays14d >= 3 ||
+      wellnessStatus === 'alert' ||
+      (highFatigueDays14d >= 2 && missedPlannedRides14d >= 2)
+        ? 'high'
+        : 'info',
+    reasonsVi,
+    reasonsEn,
+    highFatigueDays14d,
+    missedPlannedRides14d,
+    wellnessAlertActive,
+  };
+
   return {
     confidenceLevel,
     historySpanDays,
@@ -720,6 +822,7 @@ export function runRiderDiagnostics(params: {
       latestSleepHours,
       status: wellnessStatus,
     },
+    deloadRecommendation,
     gaps: gaps.slice(0, 3),
   };
 }

@@ -55,7 +55,36 @@ export function buildCycleIcsContent(
 
   for (const w of weeks) {
     for (const day of w.days) {
-      if (day.type === 'rest') continue;
+      const hasStrength = day.offBike?.kind === 'heavy_strength';
+      if (day.type === 'rest' && !hasStrength) continue;
+
+      if (day.type === 'rest' && day.offBike) {
+        const title = lang === 'vi' ? day.offBike.titleVi : day.offBike.titleEn;
+        const note = lang === 'vi' ? day.offBike.phaseNoteVi : day.offBike.phaseNoteEn;
+        const { startHHMM, endHHMM } = addMinutesToTimeWindow('18:30', day.offBike.durationMin);
+        const dtStart = formatIcsLocalDateTime(day.date, startHHMM);
+        const dtEnd = formatIcsLocalDateTime(day.date, endHHMM);
+        const exList = day.offBike.exercises
+          .map((e) => `${lang === 'vi' ? e.nameVi : e.nameEn} (${lang === 'vi' ? e.setsRepsVi : e.setsRepsEn})`)
+          .join('\n');
+        const desc = `${t.today.weekLabel} ${day.weekNumber}/${cycle.totalWeeks}\n${note}\n${exList}`;
+
+        lines.push('BEGIN:VEVENT');
+        lines.push(`UID:wattflow-${cycle.id}-${day.date}-strength@wattflow.app`);
+        lines.push(`DTSTAMP:${stamp}`);
+        lines.push(`DTSTART;TZID=Asia/Ho_Chi_Minh:${dtStart}`);
+        lines.push(`DTEND;TZID=Asia/Ho_Chi_Minh:${dtEnd}`);
+        lines.push(`SUMMARY:${escapeIcsText(`WattFlow · ${title}`)}`);
+        lines.push(`DESCRIPTION:${escapeIcsText(desc)}`);
+        lines.push('BEGIN:VALARM');
+        lines.push('ACTION:DISPLAY');
+        lines.push(`DESCRIPTION:${escapeIcsText(title)}`);
+        lines.push('TRIGGER:-PT15M');
+        lines.push('END:VALARM');
+        lines.push('END:VEVENT');
+        continue;
+      }
+
       const copy = t.workouts[day.archetype];
       const { startHHMM, endHHMM, isEarlyMorning } = addMinutesToTimeWindow(
         day.timeWindow,
@@ -64,10 +93,16 @@ export function buildCycleIcsContent(
       const dtStart = formatIcsLocalDateTime(day.date, startHHMM);
       const dtEnd = formatIcsLocalDateTime(day.date, endHHMM);
 
+      const offBikeSummary =
+        hasStrength && day.offBike
+          ? `+ ${lang === 'vi' ? day.offBike.titleVi : day.offBike.titleEn}`
+          : '';
+
       const descParts = [
         `${t.today.weekLabel} ${day.weekNumber}/${cycle.totalWeeks}`,
         day.indoorInstruction ? `${day.indoorInstruction}` : '',
         day.distanceKm ? `${day.distanceKm}` : `${day.durationMin} min`,
+        offBikeSummary,
         copy.coachTip,
       ].filter(Boolean);
 
@@ -76,7 +111,9 @@ export function buildCycleIcsContent(
       lines.push(`DTSTAMP:${stamp}`);
       lines.push(`DTSTART;TZID=Asia/Ho_Chi_Minh:${dtStart}`);
       lines.push(`DTEND;TZID=Asia/Ho_Chi_Minh:${dtEnd}`);
-      lines.push(`SUMMARY:${escapeIcsText(`WattFlow · ${copy.title}`)}`);
+      lines.push(
+        `SUMMARY:${escapeIcsText(`WattFlow · ${copy.title}${hasStrength ? ' + Strength' : ''}`)}`,
+      );
       lines.push(`DESCRIPTION:${escapeIcsText(descParts.join('\n'))}`);
 
       if (isEarlyMorning) {

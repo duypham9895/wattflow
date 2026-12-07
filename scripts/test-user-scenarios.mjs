@@ -20,8 +20,10 @@ export * from ${JSON.stringify(path.join(root, 'src/utils/workoutExport.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/utils/rideAnalytics.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/utils/diagnostics.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/utils/dates.ts'))};
+export * from ${JSON.stringify(path.join(root, 'src/utils/icsExport.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/data/cycleGenerator.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/store/storageMigration.ts'))};
+export { vi as VI_TRANS } from ${JSON.stringify(path.join(root, 'src/i18n/vi.ts'))};
 `,
   'utf8',
 );
@@ -475,7 +477,401 @@ try {
     );
   }
 
-  console.log('test-user-scenarios PASS (S1 Heat/Fueling, S2 Periodized Fueling, S9 D05 FTP Protocols, S10 M1 kJ Burn verified)');
+  // Scenario S3 (M4 #28 D11): Time-Crunched 8w (3–5h/wk) + Rainy-Season Reverse Periodization
+  {
+    const tcProfile = {
+      ...mod.DEFAULT_USER_PROFILE,
+      rideMode: 'hybrid',
+      weeklyDays: [1, 3, 6],
+      weekdayCapMin: 45,
+      weekendCapMin: 75,
+      baselineVolume: 'moderate',
+      tidModel: 'auto',
+    };
+    const tcCycle = mod.createCycleRecord({
+      id: 's3-tc',
+      type: 'time_crunched_8w',
+      startDate: '2026-12-07',
+      startWeightKg: 70,
+      targetWeightKg: 70,
+    });
+    const tcWeeks = mod.generateCycle(tcProfile, tcCycle, '2026-12-07');
+    assert.equal(tcWeeks.length, 8);
+    assert.equal(
+      mod.resolveEffectiveTidModel('auto', 'time_crunched_8w', 3, 165),
+      'sweet_spot',
+    );
+    const nonTestWeek = tcWeeks[1]; // W2
+    const wkMinutes = nonTestWeek.days
+      .filter((d) => d.type !== 'rest')
+      .reduce((s, d) => s + d.durationMin, 0);
+    assert.ok(wkMinutes >= 135 && wkMinutes <= 195, `Expected 3–3.25h time-crunched volume, got ${wkMinutes}m`);
+    const qualityCount = nonTestWeek.days.filter((d) =>
+      d.powerZones.some((z) => z === 'SS' || z === 'Z4' || z === 'Z5'),
+    ).length;
+    assert.ok(qualityCount >= 2, `Time-crunched plan should pack 2 quality sessions even on 3d/wk, got ${qualityCount}`);
+
+    // Rainy-season Reverse Periodization: early indoor intensity -> late volume expansion
+    const revProfile = {
+      ...mod.DEFAULT_USER_PROFILE,
+      rideMode: 'hybrid',
+      weeklyDays: [1, 2, 4, 6, 7],
+      weekdayCapMin: 60,
+      weekendCapMin: 210,
+      reversePeriodization: true,
+    };
+    const revCycle = mod.createCycleRecord({
+      id: 's3-rev',
+      type: 'endurance_build_12w',
+      startDate: '2026-12-07',
+      startWeightKg: 72,
+      targetWeightKg: 72,
+    });
+    const revWeeks = mod.generateCycle(revProfile, revCycle, '2026-12-07');
+    const w2Key = revWeeks[1].days.find((d) => d.dayOfWeek === 1);
+    const w2Long = revWeeks[1].days.find((d) => d.dayOfWeek === 6);
+    const w9Long = revWeeks[8].days.find((d) => d.dayOfWeek === 6);
+    assert.ok(
+      w2Key.archetype === 'vo2max' || w2Key.archetype === 'threshold',
+      `Reverse periodization early W2 key must run VO2/Threshold early, got ${w2Key.archetype}`,
+    );
+    assert.ok(
+      w9Long.durationMin > w2Long.durationMin,
+      `Reverse periodization W9 long ride (${w9Long.durationMin}m) must exceed early W2 (${w2Long.durationMin}m)`,
+    );
+  }
+
+  // Scenario S4 (M4 #27 D10): TID selector (Polarized strips Tempo; Sweet Spot suppresses false grey-zone warning)
+  {
+    const polProfile = {
+      ...mod.DEFAULT_USER_PROFILE,
+      rideMode: 'hybrid',
+      weeklyDays: [1, 2, 4, 6, 7],
+      weekdayCapMin: 60,
+      weekendCapMin: 150,
+      tidModel: 'polarized',
+    };
+    const endCycle = mod.createCycleRecord({
+      id: 's4-pol',
+      type: 'endurance_build_12w',
+      startDate: '2026-11-02',
+      startWeightKg: 73,
+      targetWeightKg: 73,
+    });
+    const polWeeks = mod.generateCycle(polProfile, endCycle, '2026-12-07');
+    const w2Pol = polWeeks[1];
+    assert.equal(
+      w2Pol.days.some((d) => d.archetype === 'outdoor_thu_tempo'),
+      false,
+      'Polarized TID must strip grey-zone outdoor_thu_tempo',
+    );
+    const polKey = w2Pol.days.find((d) => d.dayOfWeek === 1);
+    assert.ok(
+      polKey.archetype === 'threshold' || polKey.archetype === 'vo2max',
+      `Polarized key workout must target Z4/Z5, got ${polKey.archetype}`,
+    );
+
+    // 38% Tempo/Sweet Spot mid-zone volume in last 28d -> flagged under Polarized, OK under Sweet Spot Base
+    const midZoneActs = [];
+    for (let d = 0; d < 28; d += 2) {
+      const dt = mod.addDays('2026-12-07', -d);
+      midZoneActs.push({
+        id: `tid-${d}`,
+        source: 'fit_file',
+        name: 'Sweet Spot Block',
+        startTimeIso: `${dt}T05:30:00Z`,
+        workoutDate: dt,
+        isIndoor: true,
+        durationSec: 3600,
+        movingSec: 3600,
+        hasPowerMeter: true,
+        avgWatts: 188,
+        normalizedPower: 195,
+        tss: 74,
+        tssSource: 'power',
+        physZoneSec: { z1: 2050, z2: 1370, z3: 180 }, // ~38% in mid-zone
+      });
+    }
+    const polDiag = mod.runRiderDiagnostics({
+      activities: midZoneActs,
+      logs: {},
+      weeks: polWeeks,
+      profile: polProfile,
+      latestFtp: 220,
+      currentWeightKg: 73,
+      activeCycle: endCycle,
+      todayIso: '2026-12-07',
+    });
+    assert.equal(polDiag.tid.greyZoneTrapped, true, 'Polarized TID must flag 38% mid-zone density');
+
+    const ssProfile = { ...polProfile, tidModel: 'sweet_spot' };
+    const ssDiag = mod.runRiderDiagnostics({
+      activities: midZoneActs,
+      logs: {},
+      weeks: polWeeks,
+      profile: ssProfile,
+      latestFtp: 220,
+      currentWeightKg: 73,
+      activeCycle: endCycle,
+      todayIso: '2026-12-07',
+    });
+    assert.equal(ssDiag.tid.targetModel, 'sweet_spot');
+    assert.equal(ssDiag.tid.greyZoneTrapped, false, 'Sweet Spot TID must suppress false grey-zone warning at 38%');
+  }
+
+  // Scenario S5 (M4 #29 D12): Gran Fondo Century 240–300m ramp & Climbing W/kg low-cadence torque (55–65 rpm)
+  {
+    const centuryProfile = {
+      ...mod.DEFAULT_USER_PROFILE,
+      rideMode: 'hybrid',
+      weeklyDays: [1, 2, 4, 6, 7],
+      weekdayCapMin: 60,
+      weekendCapMin: 300,
+      baselineVolume: 'high',
+    };
+    const perfCycle = mod.createCycleRecord({
+      id: 's5-perf',
+      type: 'performance_12w',
+      startDate: '2026-12-07',
+      startWeightKg: 68,
+      targetWeightKg: 68,
+    });
+    const perfWeeks = mod.generateCycle(centuryProfile, perfCycle, '2026-12-07');
+    const w11Sat = perfWeeks[10].days.find((d) => d.dayOfWeek === 6);
+    assert.ok(w11Sat.durationMin >= 240 && w11Sat.durationMin <= 300, `Expected W11 Gran Fondo peak >= 240m, got ${w11Sat.durationMin}m`);
+
+    const climbCycle = mod.createCycleRecord({
+      id: 's5-climb',
+      type: 'climbing_8w',
+      startDate: '2026-12-07',
+      startWeightKg: 64,
+      targetWeightKg: 64,
+    });
+    const climbWeeks = mod.generateCycle(centuryProfile, climbCycle, '2026-12-07');
+    assert.equal(climbWeeks.length, 8);
+    const w2ClimbKey = climbWeeks[1].days.find((d) => d.dayOfWeek === 1);
+    assert.equal(w2ClimbKey.archetype, 'climbing_torque');
+    assert.equal(w2ClimbKey.cadenceTarget, '55–65 rpm');
+    assert.ok(
+      w2ClimbKey.plannedBlocks.some((b) => b.kind === 'work' && b.cadenceRpm === '55-65 rpm'),
+      'Climbing torque blocks must specify 55-65 rpm low cadence',
+    );
+  }
+
+  // Scenario S6 (M4 #30 D13): Group Ride Surge (30s Z6 + 90s SS) & Return-to-Ride 4w post-illness safe ramp
+  {
+    const grpProfile = {
+      ...mod.DEFAULT_USER_PROFILE,
+      rideMode: 'hybrid',
+      weeklyDays: [1, 2, 4, 6, 7],
+      weekdayCapMin: 60,
+      weekendCapMin: 150,
+    };
+    const grpCycle = mod.createCycleRecord({
+      id: 's6-group',
+      type: 'group_ride_8w',
+      startDate: '2026-12-07',
+      startWeightKg: 72,
+      targetWeightKg: 72,
+    });
+    const grpWeeks = mod.generateCycle(grpProfile, grpCycle, '2026-12-07');
+    assert.equal(grpWeeks.length, 8);
+    const w2GrpKey = grpWeeks[1].days.find((d) => d.dayOfWeek === 1);
+    assert.equal(w2GrpKey.archetype, 'group_ride_surge');
+    assert.ok(
+      w2GrpKey.plannedBlocks.some((b) => b.zoneId === 'Z6' && b.durationSec === 30) &&
+        w2GrpKey.plannedBlocks.some((b) => b.zoneId === 'SS' && b.durationSec === 90),
+      'Group Ride workout must combine 30s Z6 surges with 90s SS chase blocks',
+    );
+
+    const rtrCycle = mod.createCycleRecord({
+      id: 's6-rtr',
+      type: 'return_to_ride_4w',
+      startDate: '2026-12-07',
+      startWeightKg: 72,
+      targetWeightKg: 72,
+    });
+    const rtrWeeks = mod.generateCycle(grpProfile, rtrCycle, '2026-12-07');
+    assert.equal(rtrWeeks.length, 4);
+    for (const wkIdx of [0, 1]) {
+      for (const d of rtrWeeks[wkIdx].days) {
+        assert.equal(
+          d.powerZones.some((z) => z === 'SS' || z === 'Z4' || z === 'Z5' || z === 'Z6'),
+          false,
+          `Return-to-Ride Week ${wkIdx + 1} must forbid intensity above Z2`,
+        );
+      }
+    }
+    assert.ok(
+      rtrWeeks[2].days.some((d) => d.powerZones.includes('SS')),
+      'Return-to-Ride Week 3 should reintroduce controlled Sweet Spot',
+    );
+  }
+
+  // Scenario S7 (M4 #31 D14): Masters 40+/50+ & Female adaptive 2:1 auto-suggestion + Masters 50+ protein
+  {
+    const todayIso = '2026-12-07';
+    const baseCycle = mod.createCycleRecord({
+      id: 's7-cycle',
+      type: 'endurance_build_12w',
+      startDate: '2026-11-23',
+      startWeightKg: 70,
+      targetWeightKg: 70,
+    });
+    const youngProfile = {
+      ...mod.DEFAULT_USER_PROFILE,
+      birthYear: 2000,
+      gender: 'male',
+      deloadCadence: '3:1',
+    };
+    const weeksYoung = mod.generateCycle(youngProfile, baseCycle, todayIso);
+    const singleFatigueLog = {
+      [mod.makeLogKey(baseCycle.id, '2026-12-06')]: {
+        cycleId: baseCycle.id,
+        workoutDate: '2026-12-06',
+        completed: true,
+        fatigue: 4,
+        checklist: {},
+      },
+      [mod.makeLogKey(baseCycle.id, '2026-12-05')]: { cycleId: baseCycle.id, workoutDate: '2026-12-05', completed: true, checklist: {} },
+      [mod.makeLogKey(baseCycle.id, '2026-12-03')]: { cycleId: baseCycle.id, workoutDate: '2026-12-03', completed: true, checklist: {} },
+      [mod.makeLogKey(baseCycle.id, '2026-12-01')]: { cycleId: baseCycle.id, workoutDate: '2026-12-01', completed: true, checklist: {} },
+      [mod.makeLogKey(baseCycle.id, '2026-11-30')]: { cycleId: baseCycle.id, workoutDate: '2026-11-30', completed: true, checklist: {} },
+      [mod.makeLogKey(baseCycle.id, '2026-11-28')]: { cycleId: baseCycle.id, workoutDate: '2026-11-28', completed: true, checklist: {} },
+      [mod.makeLogKey(baseCycle.id, '2026-11-26')]: { cycleId: baseCycle.id, workoutDate: '2026-11-26', completed: true, checklist: {} },
+      [mod.makeLogKey(baseCycle.id, '2026-11-24')]: { cycleId: baseCycle.id, workoutDate: '2026-11-24', completed: true, checklist: {} },
+      [mod.makeLogKey(baseCycle.id, '2026-11-23')]: { cycleId: baseCycle.id, workoutDate: '2026-11-23', completed: true, checklist: {} },
+    };
+    const youngDiag = mod.runRiderDiagnostics({
+      activities: [],
+      logs: singleFatigueLog,
+      weeks: weeksYoung,
+      profile: youngProfile,
+      latestFtp: 220,
+      currentWeightKg: 70,
+      activeCycle: baseCycle,
+      todayIso,
+    });
+    assert.equal(youngDiag.deloadRecommendation.shouldSuggestTwoToOne, false, 'Young rider with 1 fatigue=4 day stays on 3:1');
+
+    // Masters 52yo with 1 high-fatigue day + missed rides -> proactively suggests 2:1
+    const mastersProfile = {
+      ...mod.DEFAULT_USER_PROFILE,
+      birthYear: 1974,
+      gender: 'male',
+      deloadCadence: '3:1',
+    };
+    const mastersDiag = mod.runRiderDiagnostics({
+      activities: [],
+      logs: {
+        [mod.makeLogKey(baseCycle.id, '2026-12-06')]: {
+          cycleId: baseCycle.id,
+          workoutDate: '2026-12-06',
+          completed: true,
+          fatigue: 5,
+          checklist: {},
+        },
+      },
+      weeks: weeksYoung,
+      profile: mastersProfile,
+      latestFtp: 210,
+      currentWeightKg: 70,
+      activeCycle: baseCycle,
+      todayIso,
+    });
+    assert.equal(mastersDiag.deloadRecommendation.shouldSuggestTwoToOne, true, 'Masters 52yo + fatigue=5/missed rides must suggest 2:1');
+    assert.ok(mastersDiag.deloadRecommendation.reasonsVi.length >= 2);
+    assert.ok(mastersDiag.deloadRecommendation.reasonsEn.length >= 2);
+
+    // Dismissed for 28d suppresses recommendation
+    const dismissedDiag = mod.runRiderDiagnostics({
+      activities: [],
+      logs: {
+        [mod.makeLogKey(baseCycle.id, '2026-12-06')]: {
+          cycleId: baseCycle.id,
+          workoutDate: '2026-12-06',
+          completed: true,
+          fatigue: 5,
+          checklist: {},
+        },
+      },
+      weeks: weeksYoung,
+      profile: { ...mastersProfile, dismissedTwoToOneUntil: '2027-01-04' },
+      latestFtp: 210,
+      currentWeightKg: 70,
+      activeCycle: baseCycle,
+      todayIso,
+    });
+    assert.equal(dismissedDiag.deloadRecommendation.shouldSuggestTwoToOne, false);
+
+    // Masters 50+ protein 1.9–2.2 g/kg
+    const m50Nut = mod.calcNutrition({
+      weightKg: 70,
+      heightCm: 173,
+      birthYear: 1974,
+      gender: 'male',
+      cycleType: 'endurance_build_12w',
+      targetWeightKg: 70,
+      totalWeeks: 12,
+      startWeightKg: 70,
+      neatLevel: 'sedentary',
+      weeklyRideMinutes: 270,
+      ftpWatts: 210,
+    });
+    assert.equal(m50Nut.proteinLabel, '133–154 g', 'Masters 50+ protein must target 1.9-2.2 g/kg');
+  }
+
+  // Scenario S8 (M5 #32 D15): Off-bike Rønnestad Heavy Strength (2x Base / 1x Maintain, 0 collisions, >=48h spacing) & Mobility + .ICS
+  {
+    const strProfile = {
+      ...mod.DEFAULT_USER_PROFILE,
+      rideMode: 'hybrid',
+      weeklyDays: [1, 2, 4, 6, 7],
+      includeStrength: true,
+    };
+    const strCycle = mod.createCycleRecord({
+      id: 's8-strength',
+      type: 'endurance_build_12w',
+      startDate: '2026-12-07',
+      startWeightKg: 72,
+      targetWeightKg: 72,
+    });
+    const strWeeks = mod.generateCycle(strProfile, strCycle, '2026-12-07');
+    let prevStrengthAbs = -99;
+
+    for (const w of strWeeks) {
+      const strengthDays = w.days.filter((d) => d.offBike?.kind === 'heavy_strength');
+      const expectedCount = w.phase <= 2 && !w.isDeload ? 2 : 1;
+      assert.equal(
+        strengthDays.length,
+        expectedCount,
+        `Week ${w.weekNumber} (phase ${w.phase}, deload=${w.isDeload}) expected ${expectedCount} strength sessions, got ${strengthDays.length}`,
+      );
+      for (const sd of strengthDays) {
+        assert.equal(
+          mod.isStrengthCollisionDay(sd),
+          false,
+          `Strength on Week ${w.weekNumber} Day ${sd.dayOfWeek} must NOT collide with key_intensity or long_outdoor`,
+        );
+        const absDay = (w.weekNumber - 1) * 7 + sd.dayOfWeek;
+        assert.ok(
+          absDay - prevStrengthAbs >= 2,
+          `Strength spacing < 48h (${absDay} vs ${prevStrengthAbs})`,
+        );
+        prevStrengthAbs = absDay;
+      }
+      // Every remaining rest day has targeted mobility checklist
+      for (const rd of w.days.filter((d) => d.type === 'rest' && d.offBike?.kind !== 'heavy_strength')) {
+        assert.equal(rd.offBike?.kind, 'mobility', 'Remaining rest day must carry knee/hip/lumbar mobility checklist');
+        assert.equal(rd.offBike.exercises.length, 4);
+      }
+    }
+
+    const icsText = mod.buildCycleIcsContent(strCycle, strWeeks, mod.VI_TRANS, 'vi');
+    assert.ok(icsText.includes('Rønnestad'), 'Calendar .ics export must include scheduled Rønnestad Strength sessions');
+  }
+
+  console.log('test-user-scenarios PASS (S1–S10 verified across Fueling, Heat, TID, Seasons, Adaptive 2:1 & Strength)');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

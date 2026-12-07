@@ -12,12 +12,20 @@ import type {
   SensorTier,
 } from '../types/wattflow';
 import { getTodayVN, getUpcomingMondayIso } from '../utils/dates';
-import { calcAgeFromBirthYear, estimateMaxHrTanaka } from '../utils/physiology';
+import {
+  calcAgeFromBirthYear,
+  estimateMaxHrTanaka,
+  isWeightCutCycleType,
+} from '../utils/physiology';
 import { Header } from './Header';
 
 const CYCLE_ORDER: CycleType[] = [
   'endurance_build_12w',
   'performance_12w',
+  'time_crunched_8w',
+  'climbing_8w',
+  'group_ride_8w',
+  'return_to_ride_4w',
   'base_cut_16w',
   'cut_8w',
   'cut_12w',
@@ -26,7 +34,7 @@ const CYCLE_ORDER: CycleType[] = [
 
 const ALL_DAYS: DayOfWeekIndex[] = [1, 2, 3, 4, 5, 6, 7];
 const WEEKDAY_CAPS = [30, 45, 60, 75, 90] as const;
-const WEEKEND_CAPS = [60, 90, 120, 150, 180] as const;
+const WEEKEND_CAPS = [60, 90, 120, 150, 180, 240, 300, 360] as const;
 
 export function OnboardingWizard() {
   const { lang, t } = useLanguage();
@@ -100,12 +108,7 @@ export function OnboardingWizard() {
         preferredLang: lang,
       },
       currentWeightKg: cw,
-      targetWeightKg:
-        cycleType === 'maintenance_4w' ||
-        cycleType === 'endurance_build_12w' ||
-        cycleType === 'performance_12w'
-          ? cw
-          : tw,
+      targetWeightKg: !isWeightCutCycleType(cycleType) ? cw : tw,
       cycleType,
       startDate: startDate || getTodayVN(),
     });

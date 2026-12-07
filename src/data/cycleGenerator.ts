@@ -7,11 +7,13 @@ import type {
   FtpEntry,
   HrZoneId,
   IndoorApp,
+  OffBikeSession,
   PhaseId,
   PlannedDay,
   PlannedWeek,
   PowerZoneId,
   SeasonSummary,
+  TidModel,
   UserProfile,
   WeightEntry,
   WorkoutArchetype,
@@ -62,6 +64,30 @@ export const CYCLE_DEFAULTS: Record<
     nameVi: 'Xây Sức Bền & Thể Lực 12 Tuần',
     nameEn: '12-Week Endurance & Fitness Build',
   },
+  time_crunched_8w: {
+    totalWeeks: 8,
+    isRepeating: false,
+    nameVi: 'Đạp Ít Giờ 8 Tuần (3–5h/tuần)',
+    nameEn: '8-Week Time-Crunched (3–5 h/wk)',
+  },
+  climbing_8w: {
+    totalWeeks: 8,
+    isRepeating: false,
+    nameVi: 'Leo Đèo & Lực Đạp 8 Tuần',
+    nameEn: '8-Week Climbing W/kg & Torque',
+  },
+  group_ride_8w: {
+    totalWeeks: 8,
+    isRepeating: false,
+    nameVi: 'Đua Nhóm & Bứt Tốc 8 Tuần',
+    nameEn: '8-Week Fast Group Ride Prep',
+  },
+  return_to_ride_4w: {
+    totalWeeks: 4,
+    isRepeating: false,
+    nameVi: 'Phục Hồi Trở Lại 4 Tuần',
+    nameEn: '4-Week Return-to-Ride Ramp',
+  },
 };
 
 export function makeLogKey(cycleId: string, workoutDate: string): string {
@@ -94,6 +120,18 @@ export function getPhaseForWeek(cycleType: CycleType, weekNumber: number): Phase
     if (weekNumber <= 10) return 3;
     return 4;
   }
+  if (
+    cycleType === 'time_crunched_8w' ||
+    cycleType === 'climbing_8w' ||
+    cycleType === 'group_ride_8w'
+  ) {
+    if (weekNumber <= 3) return 2;
+    if (weekNumber <= 6) return 3;
+    return 4;
+  }
+  if (cycleType === 'return_to_ride_4w') {
+    return weekNumber <= 2 ? 1 : 2;
+  }
   return 2; // maintenance_4w steady aerobic
 }
 
@@ -102,6 +140,7 @@ export function isDeloadWeek(
   weekNumber: number,
   deloadCadence: DeloadCadence = '3:1',
 ): boolean {
+  if (cycleType === 'return_to_ride_4w') return false;
   if (deloadCadence === '2:1') return weekNumber % 3 === 0;
   if (cycleType === 'maintenance_4w') return weekNumber % 4 === 0;
   return weekNumber % 4 === 0;
@@ -114,7 +153,48 @@ export function isFtpTestWeek(cycleType: CycleType, weekNumber: number): boolean
   if (cycleType === 'performance_12w' || cycleType === 'endurance_build_12w') {
     return weekNumber === 1 || weekNumber === 7 || weekNumber === 12;
   }
+  if (
+    cycleType === 'time_crunched_8w' ||
+    cycleType === 'climbing_8w' ||
+    cycleType === 'group_ride_8w'
+  ) {
+    return weekNumber === 1 || weekNumber === 8;
+  }
   return false;
+}
+
+export function estimateWeeklyBudgetMin(profile: Pick<UserProfile, 'weeklyDays' | 'weekdayCapMin' | 'weekendCapMin'>): number {
+  let total = 0;
+  for (const d of profile.weeklyDays) {
+    total += d === 6 || d === 7 ? profile.weekendCapMin : profile.weekdayCapMin;
+  }
+  return total;
+}
+
+export function resolveEffectiveTidModel(
+  profileTid: TidModel | undefined,
+  cycleType: CycleType,
+  weeklyDaysCount: number,
+  weeklyBudgetMin: number,
+): 'polarized' | 'pyramidal' | 'sweet_spot' {
+  if (profileTid && profileTid !== 'auto') {
+    return profileTid;
+  }
+  if (
+    cycleType === 'time_crunched_8w' ||
+    weeklyDaysCount <= 3 ||
+    weeklyBudgetMin < 270
+  ) {
+    return 'sweet_spot';
+  }
+  if (
+    cycleType === 'endurance_build_12w' &&
+    weeklyDaysCount >= 5 &&
+    weeklyBudgetMin >= 420
+  ) {
+    return 'polarized';
+  }
+  return 'pyramidal';
 }
 
 type RideRole =
@@ -139,6 +219,8 @@ function formatIndoorInstruction(
     | 'endurance'
     | 'recovery'
     | 'tempo_equiv'
+    | 'climbing_torque'
+    | 'group_ride_surge'
     | 'quick_30m',
 ): string {
   if (app === 'MyWhoosh') {
@@ -154,6 +236,8 @@ function formatIndoorInstruction(
       endurance: 'Workouts → Endurance',
       recovery: 'Workouts → Beginner / Taper',
       tempo_equiv: 'Workouts → Tempo / Sweet Spot',
+      climbing_torque: 'Workouts → Strength / Low-Cadence Climb (55–65 rpm)',
+      group_ride_surge: 'Import .ZWO / Workouts → Anaerobic + Sweet Spot Surges',
       quick_30m: 'Workouts → Sweet Spot (30 min)',
     };
     return paths[slot];
@@ -171,6 +255,8 @@ function formatIndoorInstruction(
       endurance: 'Workouts → Endurance',
       recovery: 'Workouts → Recovery',
       tempo_equiv: 'Workouts → Tempo / Sweet Spot',
+      climbing_torque: 'Workouts → Climbing / Low-Cadence Torque (55–65 rpm)',
+      group_ride_surge: 'Import .ZWO / Workouts → Crits & Micro-Bursts',
       quick_30m: 'Workouts → 30-Min Time Crunch',
     };
     return paths[slot];
@@ -187,6 +273,8 @@ function formatIndoorInstruction(
     endurance: `${app}: 10m 55% + 35m steady 62–72% FTP + 5m 50%`,
     recovery: `${app}: 35–40m gentle spin 50–62% FTP`,
     tempo_equiv: `${app}: 10m 55% + 2×12m 78–85% FTP (6m Z1 rest) + 10m 50%`,
+    climbing_torque: `${app}: 10m 55% + 4×8m 86–94% FTP @ 55–65 rpm (4m spin) + 8m 50%`,
+    group_ride_surge: `${app}: 10m 55% + 2×(4×[30s 130% + 90s 90%]) + 8m 50%`,
     quick_30m: `${app}: 5m 55% + 2×8m 88–93% FTP (2m rest) + 7m 50%`,
   };
   return structured[slot];
@@ -213,7 +301,7 @@ function scaleDuration(
   const isWeekend = dayOfWeek === 6 || dayOfWeek === 7;
   const rawCap = isWeekend ? profile.weekendCapMin : profile.weekdayCapMin;
   const cap = isWeekend
-    ? Math.max(45, Math.min(240, Math.round(rawCap || 120)))
+    ? Math.max(45, Math.min(360, Math.round(rawCap || 120)))
     : Math.max(30, Math.min(120, Math.round(rawCap || 60)));
 
   if (fixedProtocol) {
@@ -525,6 +613,115 @@ function buildThresholdTestTemplate(
   };
 }
 
+type IntensityKind =
+  | 'recovery'
+  | 'vo2max'
+  | 'threshold'
+  | 'sweet_spot'
+  | 'climbing_torque'
+  | 'group_ride_surge';
+
+function resolveKeyIntensityKind(params: {
+  cycleType: CycleType;
+  weekNumber: number;
+  totalWeeks: number;
+  isDeload: boolean;
+  effectiveTid: 'polarized' | 'pyramidal' | 'sweet_spot';
+  isReverse: boolean;
+}): IntensityKind {
+  const { cycleType, weekNumber, totalWeeks, isDeload, effectiveTid, isReverse } = params;
+  if (isDeload) return 'recovery';
+  if (cycleType === 'return_to_ride_4w') {
+    return weekNumber <= 2 ? 'recovery' : 'sweet_spot';
+  }
+  if (cycleType === 'climbing_8w') {
+    return weekNumber % 3 === 1 ? 'threshold' : 'climbing_torque';
+  }
+  if (cycleType === 'group_ride_8w') {
+    return weekNumber % 3 === 1 ? 'threshold' : 'group_ride_surge';
+  }
+  if (isReverse && totalWeeks >= 8) {
+    const earlyHalf = weekNumber <= Math.floor(totalWeeks / 2);
+    if (earlyHalf) {
+      return weekNumber % 2 === 0 ? 'vo2max' : 'threshold';
+    }
+    return weekNumber % 2 === 0 ? 'threshold' : 'sweet_spot';
+  }
+  if (effectiveTid === 'polarized') {
+    const peakVo2 =
+      weekNumber === 3 ||
+      weekNumber === 6 ||
+      weekNumber === 9 ||
+      weekNumber === 11 ||
+      weekNumber === 14;
+    return peakVo2 ? 'vo2max' : 'threshold';
+  }
+  if (effectiveTid === 'sweet_spot') {
+    return weekNumber >= totalWeeks - 1 && totalWeeks >= 8 ? 'threshold' : 'sweet_spot';
+  }
+
+  const useVo2 =
+    (cycleType === 'base_cut_16w' && (weekNumber === 11 || weekNumber === 14)) ||
+    (cycleType === 'performance_12w' && weekNumber % 3 === 0) ||
+    (cycleType === 'endurance_build_12w' && (weekNumber === 9 || weekNumber === 11)) ||
+    (cycleType === 'time_crunched_8w' && (weekNumber === 3 || weekNumber === 6));
+  if (useVo2) return 'vo2max';
+
+  const useThreshold =
+    (cycleType === 'base_cut_16w' && weekNumber >= 10) ||
+    (cycleType === 'performance_12w' && weekNumber >= 5) ||
+    (cycleType === 'endurance_build_12w' && weekNumber >= 6) ||
+    (cycleType === 'cut_12w' && weekNumber >= 9) ||
+    (cycleType === 'time_crunched_8w' && (weekNumber === 4 || weekNumber === 7));
+  if (useThreshold) return 'threshold';
+
+  return 'sweet_spot';
+}
+
+function resolveLongBaseMin(params: {
+  cycleType: CycleType;
+  weekNumber: number;
+  totalWeeks: number;
+  isDeload: boolean;
+  weekendCapMin: number;
+  isReverse: boolean;
+  isOutdoor: boolean;
+}): number {
+  const { cycleType, weekNumber, totalWeeks, isDeload, weekendCapMin, isReverse, isOutdoor } = params;
+  if (cycleType === 'return_to_ride_4w') {
+    return weekNumber === 1 ? 45 : weekNumber === 2 ? 60 : weekNumber === 3 ? 70 : 75;
+  }
+  if (isDeload) return 55;
+  let base = isOutdoor ? 90 : 90;
+  if (cycleType === 'performance_12w') {
+    if (isOutdoor && weekendCapMin >= 240) {
+      if (weekNumber >= 12) base = 150;
+      else if (weekNumber === 11) base = 270;
+      else if (weekNumber >= 9) base = 240;
+      else if (weekNumber >= 6) base = 210;
+      else if (weekNumber >= 3) base = 180;
+      else base = 150;
+    } else {
+      base = isOutdoor ? 135 : 120;
+    }
+  } else if (cycleType === 'endurance_build_12w') {
+    base = isOutdoor ? (weekNumber >= 5 ? 120 : 105) : 120;
+  } else if (cycleType === 'climbing_8w') {
+    base = isOutdoor ? (weekNumber >= 5 ? 150 : 120) : 105;
+  } else if (cycleType === 'group_ride_8w') {
+    base = isOutdoor ? 120 : 95;
+  } else if (cycleType === 'time_crunched_8w') {
+    base = isOutdoor ? 95 : 75;
+  } else if (isOutdoor && weekNumber >= 9) {
+    base = 105;
+  }
+  if (isReverse && totalWeeks >= 8) {
+    const earlyHalf = weekNumber <= Math.floor(totalWeeks / 2);
+    base = earlyHalf ? Math.max(60, Math.round(base * 0.85)) : Math.round(base * 1.2);
+  }
+  return base;
+}
+
 function buildRidingTemplate(
   dayType: 'indoor' | 'outdoor',
   dayOfWeek: DayOfWeekIndex,
@@ -537,25 +734,72 @@ function buildRidingTemplate(
 ): WorkoutSlotTemplate {
   const app = profile.indoorApp;
 
-  if (role === 'key_intensity' && hasFtpTest) {
+  if (role === 'key_intensity' && hasFtpTest && cycleType !== 'return_to_ride_4w') {
     return buildThresholdTestTemplate(dayType, profile, isDeload);
   }
 
-  const useVo2 =
-    (cycleType === 'base_cut_16w' && (weekNumber === 11 || weekNumber === 14)) ||
-    (cycleType === 'performance_12w' && weekNumber % 3 === 0) ||
-    (cycleType === 'endurance_build_12w' && (weekNumber === 9 || weekNumber === 11));
-  const useThreshold =
-    (cycleType === 'base_cut_16w' && weekNumber >= 10) ||
-    (cycleType === 'performance_12w' && weekNumber >= 5) ||
-    (cycleType === 'endurance_build_12w' && weekNumber >= 6) ||
-    (cycleType === 'cut_12w' && weekNumber >= 9);
+  const totalWeeks = Math.max(1, CYCLE_DEFAULTS[cycleType].totalWeeks);
+  const weeklyBudgetMin = estimateWeeklyBudgetMin(profile);
+  const effectiveTid = resolveEffectiveTidModel(
+    profile.tidModel,
+    cycleType,
+    profile.weeklyDays.length,
+    weeklyBudgetMin,
+  );
+  const isReverse =
+    Boolean(profile.reversePeriodization) &&
+    totalWeeks >= 8 &&
+    cycleType !== 'return_to_ride_4w';
+
+  if (cycleType === 'return_to_ride_4w' && weekNumber <= 2) {
+    const checklistKeys =
+      dayType === 'outdoor'
+        ? ['outdoor_snack', 'outdoor_water', 'outdoor_charge']
+        : ['indoor_fan', 'indoor_towel', 'indoor_c606'];
+    const baseDur = role === 'long_outdoor' ? (weekNumber === 1 ? 45 : 60) : weekNumber === 1 ? 35 : 50;
+    const durationMin = scaleDuration(baseDur, dayOfWeek, profile, weekNumber, false, 'endurance');
+    if (dayType === 'outdoor') {
+      return {
+        type: 'outdoor',
+        archetype: weekNumber === 1 ? 'outdoor_recovery' : 'outdoor_endurance',
+        timeWindow: formatTimeWindow('05:00', durationMin),
+        durationMin,
+        distanceKm: estimateOutdoorDistanceLabel(durationMin, 'endurance', weekNumber === 1),
+        powerZones: ['Z1', 'Z2'],
+        hrZones: ['Z1', 'Z2'],
+        cadenceTarget: '85–95 rpm',
+        checklistKeys,
+      };
+    }
+    return {
+      type: 'indoor',
+      archetype: weekNumber === 1 ? 'recovery_sun' : 'endurance_tue',
+      timeWindow: formatTimeWindow('19:00', durationMin),
+      durationMin,
+      indoorInstruction: formatIndoorInstruction(app, weekNumber === 1 ? 'recovery' : 'endurance'),
+      powerZones: ['Z1', 'Z2'],
+      hrZones: ['Z1', 'Z2'],
+      cadenceTarget: '85–95 rpm',
+      checklistKeys,
+    };
+  }
+
+  const effectiveRole: RideRole =
+    effectiveTid === 'polarized' && role === 'tempo_outdoor' ? 'endurance' : role;
+  const keyKind = resolveKeyIntensityKind({
+    cycleType,
+    weekNumber,
+    totalWeeks,
+    isDeload,
+    effectiveTid,
+    isReverse,
+  });
 
   if (dayType === 'outdoor') {
     const checklistKeys = ['outdoor_snack', 'outdoor_water', 'outdoor_charge'];
 
-    if (role === 'key_intensity') {
-      if (isDeload) {
+    if (effectiveRole === 'key_intensity') {
+      if (isDeload || keyKind === 'recovery') {
         const durationMin = scaleDuration(45, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
         return {
           type: 'outdoor',
@@ -570,7 +814,37 @@ function buildRidingTemplate(
         };
       }
 
-      if (useVo2) {
+      if (keyKind === 'climbing_torque') {
+        const durationMin = scaleDuration(60, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
+        return {
+          type: 'outdoor',
+          archetype: 'outdoor_climbing_torque',
+          timeWindow: formatTimeWindow('05:00', durationMin),
+          durationMin,
+          distanceKm: estimateOutdoorDistanceLabel(durationMin, 'key_intensity', false),
+          powerZones: ['SS'],
+          hrZones: ['Z3', 'Z4'],
+          cadenceTarget: '55–65 rpm',
+          checklistKeys,
+        };
+      }
+
+      if (keyKind === 'group_ride_surge') {
+        const durationMin = scaleDuration(55, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
+        return {
+          type: 'outdoor',
+          archetype: 'outdoor_group_surge',
+          timeWindow: formatTimeWindow('05:00', durationMin),
+          durationMin,
+          distanceKm: estimateOutdoorDistanceLabel(durationMin, 'key_intensity', false),
+          powerZones: ['Z6', 'SS'],
+          hrZones: ['Z4', 'Z5'],
+          cadenceTarget: '90–105 rpm',
+          checklistKeys,
+        };
+      }
+
+      if (keyKind === 'vo2max') {
         const durationMin = scaleDuration(50, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
         return {
           type: 'outdoor',
@@ -585,7 +859,7 @@ function buildRidingTemplate(
         };
       }
 
-      if (useThreshold) {
+      if (keyKind === 'threshold') {
         const durationMin = scaleDuration(55, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
         return {
           type: 'outdoor',
@@ -614,20 +888,21 @@ function buildRidingTemplate(
       };
     }
 
-    if (role === 'long_outdoor') {
+    if (effectiveRole === 'long_outdoor') {
       const isGranFondo =
-        (cycleType === 'performance_12w' || cycleType === 'endurance_build_12w') && !isDeload;
-      const baseLongMin = isDeload
-        ? 55
-        : cycleType === 'performance_12w'
-          ? 135
-          : cycleType === 'endurance_build_12w'
-            ? weekNumber >= 5
-              ? 120
-              : 105
-            : weekNumber >= 9
-              ? 105
-              : 90;
+        (cycleType === 'performance_12w' ||
+          cycleType === 'endurance_build_12w' ||
+          cycleType === 'group_ride_8w') &&
+        !isDeload;
+      const baseLongMin = resolveLongBaseMin({
+        cycleType,
+        weekNumber,
+        totalWeeks,
+        isDeload,
+        weekendCapMin: profile.weekendCapMin,
+        isReverse,
+        isOutdoor: true,
+      });
       const durationMin = scaleDuration(
         baseLongMin,
         dayOfWeek,
@@ -653,7 +928,7 @@ function buildRidingTemplate(
       };
     }
 
-    if (role === 'recovery') {
+    if (effectiveRole === 'recovery') {
       const durationMin = scaleDuration(40, dayOfWeek, profile, weekNumber, isDeload, 'recovery');
       return {
         type: 'outdoor',
@@ -668,8 +943,9 @@ function buildRidingTemplate(
       };
     }
 
-    if (role === 'endurance') {
-      const durationMin = scaleDuration(55, dayOfWeek, profile, weekNumber, isDeload, 'endurance');
+    if (effectiveRole === 'endurance') {
+      const baseEndDur = isReverse && !isDeload && !earlyHalfForReverse(weekNumber, totalWeeks) ? 65 : 55;
+      const durationMin = scaleDuration(baseEndDur, dayOfWeek, profile, weekNumber, isDeload, 'endurance');
       return {
         type: 'outdoor',
         archetype: isDeload ? 'outdoor_thu_deload' : 'outdoor_endurance',
@@ -708,8 +984,8 @@ function buildRidingTemplate(
   // Indoor session
   const indoorChecklist = ['indoor_fan', 'indoor_towel', 'indoor_c606'];
 
-  if (role === 'key_intensity') {
-    if (isDeload) {
+  if (effectiveRole === 'key_intensity') {
+    if (isDeload || keyKind === 'recovery') {
       const durationMin = scaleDuration(35, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
       return {
         type: 'indoor',
@@ -724,7 +1000,37 @@ function buildRidingTemplate(
       };
     }
 
-    if (useVo2) {
+    if (keyKind === 'climbing_torque') {
+      const durationMin = scaleDuration(50, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
+      return {
+        type: 'indoor',
+        archetype: 'climbing_torque',
+        timeWindow: formatTimeWindow('19:00', durationMin),
+        durationMin,
+        indoorInstruction: formatIndoorInstruction(app, 'climbing_torque'),
+        powerZones: ['SS'],
+        hrZones: ['Z3', 'Z4'],
+        cadenceTarget: '55–65 rpm',
+        checklistKeys: indoorChecklist,
+      };
+    }
+
+    if (keyKind === 'group_ride_surge') {
+      const durationMin = scaleDuration(50, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
+      return {
+        type: 'indoor',
+        archetype: 'group_ride_surge',
+        timeWindow: formatTimeWindow('19:00', durationMin),
+        durationMin,
+        indoorInstruction: formatIndoorInstruction(app, 'group_ride_surge'),
+        powerZones: ['Z6', 'SS'],
+        hrZones: ['Z4', 'Z5'],
+        cadenceTarget: '90–105 rpm',
+        checklistKeys: indoorChecklist,
+      };
+    }
+
+    if (keyKind === 'vo2max') {
       const durationMin = scaleDuration(45, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
       return {
         type: 'indoor',
@@ -739,7 +1045,7 @@ function buildRidingTemplate(
       };
     }
 
-    if (useThreshold) {
+    if (keyKind === 'threshold') {
       const durationMin = scaleDuration(50, dayOfWeek, profile, weekNumber, isDeload, 'key_intensity');
       return {
         type: 'indoor',
@@ -770,9 +1076,22 @@ function buildRidingTemplate(
     };
   }
 
-  if (role === 'secondary_indoor') {
-    const ssIndexMap: Record<number, number> = { 2: 1, 3: 2, 5: 3, 6: 4, 7: 5 };
+  if (effectiveRole === 'secondary_indoor') {
     const durationMin = scaleDuration(45, dayOfWeek, profile, weekNumber, isDeload, 'secondary_indoor');
+    if (effectiveTid === 'polarized' && !isDeload) {
+      return {
+        type: 'indoor',
+        archetype: weekNumber % 2 === 0 ? 'vo2max' : 'threshold',
+        timeWindow: formatTimeWindow('19:00', durationMin),
+        durationMin,
+        indoorInstruction: formatIndoorInstruction(app, weekNumber % 2 === 0 ? 'vo2max' : 'threshold'),
+        powerZones: weekNumber % 2 === 0 ? ['Z5'] : ['Z4'],
+        hrZones: weekNumber % 2 === 0 ? ['Z4', 'Z5'] : ['Z4'],
+        cadenceTarget: weekNumber % 2 === 0 ? '90–95 rpm' : '85–90 rpm',
+        checklistKeys: indoorChecklist,
+      };
+    }
+    const ssIndexMap: Record<number, number> = { 2: 1, 3: 2, 5: 3, 6: 4, 7: 5 };
     return {
       type: 'indoor',
       archetype: 'sweet_spot',
@@ -787,7 +1106,7 @@ function buildRidingTemplate(
     };
   }
 
-  if (role === 'recovery') {
+  if (effectiveRole === 'recovery') {
     const durationMin = scaleDuration(
       isDeload ? 35 : 40,
       dayOfWeek,
@@ -810,22 +1129,28 @@ function buildRidingTemplate(
   }
 
   const baseEnduranceMin =
-    role === 'long_outdoor'
-      ? isDeload
-        ? 55
-        : cycleType === 'performance_12w' || cycleType === 'endurance_build_12w'
-          ? 120
-          : 90
+    effectiveRole === 'long_outdoor'
+      ? resolveLongBaseMin({
+          cycleType,
+          weekNumber,
+          totalWeeks,
+          isDeload,
+          weekendCapMin: profile.weekendCapMin,
+          isReverse,
+          isOutdoor: false,
+        })
       : isDeload
         ? 35
-        : 50;
+        : isReverse && !earlyHalfForReverse(weekNumber, totalWeeks)
+          ? 60
+          : 50;
   const durationMin = scaleDuration(
     baseEnduranceMin,
     dayOfWeek,
     profile,
     weekNumber,
     isDeload,
-    role,
+    effectiveRole,
   );
   return {
     type: 'indoor',
@@ -838,6 +1163,10 @@ function buildRidingTemplate(
     cadenceTarget: '85–95 rpm',
     checklistKeys: indoorChecklist,
   };
+}
+
+function earlyHalfForReverse(weekNumber: number, totalWeeks: number): boolean {
+  return weekNumber <= Math.floor(totalWeeks / 2);
 }
 
 function circularDayDistance(a: DayOfWeekIndex, b: DayOfWeekIndex): number {
@@ -932,13 +1261,14 @@ export function generateCycle(
 
     let secondaryQualityDay: DayOfWeekIndex | undefined;
     if (
-      profile.rideMode !== 'hybrid' &&
-      ridingDays.length >= 4 &&
+      (profile.rideMode !== 'hybrid' || effectiveCycleType === 'time_crunched_8w') &&
+      ridingDays.length >= 3 &&
       profile.deloadCadence === '3:1' &&
-      profile.baselineVolume !== 'low' &&
+      (profile.baselineVolume !== 'low' || effectiveCycleType === 'time_crunched_8w') &&
       !isDeload &&
       !hasFtpTest &&
-      cycle.type !== 'maintenance_4w' &&
+      effectiveCycleType !== 'maintenance_4w' &&
+      effectiveCycleType !== 'return_to_ride_4w' &&
       keyIntensityDay !== undefined
     ) {
       secondaryQualityDay = ridingDays.find(
@@ -1131,7 +1461,171 @@ export function generateCycle(
     });
   }
 
+  assignOffBikeSessions(weeks, profile);
   return weeks;
+}
+
+function makeHeavyStrengthSession(phase: PhaseId): OffBikeSession {
+  const isBase = phase <= 2;
+  return {
+    kind: 'heavy_strength',
+    durationMin: isBase ? 25 : 20,
+    titleVi: isBase
+      ? 'Sức mạnh Nặng Rønnestad (25p · Giai đoạn Nền)'
+      : 'Duy trì Sức mạnh Rønnestad (20p · 1×/tuần)',
+    titleEn: isBase
+      ? 'Rønnestad Heavy Strength (25m · Base)'
+      : 'Rønnestad Strength Maintenance (20m · 1×/wk)',
+    phaseNoteVi: isBase
+      ? 'Mức tạ nặng kiểm soát (2×/tuần, cách bài nặng ≥48h) để tăng lực đạp tối đa mà không phì đại cơ.'
+      : 'Giảm còn 1 buổi/tuần, 2 tổ ngắn giữ lực thần kinh cơ mà không gây mỏi chân cho buổi đường dài.',
+    phaseNoteEn: isBase
+      ? 'Controlled heavy loading (2×/wk, ≥48h away from hard rides) to raise peak force without hypertrophy.'
+      : 'Maintain neural recruitment cleanly with 1×/wk low-volume sets and zero lingering DOMS.',
+    exercises: [
+      {
+        id: 'half_squat',
+        nameVi: 'Nửa gánh tạ (Half Squat 90°)',
+        nameEn: 'Half Squat (90° knee flexion)',
+        setsRepsVi: isBase ? '3×5 cái · nghỉ 2p' : '2×4 cái · nghỉ 2p',
+        setsRepsEn: isBase ? '3×5 reps · 2m rest' : '2×4 reps · 2m rest',
+      },
+      {
+        id: 'rdl_hinge',
+        nameVi: 'Đứng 1 chân đẩy hông (Single-Leg RDL)',
+        nameEn: 'Single-Leg RDL / Hip Hinge',
+        setsRepsVi: isBase ? '3×6 mỗi bên · RPE 8' : '2×5 mỗi bên · RPE 7',
+        setsRepsEn: isBase ? '3×6/side · RPE 8' : '2×5/side · RPE 7',
+      },
+      {
+        id: 'calf_raise',
+        nameVi: 'Nhón bắp chân nặng chậm (Calf Raise)',
+        nameEn: 'Heavy Standing Calf Raise',
+        setsRepsVi: isBase ? '3×6 cái · hạ 3 giây' : '2×5 cái · hạ 3 giây',
+        setsRepsEn: isBase ? '3×6 reps · 3s eccentric' : '2×5 reps · 3s eccentric',
+      },
+      {
+        id: 'core_brace',
+        nameVi: 'Giữ thân Dead-Bug / Plank nghiêng',
+        nameEn: 'Dead-Bug & Side Plank Brace',
+        setsRepsVi: '2×40 giây gọn gàng',
+        setsRepsEn: '2×40s crisp brace',
+      },
+    ],
+  };
+}
+
+function makeMobilitySession(): OffBikeSession {
+  return {
+    kind: 'mobility',
+    durationMin: 12,
+    titleVi: 'Giãn cơ Gối · Hông · Thắt lưng (12p)',
+    titleEn: 'Knee, Hip-Flexor & Lumbar Mobility (12m)',
+    phaseNoteVi: 'Giải phóng căng cơ gập hông do tư thế gập người đạp xe và bảo vệ khớp gối, thắt lưng.',
+    phaseNoteEn: 'Decompresses hip flexors, stabilizes patellar tracking, and unloads lumbar fascia on rest days.',
+    exercises: [
+      {
+        id: 'couch_stretch',
+        nameVi: 'Giãn cơ gập hông (Couch Stretch)',
+        nameEn: 'Half-Kneeling Couch Stretch',
+        setsRepsVi: '2×45 giây mỗi bên',
+        setsRepsEn: '2×45s/side',
+      },
+      {
+        id: 'vmo_tke',
+        nameVi: 'Siết gối bảo vệ sụn chêm (Wall Sit / TKE)',
+        nameEn: 'Wall Sit Hold / VMO Knee Lockout',
+        setsRepsVi: '2×30 giây êm gối',
+        setsRepsEn: '2×30s knee-friendly hold',
+      },
+      {
+        id: 'glute_bridge',
+        nameVi: 'Nâng hông kích hoạt cơ mông (Glute Bridge)',
+        nameEn: 'Pause Glute Bridge',
+        setsRepsVi: '2×12 cái · giữ đỉnh 2 giây',
+        setsRepsEn: '2×12 reps · 2s top squeeze',
+      },
+      {
+        id: 'cat_cow_thoracic',
+        nameVi: 'Vặn mở ngực & thả lỏng lưng (Cat-Cow + Open Book)',
+        nameEn: 'Cat-Cow & Thoracic Open Book',
+        setsRepsVi: '2×8 nhịp thở sâu mỗi bên',
+        setsRepsEn: '2×8 deep breaths/side',
+      },
+    ],
+  };
+}
+
+export function isStrengthCollisionDay(day: PlannedDay): boolean {
+  if (day.type === 'rest') return false;
+  if (day.isFtpTest) return true;
+  if (day.durationMin >= 110) return true;
+  if (day.archetype === 'quick_30m_hiit') return true;
+  return day.powerZones.some(
+    (z) => z === 'SS' || z === 'Z4' || z === 'Z5' || z === 'Z6' || z === 'Z7',
+  );
+}
+
+export function assignOffBikeSessions(weeks: PlannedWeek[], profile: UserProfile): void {
+  let lastStrengthAbsDay = -99;
+
+  for (const week of weeks) {
+    const baseAbs = (week.weekNumber - 1) * 7;
+    const pickedDays = new Set<DayOfWeekIndex>();
+
+    if (profile.includeStrength) {
+      const targetCount = week.phase <= 2 && !week.isDeload ? 2 : 1;
+      const candidates = week.days
+        .filter((d) => !isStrengthCollisionDay(d))
+        .map((d) => ({
+          day: d,
+          absDay: baseAbs + d.dayOfWeek,
+          prio: d.type === 'rest' ? 0 : d.durationMin <= 65 ? 1 : 2,
+        }))
+        .sort((a, b) => a.prio - b.prio || a.day.dayOfWeek - b.day.dayOfWeek);
+
+      if (targetCount === 2) {
+        let bestPair: [typeof candidates[number], typeof candidates[number]] | null = null;
+        let bestScore = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < candidates.length; i += 1) {
+          for (let j = i + 1; j < candidates.length; j += 1) {
+            const first = candidates[i].absDay <= candidates[j].absDay ? candidates[i] : candidates[j];
+            const second = candidates[i].absDay <= candidates[j].absDay ? candidates[j] : candidates[i];
+            if (first.absDay - lastStrengthAbsDay < 2) continue;
+            if (second.absDay - first.absDay < 2) continue;
+            const score = first.prio * 10 + second.prio * 10;
+            if (score < bestScore) {
+              bestScore = score;
+              bestPair = [first, second];
+            }
+          }
+        }
+        if (bestPair) {
+          pickedDays.add(bestPair[0].day.dayOfWeek);
+          pickedDays.add(bestPair[1].day.dayOfWeek);
+          lastStrengthAbsDay = bestPair[1].absDay;
+        }
+      }
+
+      if (pickedDays.size === 0) {
+        const single = candidates.find((c) => c.absDay - lastStrengthAbsDay >= 2);
+        if (single) {
+          pickedDays.add(single.day.dayOfWeek);
+          lastStrengthAbsDay = single.absDay;
+        }
+      }
+    }
+
+    for (const day of week.days) {
+      if (pickedDays.has(day.dayOfWeek)) {
+        day.offBike = makeHeavyStrengthSession(week.phase);
+      } else if (day.type === 'rest') {
+        day.offBike = makeMobilitySession();
+      } else {
+        day.offBike = null;
+      }
+    }
+  }
 }
 
 export function findDayByDateInCycle(

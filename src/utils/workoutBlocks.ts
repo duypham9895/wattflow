@@ -503,6 +503,103 @@ export function buildWorkoutBlocks(params: {
       makeBlock('lthr-cd', 'cooldown', 'Thả lỏng', 'Cool-down', 300, 45, 55, '85 rpm'),
     ];
     summaryText = '10m Z2 + 30m steady TT (lap @ 10m) + 5m Z1';
+  } else if (
+    archetype === 'climbing_torque' ||
+    archetype === 'outdoor_climbing_torque'
+  ) {
+    let reps = durationMin >= 70 ? (level >= 3 ? 5 : 4) : 3;
+    const workMin = level >= 4 ? 9 : level >= 2 ? 8 : 6;
+    const restMin = 4;
+    while (reps > 2 && reps * (workMin + restMin) - restMin + 10 > durationMin) {
+      reps -= 1;
+    }
+    const core: WorkoutBlock[] = [];
+    for (let i = 1; i <= reps; i += 1) {
+      core.push(
+        makeBlock(
+          `trq-w-${i}`,
+          'work',
+          `Leo dốc mô-men ${i}/${reps} (55–65 rpm)`,
+          `Low-Cadence Torque ${i}/${reps} (55–65 rpm)`,
+          workMin * 60,
+          86,
+          94,
+          '55-65 rpm',
+        ),
+      );
+      if (i < reps) {
+        core.push(
+          makeBlock(
+            `trq-r-${i}`,
+            'rest',
+            'Quay dẻo Z1-Z2',
+            'High-Cadence Spin-Out',
+            restMin * 60,
+            55,
+            65,
+            '85-95 rpm',
+          ),
+        );
+      }
+    }
+    blocks = fitBlocksToDuration(10, core, 8, durationMin);
+    summaryText = `10m Z1-Z2 + ${reps}×${workMin}m Torque 86-94% @ 55-65 rpm + 8m Z1`;
+  } else if (
+    archetype === 'group_ride_surge' ||
+    archetype === 'outdoor_group_surge'
+  ) {
+    let sets = level >= 4 ? 3 : 2;
+    let burstsPerSet = level >= 3 ? 4 : 3;
+    const setWorkMin = burstsPerSet * 2;
+    if (sets * setWorkMin + (sets - 1) * 5 + 12 > durationMin) {
+      sets = 2;
+      burstsPerSet = Math.max(2, Math.min(burstsPerSet, Math.floor((durationMin - 15) / 4)));
+    }
+    const core: WorkoutBlock[] = [];
+    for (let s = 1; s <= sets; s += 1) {
+      for (let b = 1; b <= burstsPerSet; b += 1) {
+        core.push(
+          makeBlock(
+            `grp-s-${s}-${b}`,
+            'work',
+            `Bứt tốc Z6 ${s}.${b}`,
+            `Group Surge Z6 ${s}.${b}`,
+            30,
+            125,
+            135,
+            '95-105 rpm',
+          ),
+        );
+        core.push(
+          makeBlock(
+            `grp-c-${s}-${b}`,
+            'work',
+            `Bám tốp Sweet Spot ${s}.${b}`,
+            `Pack Chase SS ${s}.${b}`,
+            90,
+            88,
+            92,
+            '88-94 rpm',
+          ),
+        );
+      }
+      if (s < sets) {
+        core.push(
+          makeBlock(
+            `grp-r-${s}`,
+            'rest',
+            'Nhả chân giữa tổ Z2',
+            'Set Recovery Z2',
+            300,
+            55,
+            65,
+            '85 rpm',
+          ),
+        );
+      }
+    }
+    blocks = fitBlocksToDuration(10, core, 8, durationMin);
+    summaryText = `10m Z1-Z2 + ${sets}×(${burstsPerSet}×[30s Z6 + 90s SS]) + 8m Z1`;
   } else {
     // talk_test_benchmark
     blocks = [
