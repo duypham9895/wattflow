@@ -1,19 +1,27 @@
-import { RefreshCw, Upload } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { FileUp, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
+import type { PlanSource } from '../types/wattflow';
+import { parseUploadedWorkoutFiles } from '../utils/mywhooshImport';
 
 export function CloudSyncSettings() {
   const { t } = useLanguage();
   const {
     authMode,
     data,
+    activeCycle,
+    todayIso,
     providerToast,
     openAuthGate,
+    updateProfile,
     connectIntervals,
     startProviderOAuth,
     syncProviderNow,
     pushPlanToProvider,
+    pullCalendarFromIntervals,
+    importWorkoutsToCycle,
+    clearAllImportedWorkouts,
     disconnectProvider,
     clearProviderToast,
   } = useWattFlow();
@@ -26,11 +34,17 @@ export function CloudSyncSettings() {
   );
   const [directBusy, setDirectBusy] = useState<'garmin' | 'wahoo' | null>(null);
   const [directMsg, setDirectMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [mwStartDate, setMwStartDate] = useState(todayIso);
+  const [mwBusy, setMwBusy] = useState(false);
+  const [mwMsg, setMwMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const mwFileRef = useRef<HTMLInputElement | null>(null);
 
   const integrations = data.integrations;
   const intervalsState = integrations?.intervals;
   const garminState = integrations?.garmin;
   const wahooState = integrations?.wahoo;
+  const importedCount = Object.keys(activeCycle.customSwaps.importedWorkouts ?? {}).length;
+  const currentPlanSource: PlanSource = data.profile.planSource ?? 'wattflow';
 
   const handleConnectIntervals = async (e: FormEvent) => {
     e.preventDefault();
@@ -118,6 +132,61 @@ export function CloudSyncSettings() {
       });
     } else if (!res.ok) {
       setDirectMsg({ kind: 'error', text: t.progress.providerActionError });
+    }
+  };
+
+  const handlePullMyWhooshViaIntervals = async () => {
+    setMwBusy(true);
+    setMwMsg(null);
+    const res = await pullCalendarFromIntervals(7, 35);
+    setMwBusy(false);
+    if (!res.ok) {
+      setMwMsg({ kind: 'error', text: t.progress.myWhooshPullError });
+      return;
+    }
+    const count = res.importedCount ?? 0;
+    if (count > 0) {
+      updateProfile({ planSource: 'mywhoosh_sync' });
+      setMwMsg({
+        kind: 'ok',
+        text: t.progress.myWhooshPullReceipt.replace('{n}', String(count)),
+      });
+    } else {
+      setMwMsg({ kind: 'ok', text: t.progress.myWhooshPullEmpty });
+    }
+  };
+
+  const handleImportMyWhooshFiles = async (e: ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+    setMwBusy(true);
+    setMwMsg(null);
+    try {
+      const files = await Promise.all(
+        Array.from(fileList).map(async (f) => ({
+          name: f.name,
+          text: await f.text(),
+        })),
+      );
+      const parsed = parseUploadedWorkoutFiles(files, {
+        startDateIso: mwStartDate || todayIso,
+        preferredRidingDays: data.profile.weeklyDays,
+      });
+      const added = importWorkoutsToCycle(parsed);
+      if (added > 0) {
+        updateProfile({ planSource: 'mywhoosh_sync' });
+        setMwMsg({
+          kind: 'ok',
+          text: t.progress.myWhooshImportReceipt.replace('{n}', String(added)),
+        });
+      } else {
+        setMwMsg({ kind: 'error', text: t.progress.myWhooshImportError });
+      }
+    } catch {
+      setMwMsg({ kind: 'error', text: t.progress.myWhooshImportError });
+    } finally {
+      setMwBusy(false);
+      e.target.value = '';
     }
   };
 
@@ -264,6 +333,129 @@ export function CloudSyncSettings() {
               (providerToast?.status === 'connected'
                 ? t.progress.intervalsConnectedStatus
                 : t.progress.intervalsError)}
+          </p>
+        )}
+      </section>
+
+      {/* MyWhoosh Calendar Sync */}
+      <section className="space-y-3 border-b border-[var(--rule)] pb-5" data-testid="mywhoosh-sync-section">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[var(--text-primary)]">
+            {t.progress.myWhooshSyncTitle}
+          </h2>
+          {importedCount > 0 && (
+            <span className="tabular-nums text-[13px] font-semibold text-[var(--indoor-text)]">
+              {t.progress.myWhooshSyncedCount.replace('{n}', String(importedCount))}
+            </span>
+          )}
+        </div>
+
+        <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+          {t.progress.myWhooshSyncSub}
+        </p>
+
+        <div
+          role="group"
+          aria-label={t.progress.planSourceLabel}
+          className="grid grid-cols-1 gap-1 rounded-xl border border-[var(--rule)] bg-[var(--bg-surface)] p-1 sm:grid-cols-2"
+        >
+          {(['wattflow', 'mywhoosh_sync'] as const).map((src) => {
+            const active = currentPlanSource === src;
+            return (
+              <button
+                key={src}
+                type="button"
+                aria-pressed={active}
+                onClick={() => updateProfile({ planSource: src })}
+                className={`wf-btn min-h-[44px] rounded-lg px-3 py-2 text-left text-[13px] font-semibold ${
+                  active
+                    ? 'bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                    : 'text-[var(--text-secondary)] wf-hover-elevated'
+                }`}
+              >
+                {t.planSources[src].title}
+              </button>
+            );
+          })}
+        </div>
+
+        {authMode === 'cloud' && intervalsState?.connected ? (
+          <button
+            type="button"
+            disabled={mwBusy}
+            onClick={() => void handlePullMyWhooshViaIntervals()}
+            className="wf-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-volt)] px-4 py-2 text-center text-[13px] font-bold text-[var(--accent-volt-ink)] disabled:opacity-60"
+          >
+            <RefreshCw className={`h-4 w-4 ${mwBusy ? 'animate-spin motion-reduce:animate-none' : ''}`} />
+            <span>{mwBusy ? t.progress.myWhooshPullBusy : t.progress.myWhooshPullIntervalsBtn}</span>
+          </button>
+        ) : (
+          <p className="border-l-2 border-[var(--rule-ui)] pl-3 py-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+            {t.progress.myWhooshConnectIntervalsHint}
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:items-end [&>div]:min-w-0">
+          <div className="space-y-1">
+            <label
+              htmlFor="mw-import-start"
+              className="block text-[13px] font-medium text-[var(--text-secondary)]"
+            >
+              {t.progress.myWhooshImportStartLabel}
+            </label>
+            <input
+              id="mw-import-start"
+              type="date"
+              value={mwStartDate}
+              onChange={(e) => setMwStartDate(e.target.value)}
+              className="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--rule-ui)] bg-[var(--bg-surface)] px-3 text-[var(--text-primary)]"
+            />
+          </div>
+
+          <button
+            type="button"
+            disabled={mwBusy}
+            onClick={() => mwFileRef.current?.click()}
+            className="wf-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3.5 py-2 text-center text-[13px] font-semibold text-[var(--text-primary)] wf-hover-elevated disabled:opacity-60"
+          >
+            <FileUp className="h-4 w-4 shrink-0 text-[var(--indoor)]" />
+            <span>{t.progress.myWhooshImportBtn}</span>
+          </button>
+        </div>
+
+        <input
+          ref={mwFileRef}
+          type="file"
+          accept=".json,.zwo,.erg,.mrc"
+          multiple
+          hidden
+          onChange={(e) => void handleImportMyWhooshFiles(e)}
+        />
+
+        {importedCount > 0 && (
+          <button
+            type="button"
+            disabled={mwBusy}
+            onClick={() => {
+              clearAllImportedWorkouts();
+              setMwMsg(null);
+            }}
+            className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 px-1 text-[13px] font-semibold text-[var(--text-muted)] wf-hover-surface"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>{t.progress.myWhooshClearImportedBtn}</span>
+          </button>
+        )}
+
+        {mwMsg && (
+          <p
+            className={`border-l-2 pl-3 py-1.5 text-[13px] font-medium ${
+              mwMsg.kind === 'error'
+                ? 'border-[var(--danger)] text-[var(--danger)]'
+                : 'border-[var(--outdoor)] text-[var(--outdoor-text)]'
+            }`}
+          >
+            {mwMsg.text}
           </p>
         )}
       </section>

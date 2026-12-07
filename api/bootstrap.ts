@@ -46,7 +46,7 @@ const DUY_SEED_NAME_VI = 'Nền tảng & Giảm cân 16 Tuần (Mùa 1)';
 const DUY_SEED_NAME_EN = '16-Week Base & Sustainable Cut (Season 1)';
 const DUY_SEED_START_DATE = '2026-12-07';
 
-function isEmptySwaps(raw: unknown): boolean {
+export function isEmptySwaps(raw: unknown): boolean {
   if (raw == null) return true;
   if (typeof raw !== 'object' || Array.isArray(raw)) return false;
   const obj = raw as Record<string, unknown>;
@@ -61,7 +61,14 @@ function isEmptySwaps(raw: unknown): boolean {
       rainOverrides !== null &&
       !Array.isArray(rainOverrides) &&
       Object.keys(rainOverrides).length === 0);
-  return pairsEmpty && rainEmpty;
+  const importedWorkouts = obj.importedWorkouts;
+  const importedEmpty =
+    importedWorkouts === undefined ||
+    (typeof importedWorkouts === 'object' &&
+      importedWorkouts !== null &&
+      !Array.isArray(importedWorkouts) &&
+      Object.keys(importedWorkouts).length === 0);
+  return pairsEmpty && rainEmpty && importedEmpty;
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {

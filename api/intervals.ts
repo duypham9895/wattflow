@@ -4,6 +4,7 @@ import { signPkceState, verifyPkceState } from './_lib/pkceState.js';
 import {
   buildIntervalsBulkEventsPayload,
   normalizeIntervalsActivity,
+  normalizeIntervalsPlannedEvent,
   normalizeIntervalsWellness,
   type WorkoutPushInput,
 } from './_lib/providerPayloads.js';
@@ -77,7 +78,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           auth_mode: 'oauth2',
           external_athlete_id: tokenJson.athlete?.id ? String(tokenJson.athlete.id) : '0',
           access_token_enc: encryptSecret(tokenJson.access_token),
-          scopes: tokenJson.scope ?? 'CALENDAR:WRITE,ACTIVITY:READ,WELLNESS:READ',
+          scopes: tokenJson.scope ?? 'CALENDAR:READ,CALENDAR:WRITE,ACTIVITY:READ,WELLNESS:READ',
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'user_id,provider' },
@@ -122,7 +123,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const params = new URLSearchParams({
         client_id: clientId,
         redirect_uri: `${baseUrl}/api/intervals?action=oauth-callback`,
-        scope: 'CALENDAR:WRITE,ACTIVITY:READ,WELLNESS:READ',
+        scope: 'CALENDAR:READ,CALENDAR:WRITE,ACTIVITY:READ,WELLNESS:READ',
         state,
       });
       return res.status(200).json({ url: `https://intervals.icu/oauth/authorize?${params.toString()}` });
@@ -152,7 +153,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           auth_mode: 'personal_token',
           external_athlete_id: resolvedId,
           access_token_enc: encryptSecret(token),
-          scopes: 'CALENDAR:WRITE,ACTIVITY:READ,WELLNESS:READ',
+          scopes: 'CALENDAR:READ,CALENDAR:WRITE,ACTIVITY:READ,WELLNESS:READ',
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'user_id,provider' },
@@ -304,6 +305,67 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({
         pushedCount: payload.length,
         lastSyncedAt: syncedAt,
+      });
+    }
+
+    if (action === 'pull-plan' && req.method === 'POST') {
+      const { data: conn } = await admin
+        .from('provider_connections')
+        .select('auth_mode, external_athlete_id, access_token_enc')
+        .eq('user_id', user.id)
+        .eq('provider', 'intervals')
+        .maybeSingle();
+      if (!conn) {
+        return res.status(400).json({ error: 'Intervals.icu is not connected' });
+      }
+
+      const body = (req.body ?? {}) as { daysBack?: number; daysAhead?: number };
+      const rawDaysBack = Number(body.daysBack ?? 7);
+      const rawDaysAhead = Number(body.daysAhead ?? 35);
+      const daysBack = Math.max(0, Math.min(30, Math.round(Number.isFinite(rawDaysBack) ? rawDaysBack : 7)));
+      const daysAhead = Math.max(7, Math.min(60, Math.round(Number.isFinite(rawDaysAhead) ? rawDaysAhead : 35)));
+      const oldest = dateDaysAgoIso(daysBack);
+      const newest = new Date(Date.now() + daysAhead * 86_400_000).toISOString().slice(0, 10);
+
+      const token = decryptSecret(conn.access_token_enc);
+      const extId = sanitizeAthleteId(conn.external_athlete_id || '0');
+      const [eventsResp, ftpWatts] = await Promise.all([
+        fetch(
+          `https://intervals.icu/api/v1/athlete/${extId}/events?oldest=${oldest}&newest=${newest}&category=WORKOUT`,
+          { headers: { Authorization: makeAuthHeader(conn.auth_mode, token) } },
+        ),
+        fetchLatestUserFtp(admin, user.id),
+      ]);
+
+      if (!eventsResp.ok) {
+        const isScopeErr = eventsResp.status === 401 || eventsResp.status === 403;
+        return res.status(isScopeErr ? 403 : 502).json({
+          error: isScopeErr
+            ? 'intervals_calendar_scope_required'
+            : 'Failed to fetch Intervals.icu planned workouts',
+        });
+      }
+
+      const rawJson = await eventsResp.json().catch(() => null);
+      const rawEvents = Array.isArray(rawJson) ? (rawJson as Array<Record<string, unknown>>) : [];
+      const workouts = rawEvents
+        .map((ev) => normalizeIntervalsPlannedEvent(ev, ftpWatts))
+        .filter((w): w is NonNullable<typeof w> => w !== null)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      const syncedAt = new Date().toISOString();
+      await admin
+        .from('provider_connections')
+        .update({ last_synced_at: syncedAt, updated_at: syncedAt })
+        .eq('user_id', user.id)
+        .eq('provider', 'intervals');
+
+      return res.status(200).json({
+        pulledCount: workouts.length,
+        lastSyncedAt: syncedAt,
+        windowStart: oldest,
+        windowEnd: newest,
+        workouts,
       });
     }
 

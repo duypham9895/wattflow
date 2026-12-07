@@ -21,8 +21,9 @@ import type {
   WorkoutType,
 } from '../types/wattflow';
 import { addDays, diffDays } from '../utils/dates';
+import { inferArchetypeAndZones } from '../utils/mywhooshImport';
 import { calcWPerKg } from '../utils/physiology';
-import { buildWorkoutBlocks } from '../utils/workoutBlocks';
+import { buildWorkoutBlocks, computeBlockMetrics } from '../utils/workoutBlocks';
 
 export const CYCLE_DEFAULTS: Record<
   CycleType,
@@ -1415,6 +1416,55 @@ export function generateCycle(
           builtBlocks?.summaryText
             ? `${profile.indoorApp}: ${builtBlocks.summaryText}`
             : slot.indoorInstruction;
+
+        const imported =
+          profile.planSource === 'mywhoosh_sync'
+            ? cycle.customSwaps.importedWorkouts?.[date]
+            : undefined;
+        if (imported && rainMode !== 'quick_30m') {
+          const inferred = inferArchetypeAndZones(
+            imported.blocks,
+            imported.isIndoor,
+            imported.durationMin,
+          );
+          const metrics = computeBlockMetrics(imported.blocks);
+          const importedType: WorkoutType = imported.isIndoor ? 'indoor' : 'outdoor';
+          const startClock = importedType === 'outdoor' ? '05:00' : '19:00';
+          return {
+            dayKey: `w${weekNumber}-d${dayOfWeek}` as DayKey,
+            cycleId: cycle.id,
+            weekNumber,
+            dayOfWeek,
+            date,
+            phase,
+            type: importedType,
+            originalType,
+            archetype: inferred.archetype,
+            timeWindow: formatTimeWindow(startClock, imported.durationMin),
+            durationMin: imported.durationMin,
+            distanceKm: imported.isIndoor
+              ? undefined
+              : estimateOutdoorDistanceLabel(imported.durationMin, 'endurance', isDeload),
+            indoorInstruction: imported.isIndoor ? `MyWhoosh · ${imported.name}` : undefined,
+            powerZones: inferred.powerZones,
+            hrZones: inferred.hrZones,
+            cadenceTarget: imported.cadenceTarget ?? '85–90 rpm',
+            isFtpTest: false,
+            isDeload,
+            isSwapped: swappedSet.has(dayOfWeek),
+            rainMode,
+            wheelSwapBanner: wheelBanners[dayOfWeek],
+            checklistKeys: imported.isIndoor
+              ? ['indoor_fan', 'indoor_towel', 'indoor_c606']
+              : ['outdoor_snack', 'outdoor_water', 'outdoor_charge'],
+            plannedBlocks: imported.blocks.length > 0 ? imported.blocks : undefined,
+            plannedIf: metrics.plannedIf > 0 ? metrics.plannedIf : imported.plannedIf,
+            plannedTss: metrics.plannedTss > 0 ? metrics.plannedTss : imported.plannedTss,
+            customTitle: imported.name,
+            customDescription: imported.description,
+            importedSource: imported.source,
+          };
+        }
 
         return {
           dayKey: `w${weekNumber}-d${dayOfWeek}` as DayKey,

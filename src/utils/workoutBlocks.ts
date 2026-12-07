@@ -13,7 +13,7 @@ export interface BuiltWorkoutPlan {
   summaryText: string;
 }
 
-function zoneForPct(pct: number): PowerZoneId {
+export function zoneForPct(pct: number): PowerZoneId {
   if (pct <= 55) return 'Z1';
   if (pct <= 75) return 'Z2';
   if (pct <= 87) return 'Z3';

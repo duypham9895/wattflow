@@ -1,5 +1,5 @@
-import { ArrowUpRight, CalendarPlus, Check, ChevronDown, Plus, Upload } from 'lucide-react';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { ArrowUpRight, CalendarPlus, Check, ChevronDown, FileUp, Plus, RefreshCw, Upload } from 'lucide-react';
+import { lazy, Suspense, useRef, useState, type ChangeEvent } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
   patchPersistedUiState,
@@ -10,6 +10,7 @@ import { useWattFlow } from '../store/useWattFlowStore';
 import type { DayKey, PhaseId, PlannedDay } from '../types/wattflow';
 import { addDays, formatDateFull, formatDateRange, formatDateShort } from '../utils/dates';
 import { downloadCycleIcs } from '../utils/icsExport';
+import { parseUploadedWorkoutFiles } from '../utils/mywhooshImport';
 import { isWeightCutCycleType } from '../utils/physiology';
 
 const loadNewCycleModal = () => import('./NewCycleModal');
@@ -51,12 +52,20 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
     getLog,
     toggleWorkoutComplete,
     pushPlanToProvider,
+    pullCalendarFromIntervals,
+    importWorkoutsToCycle,
+    updateProfile,
   } = useWattFlow();
 
   const [intervalsPushBusy, setIntervalsPushBusy] = useState(false);
   const [intervalsPushMsg, setIntervalsPushMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(
     null,
   );
+  const [myWhooshPullBusy, setMyWhooshPullBusy] = useState(false);
+  const planFileInputRef = useRef<HTMLInputElement | null>(null);
+  const importedCount = Object.keys(activeCycle.customSwaps.importedWorkouts ?? {}).length;
+  const showMyWhooshControls =
+    data.profile.planSource === 'mywhoosh_sync' || data.profile.indoorApp === 'MyWhoosh';
 
   const [filter, setFilter] = useState<PlanFilter>(
     () => readPersistedUiState()?.planFilter ?? 'all',
@@ -311,8 +320,92 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                   <span>{intervalsPushBusy ? t.plan.pushIntervalsBusy : t.plan.pushIntervalsBtn}</span>
                 </button>
               )}
+
+              {showMyWhooshControls && authMode === 'cloud' && data.integrations?.intervals.connected && (
+                <button
+                  type="button"
+                  disabled={myWhooshPullBusy}
+                  onClick={async () => {
+                    setMyWhooshPullBusy(true);
+                    setIntervalsPushMsg(null);
+                    const res = await pullCalendarFromIntervals(7, 35);
+                    setMyWhooshPullBusy(false);
+                    if (!res.ok) {
+                      setIntervalsPushMsg({ kind: 'error', text: t.plan.pullIntervalsError });
+                      return;
+                    }
+                    const count = res.importedCount ?? 0;
+                    if (count > 0) {
+                      updateProfile({ planSource: 'mywhoosh_sync' });
+                      setIntervalsPushMsg({
+                        kind: 'ok',
+                        text: t.plan.pullIntervalsSuccess.replace('{n}', String(count)),
+                      });
+                    } else {
+                      setIntervalsPushMsg({ kind: 'ok', text: t.plan.pullIntervalsEmpty });
+                    }
+                  }}
+                  className="wf-btn inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3.5 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface disabled:opacity-60"
+                >
+                  <RefreshCw className={`h-4 w-4 text-[var(--indoor)] ${myWhooshPullBusy ? 'animate-spin motion-reduce:animate-none' : ''}`} />
+                  <span>{myWhooshPullBusy ? t.plan.pullIntervalsBusy : t.plan.pullIntervalsBtn}</span>
+                </button>
+              )}
+
+              {showMyWhooshControls && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => planFileInputRef.current?.click()}
+                    className="wf-btn inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--rule-ui)] bg-transparent px-3.5 text-[13px] font-semibold text-[var(--text-primary)] wf-hover-surface"
+                  >
+                    <FileUp className="h-4 w-4 text-[var(--indoor)]" />
+                    <span>{t.plan.importMyWhooshBtn}</span>
+                  </button>
+                  <input
+                    ref={planFileInputRef}
+                    type="file"
+                    accept=".json,.zwo,.erg,.mrc"
+                    multiple
+                    hidden
+                    onChange={async (e: ChangeEvent<HTMLInputElement>) => {
+                      const fileList = e.target.files;
+                      if (!fileList || fileList.length === 0) return;
+                      try {
+                        const files = await Promise.all(
+                          Array.from(fileList).map(async (f) => ({ name: f.name, text: await f.text() })),
+                        );
+                        const parsed = parseUploadedWorkoutFiles(files, {
+                          startDateIso: todayIso,
+                          preferredRidingDays: data.profile.weeklyDays,
+                        });
+                        const added = importWorkoutsToCycle(parsed);
+                        if (added > 0) {
+                          updateProfile({ planSource: 'mywhoosh_sync' });
+                          setIntervalsPushMsg({
+                            kind: 'ok',
+                            text: t.plan.importMyWhooshSuccess.replace('{n}', String(added)),
+                          });
+                        } else {
+                          setIntervalsPushMsg({ kind: 'error', text: t.plan.importMyWhooshError });
+                        }
+                      } catch {
+                        setIntervalsPushMsg({ kind: 'error', text: t.plan.importMyWhooshError });
+                      } finally {
+                        e.target.value = '';
+                      }
+                    }}
+                  />
+                </>
+              )}
             </div>
           </div>
+
+          {data.profile.planSource === 'mywhoosh_sync' && (
+            <p className="border-l-2 border-[var(--indoor)] pl-3 py-1 text-[13px] text-[var(--indoor-text)]">
+              {t.plan.myWhooshSyncBanner.replace('{n}', String(importedCount))}
+            </p>
+          )}
 
           {intervalsPushMsg && (
             <p
@@ -530,6 +623,11 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                                       {t.plan.swappedTag}
                                     </span>
                                   )}
+                                  {day.importedSource && (
+                                    <span className="text-[13px] font-semibold text-[var(--indoor-text)]">
+                                      {t.plan.syncedMyWhooshTag}
+                                    </span>
+                                  )}
                                   {day.offBike?.kind === 'heavy_strength' && (
                                     <span className="text-[13px] font-semibold text-[var(--indoor-text)]">
                                       {t.plan.strengthTag}
@@ -543,7 +641,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                                       : 'text-[var(--text-primary)]'
                                   }`}
                                 >
-                                  {workoutCopy.title}
+                                  {day.customTitle ?? workoutCopy.title}
                                 </p>
                               </div>
 

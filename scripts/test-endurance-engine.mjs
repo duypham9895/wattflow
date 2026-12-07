@@ -21,6 +21,9 @@ export * from ${JSON.stringify(path.join(root, 'src/utils/workoutExport.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/utils/rideAnalytics.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/utils/fitImporter.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/utils/diagnostics.ts'))};
+export * from ${JSON.stringify(path.join(root, 'src/utils/mywhooshImport.ts'))};
+export * from ${JSON.stringify(path.join(root, 'src/utils/icsExport.ts'))};
+export * from ${JSON.stringify(path.join(root, 'src/i18n/en.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/data/cycleGenerator.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/store/storageMigration.ts'))};
 `,
@@ -627,7 +630,206 @@ try {
       rpeNut.dailyTiers.key_intensity.carbsG < rpeNut.dailyTiers.long_ride.carbsG,
   );
 
-  console.log('test-endurance-engine PASS (Zones, Blocks, ZWO/ERG, NP/TRIMP/Pw:HR, FIT/TCX/GPX, Diagnostics, Strava TTL, D08 Boer FFM RED-S verified)');
+  // 8. MyWhoosh Sync: JSON custom workouts, S3 wrapper, calendar tasks, .ZWO, .ERG/.MRC, cycle overrides & sanitization
+  const mwCustomPayload = {
+    workouts: [
+      {
+        Id: 991001,
+        Name: 'MyWhoosh Arabian Sweet Spot',
+        Description: 'UAE coach 3x10m SS block',
+        Time: 3000,
+        TSS: 58,
+        IF: 0.84,
+        WorkoutStepsArray: [
+          { Id: 1, StepType: 'E_WarmUp', StartPower: 0.5, EndPower: 0.65, Time: 600, Rpm: 90 },
+          { Id: 2, StepType: 'E_Normal', Power: 0.9, Time: 600, Rpm: 88 },
+          { Id: 3, StepType: 'E_Normal', Power: 0.55, Time: 180, Rpm: 85 },
+          { Id: 4, StepType: 'E_Normal', Power: 0.92, Time: 600, Rpm: 88 },
+          { Id: 5, StepType: 'E_CoolDown', StartPower: 0.6, EndPower: 0.45, Time: 420, Rpm: 85 },
+        ],
+      },
+    ],
+  };
+  const parsedMwJson = mod.parseMyWhooshWorkoutJson(mwCustomPayload, '2026-12-08');
+  assert.equal(parsedMwJson.length, 1);
+  assert.equal(parsedMwJson[0].name, 'MyWhoosh Arabian Sweet Spot');
+  assert.equal(parsedMwJson[0].blocks.length, 5);
+  assert.equal(parsedMwJson[0].blocks[4].kind, 'cooldown');
+  assert.ok(parsedMwJson[0].blocks[4].powerPctLow <= parsedMwJson[0].blocks[4].powerPctHigh);
+  assert.ok(parsedMwJson[0].plannedTss > 0 && parsedMwJson[0].plannedIf > 0.7);
+
+  const taskEpochSec = Math.floor(Date.parse('2026-12-10T12:00:00Z') / 1000); // 19:00 +07:00
+  const parsedMwTasks = mod.parseMyWhooshWorkoutJson(
+    {
+      data: {
+        listOfTask: [
+          {
+            TaskId: 't-1',
+            TaskTypeId: '1765407334',
+            TaskName: 'MyWhoosh Threshold 2x12m',
+            TaskDescription: 'Calendar task sync test',
+            TaskStartedTimeEpoc: taskEpochSec,
+            TaskEndEpochTime: taskEpochSec + 3300,
+            TSS: 68,
+            SportMode: 'E_Cycling',
+          },
+          {
+            TaskId: 't-run',
+            TaskName: 'Ignore Running Task',
+            TaskStartedTimeEpoc: taskEpochSec,
+            SportMode: 'E_Running',
+          },
+        ],
+      },
+    },
+    '2026-12-08',
+  );
+  assert.equal(parsedMwTasks.length, 1);
+  assert.equal(parsedMwTasks[0].date, '2026-12-10');
+  assert.equal(parsedMwTasks[0].durationMin, 55);
+
+  const zwoImportSample = `<?xml version="1.0" encoding="UTF-8"?>
+<workout_file>
+  <name>MyWhoosh VO2 Micros</name>
+  <description>Warmup + 4x30/15s + Cooldown</description>
+  <sportType>bike</sportType>
+  <workout>
+    <Warmup Duration="600" PowerLow="0.5" PowerHigh="0.7" Cadence="90"/>
+    <IntervalsT Repeat="4" OnDuration="30" OffDuration="15" OnPower="1.15" OffPower="0.55" Cadence="95" CadenceResting="85"/>
+    <Cooldown Duration="300" PowerLow="0.6" PowerHigh="0.45"/>
+  </workout>
+</workout_file>`;
+  const parsedZwo = mod.parseZwoContent(zwoImportSample, '2026-12-12-vo2-micros.zwo');
+  assert.ok(parsedZwo);
+  assert.equal(parsedZwo.date, '2026-12-12');
+  assert.equal(parsedZwo.blocks.length, 10);
+  assert.equal(parsedZwo.source, 'mywhoosh_zwo');
+
+  const ergImportSample = `[COURSE HEADER]
+VERSION = 2
+DESCRIPTION = Tempo Blocks
+FTP = 220
+MINUTES WATTS
+[END COURSE HEADER]
+[COURSE DATA]
+0.00\t120
+10.00\t120
+10.00\t185
+25.00\t185
+25.00\t110
+30.00\t110
+[END COURSE DATA]`;
+  const parsedErg = mod.parseErgMrcContent(ergImportSample, 'tempo-sample.erg', '2026-12-14');
+  assert.ok(parsedErg);
+  assert.equal(parsedErg.blocks.length, 3);
+  assert.equal(parsedErg.durationMin, 30);
+
+  // Batch upload places undated workouts sequentially on preferred riding days without collisions
+  const batchImported = mod.parseUploadedWorkoutFiles(
+    [
+      { name: 'custom-s3.json', text: JSON.stringify(mwCustomPayload) },
+      { name: 'vo2.zwo', text: zwoImportSample },
+    ],
+    { startDateIso: '2026-12-09', preferredRidingDays: [1, 2, 4, 6, 7] }, // 2026-12-09 is Wed (rest), Thu is 2026-12-10, Sat is 2026-12-12
+  );
+  assert.equal(batchImported.length, 2);
+  assert.equal(batchImported[0].date, '2026-12-10');
+  assert.equal(batchImported[1].date, '2026-12-12');
+
+  // Cycle override + sanitizeV2Data round-trip check
+  const mwCycle = mod.createCycleRecord({
+    id: 'mw-sync-cycle',
+    type: 'endurance_build_12w',
+    startDate: '2026-12-07',
+    startWeightKg: 74,
+    targetWeightKg: 74,
+  });
+  mwCycle.customSwaps.importedWorkouts = {
+    '2026-12-10': batchImported[0],
+  };
+  const mwWeeks = mod.generateCycle({ ...profile, planSource: 'mywhoosh_sync' }, mwCycle, '2026-12-07');
+  const thuOverride = mwWeeks[0].days.find((d) => d.date === '2026-12-10');
+  assert.equal(thuOverride?.customTitle, 'MyWhoosh Arabian Sweet Spot');
+  assert.equal(thuOverride?.importedSource, 'mywhoosh_json');
+  assert.equal(thuOverride?.archetype, 'sweet_spot');
+
+  // Switching planSource back to wattflow suspends importedWorkouts non-destructively
+  const wfWeeksSuspended = mod.generateCycle({ ...profile, planSource: 'wattflow' }, mwCycle, '2026-12-07');
+  const thuSuspended = wfWeeksSuspended[0].days.find((d) => d.date === '2026-12-10');
+  assert.equal(thuSuspended?.importedSource, undefined, 'wattflow mode must suspend MyWhoosh override');
+  assert.equal(thuSuspended?.customTitle, undefined);
+
+  // buildCycleIcsContent preserves customTitle and customDescription
+  const icsOutput = mod.buildCycleIcsContent(mwCycle, mwWeeks, mod.en, 'en');
+  assert.ok(icsOutput.includes('SUMMARY:WattFlow · MyWhoosh Arabian Sweet Spot'));
+  assert.ok(icsOutput.includes('UAE coach 3x10m SS block'));
+
+  // Zero/missing duration guards must drop empty steps (never emit phantom 15s blocks), and WorkoutSteps map sorts by Id
+  const zeroDurZwo = `<workout_file><name>Zero Guard Test</name><sportType>bike</sportType><workout><SteadyState Duration="0" Power="0.65"/><SteadyState Power="0.65"/><Warmup Duration="300" PowerLow="0.5" PowerHigh="0.7"/></workout></workout_file>`;
+  const parsedZeroZwo = mod.parseZwoContent(zeroDurZwo, 'zero.zwo', '2026-12-15');
+  assert.equal(parsedZeroZwo?.blocks.length, 1, 'Missing/0 duration ZWO steps must be skipped');
+
+  const objMapMw = mod.parseMyWhooshWorkoutJson(
+    {
+      Name: 'Object Map Steps',
+      WorkoutSteps: {
+        b: { Id: 2, StepType: 'E_Normal', Power: 0.88, Time: 600 },
+        z: { Id: 99, StepType: 'E_Normal', Power: 0.65, Time: 0 },
+        a: { Id: 1, StepType: 'E_WarmUp', StartPower: 0.5, EndPower: 0.65, Time: 300 },
+      },
+    },
+    '2026-12-16',
+  );
+  assert.equal(objMapMw.length, 1);
+  assert.equal(objMapMw[0].blocks.length, 2, 'Zero-Time step skipped and WorkoutSteps object map sorted by Id');
+  assert.equal(objMapMw[0].blocks[0].kind, 'warmup');
+  assert.equal(objMapMw[0].blocks[1].kind, 'work');
+
+  // Inverted imported block bounds normalize to powerPctLow <= powerPctHigh during sanitizeV2Data
+  const invertedCycle = mod.createCycleRecord({
+    id: 'inverted-check',
+    type: 'endurance_build_12w',
+    startDate: '2026-12-07',
+    startWeightKg: 74,
+    targetWeightKg: 74,
+  });
+  invertedCycle.customSwaps.importedWorkouts = {
+    '2026-12-10': {
+      ...batchImported[0],
+      blocks: [
+        {
+          id: 'inv-1',
+          kind: 'cooldown',
+          labelVi: 'Thả lỏng',
+          labelEn: 'Cool-down',
+          durationSec: 300,
+          powerPctLow: 70,
+          powerPctHigh: 45,
+          zoneId: 'Z2',
+        },
+      ],
+    },
+  };
+
+  const roundTripV2 = mod.sanitizeV2Data({
+    version: 2,
+    profile: { ...profile, planSource: 'mywhoosh_sync' },
+    cycles: [invertedCycle],
+    activeCycleId: invertedCycle.id,
+    logs: {},
+    ftpHistory: [],
+    weightHistory: [],
+    stravaConnected: false,
+  });
+  assert.equal(roundTripV2?.profile.planSource, 'mywhoosh_sync');
+  assert.equal(
+    roundTripV2?.cycles[0].customSwaps.importedWorkouts?.['2026-12-10']?.name,
+    'MyWhoosh Arabian Sweet Spot',
+  );
+  const sanBlk = roundTripV2?.cycles[0].customSwaps.importedWorkouts?.['2026-12-10']?.blocks[0];
+  assert.ok(sanBlk && sanBlk.powerPctLow <= sanBlk.powerPctHigh, 'sanitizeImportedBlocks must normalize low <= high');
+
+  console.log('test-endurance-engine PASS (Zones, Blocks, ZWO/ERG, MyWhoosh Sync, NP/TRIMP/Pw:HR, FIT/TCX/GPX, Diagnostics, Strava TTL, D08 Boer FFM RED-S verified)');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

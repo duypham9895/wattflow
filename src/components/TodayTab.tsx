@@ -113,6 +113,7 @@ export function TodayTab({
     swapWeekDays,
     undoWeekSwap,
     setRainOverride,
+    clearImportedWorkout,
     updateProfile,
   } = useWattFlow();
 
@@ -121,6 +122,8 @@ export function TodayTab({
     weeks.find((w) => w.weekNumber === selectedDay.weekNumber) ?? weeks[0];
   const log = getLog(selectedDay.date);
   const workoutCopy = t.workouts[selectedDay.archetype];
+  const displayTitle = selectedDay.customTitle ?? workoutCopy.title;
+  const displayCoachTip = selectedDay.customDescription || workoutCopy.coachTip;
   const typeStyle = getTypeStyle(selectedDay.type);
   const TypeIcon = typeStyle.icon;
 
@@ -301,10 +304,12 @@ export function TodayTab({
 
   const canSwapSelected =
     selectedDay.type !== 'rest' &&
+    !selectedDay.importedSource &&
     !selectedDayHasActivity &&
     availableRestDays.length > 0;
   const canRainIndoor =
     selectedDay.originalType === 'outdoor' &&
+    !selectedDay.importedSource &&
     data.profile.rideMode !== 'outdoor' &&
     !selectedDay.rainMode;
   const canQuick30 =
@@ -663,6 +668,11 @@ export function TodayTab({
                   <TypeIcon className="h-4 w-4 shrink-0" />
                   <span>{t.today.typeBadges[selectedDay.type]}</span>
                 </span>
+                {selectedDay.importedSource && (
+                  <span className="text-[13px] font-semibold text-[var(--indoor-text)]">
+                    {t.today.syncedFromMyWhooshBadge}
+                  </span>
+                )}
                 {log.stravaActivityId && (
                   <span className="text-[13px] font-semibold text-[var(--strava-text)]">
                     {t.today.stravaSyncedBadge}
@@ -677,10 +687,10 @@ export function TodayTab({
             </div>
 
             <h2 className="font-display text-2xl font-bold leading-snug text-[var(--text-primary)]">
-              {workoutCopy.title}
+              {displayTitle}
             </h2>
             <p className="text-[15px] leading-relaxed text-[var(--text-secondary)]">
-              {workoutCopy.coachTip}
+              {displayCoachTip}
             </p>
           </div>
 
@@ -938,8 +948,8 @@ export function TodayTab({
                     onClick={() =>
                       void downloadWorkoutFile({
                         format: 'zwo',
-                        name: workoutCopy.title,
-                        description: workoutCopy.coachTip,
+                        name: displayTitle,
+                        description: displayCoachTip,
                         blocks: selectedDay.plannedBlocks!,
                         ftpWatts: effectiveFtpInfo.ftp,
                         dateIso: selectedDay.date,
@@ -955,8 +965,8 @@ export function TodayTab({
                     onClick={() =>
                       void downloadWorkoutFile({
                         format: 'erg',
-                        name: workoutCopy.title,
-                        description: workoutCopy.coachTip,
+                        name: displayTitle,
+                        description: displayCoachTip,
                         blocks: selectedDay.plannedBlocks!,
                         ftpWatts: effectiveFtpInfo.ftp,
                         dateIso: selectedDay.date,
@@ -972,8 +982,8 @@ export function TodayTab({
                     onClick={() =>
                       void downloadWorkoutFile({
                         format: 'fit',
-                        name: workoutCopy.title,
-                        description: workoutCopy.coachTip,
+                        name: displayTitle,
+                        description: displayCoachTip,
                         blocks: selectedDay.plannedBlocks!,
                         ftpWatts: effectiveFtpInfo.ftp,
                         dateIso: selectedDay.date,
@@ -1087,7 +1097,7 @@ export function TodayTab({
             {adaptiveOpen && (
               <div className="wf-panel space-y-2.5 border-l-2 border-[var(--rule-ui)] pl-3 pt-1">
                 <div className="flex flex-wrap gap-2">
-                  {selectedDay.type !== 'rest' && (
+                  {selectedDay.type !== 'rest' && !selectedDay.importedSource && (
                     <button
                       type="button"
                       disabled={!canSwapSelected}
@@ -1143,10 +1153,22 @@ export function TodayTab({
                       <span>{t.today.restoreWorkoutBtn}</span>
                     </button>
                   )}
+
+                  {selectedDay.importedSource && (
+                    <button
+                      type="button"
+                      onClick={() => clearImportedWorkout(selectedDay.date)}
+                      className="wf-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--rule-ui)] px-3.5 text-[13px] font-semibold text-[var(--indoor-text)] wf-hover-elevated"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>{t.today.revertImportedBtn}</span>
+                    </button>
+                  )}
                 </div>
 
                 {(
                   (selectedDay.type !== 'rest' &&
+                    !selectedDay.importedSource &&
                     (selectedDayHasActivity ||
                       (availableRestDays.length === 0 && restDaysInWeek.length > 0))) ||
                   (weekHasSwaps && undoBlocked)

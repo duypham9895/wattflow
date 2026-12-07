@@ -26,6 +26,7 @@ import type {
   DayKey,
   DayOfWeekIndex,
   FtpEntry,
+  ImportedWorkoutOverride,
   IntegrationsState,
   Language,
   PlannedDay,
@@ -36,6 +37,7 @@ import type {
   WattFlowDataV2,
   WeightEntry,
   WellnessEntry,
+  WorkoutBlock,
   WorkoutLog,
 } from '../types/wattflow';
 import { getTodayVN } from '../utils/dates';
@@ -58,6 +60,7 @@ import {
   loadInitialLocalState,
   readCloudCacheMeta,
   parseTrainingPrefs,
+  sanitizeImportedWorkouts,
   sanitizeRideActivities,
   sanitizeV2Data,
   sanitizeWellnessHistory,
@@ -214,6 +217,13 @@ interface WattFlowContextValue {
   swapWeekDays: (weekNumber: number, fromDay: DayOfWeekIndex, toDay: DayOfWeekIndex) => void;
   undoWeekSwap: (weekNumber: number) => void;
   setRainOverride: (workoutDate: string, mode: RainOverrideMode | null) => void;
+  importWorkoutsToCycle: (entries: ImportedWorkoutOverride[]) => number;
+  clearImportedWorkout: (workoutDate: string) => void;
+  clearAllImportedWorkouts: () => void;
+  pullCalendarFromIntervals: (
+    daysBack?: number,
+    daysAhead?: number,
+  ) => Promise<{ ok: boolean; importedCount?: number; error?: string }>;
   addFtpEntry: (entry: Omit<FtpEntry, 'id'>) => void;
   deleteFtpEntry: (id: string) => void;
   addWeightEntry: (entry: Omit<WeightEntry, 'id'>) => void;
@@ -406,7 +416,19 @@ function mapBootstrapToV2(
       swappedPairs: [],
       rainOverrides: {},
     };
-    const override = rawSwaps.cycleTypeOverride;
+    const sanitizedImported = sanitizeImportedWorkouts(rawSwaps.importedWorkouts);
+    const cleanSwaps: CycleRecord['customSwaps'] = {
+      swappedPairs: Array.isArray(rawSwaps.swappedPairs) ? rawSwaps.swappedPairs : [],
+      rainOverrides:
+        rawSwaps.rainOverrides && typeof rawSwaps.rainOverrides === 'object'
+          ? rawSwaps.rainOverrides
+          : {},
+      ...(rawSwaps.cycleTypeOverride ? { cycleTypeOverride: rawSwaps.cycleTypeOverride } : {}),
+      ...(Object.keys(sanitizedImported).length > 0
+        ? { importedWorkouts: sanitizedImported }
+        : {}),
+    };
+    const override = cleanSwaps.cycleTypeOverride;
     const resolvedType = VALID_CYCLE_TYPES.includes(override as CycleType)
       ? (override as CycleType)
       : (c.type as CycleType);
@@ -421,7 +443,7 @@ function mapBootstrapToV2(
       startWeightKg: Number(c.start_weight) || 70,
       targetWeightKg: Number(c.target_weight) || 66,
       status: (c.status as CycleRecord['status']) || 'active',
-      customSwaps: rawSwaps,
+      customSwaps: cleanSwaps,
       summary: c.summary_json as CycleRecord['summary'] | undefined,
     };
   });
@@ -1310,6 +1332,57 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
     [updateCycleSwaps],
   );
 
+  const importWorkoutsToCycle = useCallback(
+    (entries: ImportedWorkoutOverride[]): number => {
+      if (!Array.isArray(entries) || entries.length === 0) return 0;
+      const incomingMap: Record<string, ImportedWorkoutOverride> = {};
+      for (const entry of entries) {
+        if (!entry?.date) continue;
+        incomingMap[entry.date] = entry;
+      }
+      const sanitized = sanitizeImportedWorkouts(incomingMap);
+      const count = Object.keys(sanitized).length;
+      if (count === 0) return 0;
+
+      updateCycleSwaps((prev) => ({
+        ...prev,
+        importedWorkouts: {
+          ...(prev.importedWorkouts ?? {}),
+          ...sanitized,
+        },
+      }));
+      return count;
+    },
+    [updateCycleSwaps],
+  );
+
+  const clearImportedWorkout = useCallback(
+    (workoutDate: string) => {
+      updateCycleSwaps((prev) => {
+        if (!prev.importedWorkouts?.[workoutDate]) return prev;
+        const nextImported = { ...prev.importedWorkouts };
+        delete nextImported[workoutDate];
+        const nextSwaps = { ...prev };
+        if (Object.keys(nextImported).length > 0) {
+          nextSwaps.importedWorkouts = nextImported;
+        } else {
+          delete nextSwaps.importedWorkouts;
+        }
+        return nextSwaps;
+      });
+    },
+    [updateCycleSwaps],
+  );
+
+  const clearAllImportedWorkouts = useCallback(() => {
+    updateCycleSwaps((prev) => {
+      if (!prev.importedWorkouts) return prev;
+      const nextSwaps = { ...prev };
+      delete nextSwaps.importedWorkouts;
+      return nextSwaps;
+    });
+  }, [updateCycleSwaps]);
+
   const setActiveCycle = useCallback((cycleId: string) => {
     localMutationVersionRef.current += 1;
     setData((prev) => ({ ...prev, activeCycleId: cycleId }));
@@ -2014,15 +2087,23 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       const dict = data.profile.preferredLang === 'en' ? en : vi;
       const upcoming = weeks
         .flatMap((w) => w.days)
-        .filter((d) => d.type !== 'rest' && d.date >= todayIso && d.date <= cutoffDate)
+        .filter(
+          (d) =>
+            d.type !== 'rest' &&
+            d.date >= todayIso &&
+            d.date <= cutoffDate &&
+            (provider !== 'intervals' || d.importedSource !== 'intervals_calendar'),
+        )
         .slice(0, 21)
         .map((d) => {
           const wCopy = dict.workouts[d.archetype];
+          const rideTitle = d.customTitle ?? wCopy.title;
+          const rideTip = d.customDescription || wCopy.coachTip;
           const blocks = d.plannedBlocks ?? [];
           return {
             date: d.date,
-            name: wCopy.title,
-            description: `${wCopy.coachTip}${d.indoorInstruction ? ` (${d.indoorInstruction})` : ''}`,
+            name: rideTitle,
+            description: `${rideTip}${d.indoorInstruction ? ` (${d.indoorInstruction})` : ''}`,
             isIndoor: d.type === 'indoor',
             durationMin: d.durationMin,
             blocks: blocks.map((b) => ({
@@ -2035,8 +2116,8 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
             zwoXml:
               blocks.length > 0
                 ? buildZwoContent({
-                    name: wCopy.title,
-                    description: wCopy.coachTip,
+                    name: rideTitle,
+                    description: rideTip,
                     blocks,
                   })
                 : undefined,
@@ -2082,6 +2163,155 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       }
     },
     [session, todayIso, weeks, activeCycle.id, data.profile.preferredLang],
+  );
+
+  const pullCalendarFromIntervals = useCallback(
+    async (daysBack = 7, daysAhead = 35) => {
+      const token = session?.access_token ?? sessionRef.current?.access_token;
+      if (!token) return { ok: false, error: 'not_signed_in' };
+      try {
+        const resp = await fetch('/api/intervals?action=pull-plan', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ daysBack, daysAhead }),
+        });
+        const json = (await resp.json().catch(() => ({}))) as {
+          pulledCount?: number;
+          lastSyncedAt?: string;
+          windowStart?: string;
+          windowEnd?: string;
+          workouts?: Array<{
+            id: string;
+            externalId?: string;
+            date: string;
+            name: string;
+            description?: string;
+            isIndoor: boolean;
+            durationMin: number;
+            blocks: WorkoutBlock[];
+            plannedTss?: number;
+            plannedIf?: number;
+            cadenceTarget?: string;
+          }>;
+          error?: string;
+        };
+        if (!resp.ok) return { ok: false, error: json.error || 'pull_failed' };
+
+        const syncedAt = json.lastSyncedAt ?? new Date().toISOString();
+        const windowStart =
+          typeof json.windowStart === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(json.windowStart)
+            ? json.windowStart
+            : undefined;
+        const windowEnd =
+          typeof json.windowEnd === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(json.windowEnd)
+            ? json.windowEnd
+            : undefined;
+        const incomingObj: Record<string, ImportedWorkoutOverride> = {};
+        for (const w of json.workouts ?? []) {
+          if (!w?.date || !w?.name) continue;
+          incomingObj[w.date] = {
+            id: w.id,
+            date: w.date,
+            name: w.name,
+            ...(w.description ? { description: w.description } : {}),
+            source: 'intervals_calendar',
+            isIndoor: Boolean(w.isIndoor),
+            durationMin: w.durationMin,
+            blocks: Array.isArray(w.blocks) ? w.blocks : [],
+            ...(w.plannedTss !== undefined ? { plannedTss: w.plannedTss } : {}),
+            ...(w.plannedIf !== undefined ? { plannedIf: w.plannedIf } : {}),
+            ...(w.cadenceTarget ? { cadenceTarget: w.cadenceTarget } : {}),
+            ...(w.externalId ? { externalId: w.externalId } : {}),
+            syncedAt,
+          };
+        }
+        const sanitizedIncoming = sanitizeImportedWorkouts(incomingObj);
+        const importedCount = Object.keys(sanitizedIncoming).length;
+
+        const mergePulledCalendar = (prevImported?: Record<string, ImportedWorkoutOverride>) => {
+          const next: Record<string, ImportedWorkoutOverride> = {};
+          let pruned = 0;
+          for (const [dateKey, existingEntry] of Object.entries(prevImported ?? {})) {
+            const inWindow =
+              Boolean(windowStart && windowEnd) &&
+              dateKey >= windowStart! &&
+              dateKey <= windowEnd!;
+            if (
+              existingEntry.source === 'intervals_calendar' &&
+              inWindow &&
+              !sanitizedIncoming[dateKey]
+            ) {
+              pruned += 1;
+              continue;
+            }
+            next[dateKey] = existingEntry;
+          }
+          for (const [dateKey, incomingEntry] of Object.entries(sanitizedIncoming)) {
+            next[dateKey] = incomingEntry;
+          }
+          return { next, pruned };
+        };
+
+        localMutationVersionRef.current += 1;
+        const latestData = dataRef.current;
+        const latestCycle =
+          latestData.cycles.find((c) => c.id === latestData.activeCycleId) ??
+          latestData.cycles[0] ??
+          activeCycle;
+        const targetCycleId = latestCycle.id;
+        const cloudMerge = mergePulledCalendar(latestCycle.customSwaps.importedWorkouts);
+        const cloudSwaps: CycleRecord['customSwaps'] = {
+          ...latestCycle.customSwaps,
+        };
+        if (Object.keys(cloudMerge.next).length > 0) {
+          cloudSwaps.importedWorkouts = cloudMerge.next;
+        } else {
+          delete cloudSwaps.importedWorkouts;
+        }
+
+        setData((prev) => ({
+          ...prev,
+          integrations: {
+            ...(prev.integrations ?? DEFAULT_INTEGRATIONS_STATE),
+            intervals: {
+              ...(prev.integrations?.intervals ?? DEFAULT_INTEGRATIONS_STATE.intervals),
+              connected: true,
+              lastSyncedAt: syncedAt,
+            },
+          },
+          cycles: prev.cycles.map((c) => {
+            if (c.id !== targetCycleId) return c;
+            const merged = mergePulledCalendar(c.customSwaps.importedWorkouts).next;
+            const nextSwaps = { ...c.customSwaps };
+            if (Object.keys(merged).length > 0) {
+              nextSwaps.importedWorkouts = merged;
+            } else {
+              delete nextSwaps.importedWorkouts;
+            }
+            return { ...c, customSwaps: nextSwaps };
+          }),
+        }));
+
+        if (importedCount > 0 || cloudMerge.pruned > 0) {
+          syncSupabaseRow(async (userId) => {
+            const client = getSupabaseClient()!;
+            await client
+              .from('cycles')
+              .update({ custom_swaps_json: cloudSwaps })
+              .eq('id', targetCycleId)
+              .eq('user_id', userId);
+          });
+        }
+
+        return { ok: true, importedCount };
+      } catch {
+        return { ok: false, error: 'network_error' };
+      }
+    },
+    [session, activeCycle, syncSupabaseRow],
   );
 
   const disconnectProvider = useCallback(
@@ -2353,6 +2583,10 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       swapWeekDays,
       undoWeekSwap,
       setRainOverride,
+      importWorkoutsToCycle,
+      clearImportedWorkout,
+      clearAllImportedWorkouts,
+      pullCalendarFromIntervals,
       addFtpEntry,
       deleteFtpEntry,
       addWeightEntry,
@@ -2407,6 +2641,10 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       swapWeekDays,
       undoWeekSwap,
       setRainOverride,
+      importWorkoutsToCycle,
+      clearImportedWorkout,
+      clearAllImportedWorkouts,
+      pullCalendarFromIntervals,
       addFtpEntry,
       deleteFtpEntry,
       addWeightEntry,
