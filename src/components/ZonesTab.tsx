@@ -76,6 +76,14 @@ export function ZonesTab() {
 
   const wPerKg = calcWPerKg(latestFtp, currentWeightKg);
 
+  const periodizedWeekDays = useMemo(() => {
+    const refWeek =
+      weeks.find((w) => !w.isDeload && !w.hasFtpTest) ??
+      weeks.find((w) => !w.isDeload) ??
+      weeks[0];
+    return refWeek?.days ?? [];
+  }, [weeks]);
+
   const weeklyRideMinutes = useMemo(() => {
     const refWeek = weeks.find((w) => !w.isDeload) ?? weeks[0];
     if (!refWeek) return 240;
@@ -109,7 +117,11 @@ export function ZonesTab() {
     actualAvgDailyRideKcal: measuredBurn.avgDailyKcal,
     rideBurnSource: measuredBurn.source,
     measuredRideDays: measuredBurn.sampleDays,
+    referenceWeekDays: periodizedWeekDays,
   });
+  const anyTierRedsProtected = FUELING_TIERS.some(
+    (tier) => nutrition.dailyTiers[tier].redsFloorApplied,
+  );
 
   const handleFtpSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -876,6 +888,10 @@ export function ZonesTab() {
           <ul className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
             {FUELING_TIERS.map((tier) => {
               const plan = nutrition.dailyTiers[tier];
+              const carbKgStr = plan.carbsPerKg.toLocaleString(locale, {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1,
+              });
               return (
                 <li key={tier} className="py-2.5 text-[13px]">
                   <div className="flex items-baseline justify-between gap-3">
@@ -887,12 +903,24 @@ export function ZonesTab() {
                     </span>
                   </div>
                   <p className="tabular-nums mt-0.5 text-[13px] text-[var(--text-secondary)]">
-                    C {plan.carbsG}g ({plan.carbsPerKg}g/kg) · P {plan.proteinG}g · F {plan.fatG}g
+                    C {plan.carbsG}g ({carbKgStr} g/kg) · P {plan.proteinG}g · F {plan.fatG}g
+                    {' · '}
+                    {plan.rideKcal > 0
+                      ? t.today.dailyFuelRideBurn.replace(
+                          '{kcal}',
+                          plan.rideKcal.toLocaleString(locale),
+                        )
+                      : t.today.dailyFuelRestTag}
                   </p>
                 </li>
               );
             })}
           </ul>
+          {anyTierRedsProtected && (
+            <p className="border-l-2 border-[var(--amber)] pl-3 py-1 text-[13px] leading-relaxed text-[var(--amber-text)]">
+              {t.today.dailyFuelRedsNote}
+            </p>
+          )}
         </div>
 
         {nutrition.aggressiveCutWarning && (

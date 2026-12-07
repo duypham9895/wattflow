@@ -401,7 +401,150 @@ try {
   assert.equal(sanitized.length, 1);
   assert.equal(sanitized[0].id, 'fit-1');
 
-  console.log('test-endurance-engine PASS (Zones, Blocks, ZWO/ERG, NP/TRIMP/Pw:HR, FIT/TCX/GPX, Diagnostics, Strava TTL verified)');
+  // 7. D08 Periodized Nutrition (Boer FFM >= 30 kcal/kg RED-S floor, plannedBlocks kJ, 90m Long Ride & Tempo tiers, measured rest-day ride protection)
+  const maleFfm = mod.estimateLeanBodyMassKg(74, 173, 'male');
+  const femaleFfm = mod.estimateLeanBodyMassKg(56, 162, 'female');
+  assert.ok(maleFfm >= 54 && maleFfm <= 60, `Expected realistic male FFM, got ${maleFfm}`);
+  assert.ok(femaleFfm >= 40 && femaleFfm <= 46, `Expected realistic female FFM, got ${femaleFfm}`);
+  // Extreme anthropometric Boer clamping ([58%, 90%] of weight)
+  const tallLightFemaleFfm = mod.estimateLeanBodyMassKg(42, 180, 'female');
+  assert.ok(
+    tallLightFemaleFfm <= Number((42 * 0.9).toFixed(1)) && tallLightFemaleFfm >= Number((42 * 0.58).toFixed(1)),
+  );
+  const heavyMaleFfm = mod.estimateLeanBodyMassKg(110, 170, 'male');
+  assert.ok(
+    heavyMaleFfm >= Number((110 * 0.58).toFixed(1)) && heavyMaleFfm <= Number((110 * 0.9).toFixed(1)),
+  );
+
+  // Tier classification edge cases
+  assert.equal(mod.classifyDayFuelingTier({ type: 'rest', archetype: 'rest_wed', durationMin: 15, powerZones: [] }), 'rest');
+  assert.equal(mod.classifyDayFuelingTier({ type: 'outdoor', archetype: 'outdoor_sat_long', durationMin: 90, isDeload: false, powerZones: ['Z2'] }), 'long_ride');
+  assert.equal(mod.classifyDayFuelingTier({ type: 'outdoor', archetype: 'gran_fondo_sat', durationMin: 80, isDeload: false, powerZones: ['Z2', 'Z3'] }), 'long_ride');
+  assert.equal(mod.classifyDayFuelingTier({ type: 'outdoor', archetype: 'outdoor_sat_deload', durationMin: 95, isDeload: true, powerZones: ['Z2'] }), 'easy_z2');
+  assert.equal(mod.classifyDayFuelingTier({ type: 'outdoor', archetype: 'outdoor_thu_tempo', durationMin: 55, isDeload: false, powerZones: ['Z2', 'Z3'] }), 'key_intensity');
+  assert.equal(mod.classifyDayFuelingTier({ type: 'indoor', archetype: 'endurance_tue', durationMin: 50, isDeload: false, powerZones: ['Z2'], plannedIf: 0.8 }), 'key_intensity');
+
+  // Structured plannedBlocks mechanical kJ beats peak-zone IF over-estimation
+  const blockKcal = mod.estimateDayRideKcal({
+    durationMin: 70,
+    primaryZone: 'SS',
+    ftpWatts: 220,
+    weightKg: 74,
+    plannedBlocks: ssL1.blocks,
+  });
+  const naiveZoneKcal = mod.estimateDayRideKcal({
+    durationMin: 70,
+    primaryZone: 'SS',
+    ftpWatts: 220,
+    weightKg: 74,
+  });
+  assert.ok(blockKcal > 400 && blockKcal < naiveZoneKcal, `Expected block-accurate kJ (${blockKcal}) < naive peak-zone estimate (${naiveZoneKcal})`);
+
+  // Lean male climber (58kg/174cm): Boer FFM = 50.9kg -> 30*FFM = 1527 > 58*26 (1508)
+  const leanClimberNut = mod.calcNutrition({
+    weightKg: 58,
+    heightCm: 174,
+    birthYear: 1995,
+    gender: 'male',
+    cycleType: 'cut_8w',
+    targetWeightKg: 55,
+    totalWeeks: 8,
+    startWeightKg: 58,
+    neatLevel: 'sedentary',
+    weeklyRideMinutes: 300,
+    ftpWatts: 240,
+  });
+  assert.ok(leanClimberNut.dailyTiers.rest.estimatedEaKcalPerKgFfm >= 30.0);
+  assert.ok(leanClimberNut.dailyTiers.rest.targetKcal >= Math.round(30 * leanClimberNut.dailyTiers.rest.estimatedFfmKg));
+
+  // Unscheduled ride on a planned rest day (actualDayRideKcal = 900) must protect EA >= 30; corrupt 25,000 kJ spike clamps at 6,000
+  const baseCutNut = mod.calcNutrition({
+    weightKg: 74,
+    heightCm: 173,
+    birthYear: 1994,
+    gender: 'male',
+    cycleType: 'cut_12w',
+    targetWeightKg: 68,
+    totalWeeks: 12,
+    startWeightKg: 74,
+    neatLevel: 'moderate',
+    weeklyRideMinutes: 300,
+    ftpWatts: 220,
+    referenceWeekDays: weeks[1].days,
+  });
+  assert.ok(
+    baseCutNut.dailyTiers.rest.carbsG < baseCutNut.dailyTiers.easy_z2.carbsG &&
+      baseCutNut.dailyTiers.easy_z2.carbsG < baseCutNut.dailyTiers.key_intensity.carbsG &&
+      baseCutNut.dailyTiers.key_intensity.carbsG < baseCutNut.dailyTiers.long_ride.carbsG,
+    'Expected strict 4-tier carb monotonicity using non-FTP-test referenceWeekDays',
+  );
+  // Passing Week 1 (with Ramp Test) must NOT invert easy_z2 > key_intensity
+  const week1RefNut = mod.calcNutrition({
+    weightKg: 74,
+    heightCm: 173,
+    birthYear: 1994,
+    gender: 'male',
+    cycleType: 'performance_12w',
+    targetWeightKg: 74,
+    totalWeeks: 12,
+    startWeightKg: 74,
+    neatLevel: 'moderate',
+    weeklyRideMinutes: 300,
+    ftpWatts: 220,
+    referenceWeekDays: weeks[0].days,
+  });
+  assert.ok(
+    week1RefNut.dailyTiers.key_intensity.targetKcal > week1RefNut.dailyTiers.easy_z2.targetKcal,
+    'FTP test days must be excluded from key_intensity average so matrix never inverts',
+  );
+
+  const restUnscheduledRide = mod.calcDayFueling({
+    nutrition: baseCutNut,
+    weightKg: 74,
+    heightCm: 173,
+    gender: 'male',
+    tier: 'rest',
+    rideKcal: 0,
+    actualDayRideKcal: 900,
+    isCut: true,
+  });
+  assert.equal(restUnscheduledRide.rideKcal, 900);
+  assert.ok(restUnscheduledRide.estimatedEaKcalPerKgFfm >= 30.0);
+
+  const corruptSpikeDay = mod.calcDayFueling({
+    nutrition: baseCutNut,
+    weightKg: 74,
+    heightCm: 173,
+    gender: 'male',
+    tier: 'long_ride',
+    rideKcal: 900,
+    actualDayRideKcal: 25000,
+    isCut: true,
+  });
+  assert.equal(corruptSpikeDay.rideKcal, 6000);
+
+  // RPE / HR fallback (ftpWatts === null) remains strictly monotonic and NaN-free
+  const rpeNut = mod.calcNutrition({
+    weightKg: 74,
+    heightCm: 173,
+    birthYear: 1994,
+    gender: 'male',
+    cycleType: 'cut_12w',
+    targetWeightKg: 68,
+    totalWeeks: 12,
+    startWeightKg: 74,
+    neatLevel: 'moderate',
+    weeklyRideMinutes: 300,
+    ftpWatts: null,
+    referenceWeekDays: weeks[1].days,
+  });
+  assert.ok(
+    rpeNut.dailyTiers.rest.carbsG < rpeNut.dailyTiers.easy_z2.carbsG &&
+      rpeNut.dailyTiers.easy_z2.carbsG < rpeNut.dailyTiers.key_intensity.carbsG &&
+      rpeNut.dailyTiers.key_intensity.carbsG < rpeNut.dailyTiers.long_ride.carbsG,
+  );
+
+  console.log('test-endurance-engine PASS (Zones, Blocks, ZWO/ERG, NP/TRIMP/Pw:HR, FIT/TCX/GPX, Diagnostics, Strava TTL, D08 Boer FFM RED-S verified)');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }
