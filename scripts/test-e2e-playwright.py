@@ -59,10 +59,13 @@ def seed_guest_state(
     cycle_type: str = "endurance_build_12w",
     ftp_watts: int = 220,
     weekday_cap: int = 60,
+    climate_mode: str = "cool",
     activities: list | None = None,
 ) -> dict:
     today = today_vn()
     start_date = add_days(today, -((datetime.strptime(today, "%Y-%m-%d").weekday())))
+    total_weeks = 16 if cycle_type == "base_cut_16w" else 12
+    target_wt = 70.0 if cycle_type == "base_cut_16w" else 74.0
     return {
         "version": 2,
         "profile": {
@@ -74,6 +77,7 @@ def seed_guest_state(
             "restingHr": 52,
             "indoorFtp": None,
             "ftpTestProtocol": "ramp",
+            "climateMode": climate_mode,
             "sensorTier": "power",
             "rideMode": "hybrid",
             "indoorApp": "MyWhoosh",
@@ -93,14 +97,14 @@ def seed_guest_state(
         "cycles": [
             {
                 "id": "e2e-season-1",
-                "nameVi": "Xây Sức Bền 12 Tuần",
-                "nameEn": "12-Week Endurance Build",
+                "nameVi": "Chu kỳ Kiểm thử",
+                "nameEn": "Test Season",
                 "type": cycle_type,
                 "startDate": start_date,
-                "totalWeeks": 12,
+                "totalWeeks": total_weeks,
                 "isRepeating": False,
                 "startWeightKg": 74.0,
-                "targetWeightKg": 74.0,
+                "targetWeightKg": target_wt,
                 "status": "active",
                 "customSwaps": {"swappedPairs": [], "rainOverrides": {}},
             }
@@ -143,6 +147,19 @@ def check_layout_and_targets(page, label: str) -> None:
     assert len(metrics["smallTargets"]) == 0, f"[{label}] tap targets < 44px: {metrics['smallTargets']}"
 
 
+def add_seed_init_script(ctx, lang: str, seed: dict) -> None:
+    ctx.add_init_script(
+        f"""
+        if (!sessionStorage.getItem('__e2e_seeded')) {{
+          sessionStorage.setItem('__e2e_seeded', '1');
+          localStorage.setItem('wattflow_guest_mode', '1');
+          localStorage.setItem('wattflow_lang', {json.dumps(lang)});
+          localStorage.setItem('wattflow_data_v2', {json.dumps(json.dumps(seed))});
+        }}
+        """
+    )
+
+
 def run_e2e() -> None:
     root = os.getcwd()
     dist_dir = os.path.join(root, "dist")
@@ -166,13 +183,57 @@ def run_e2e() -> None:
             page_errors: list[str] = []
 
             try:
+                # --- E2E-2 (M3 D08/D09): Climate heat derating (-8%), periodized daily fueling & on-bike fueling ---
+                for lang, vp in [("vi", {"width": 390, "height": 844}), ("en", {"width": 1280, "height": 800})]:
+                    ctx = browser.new_context(viewport=vp)
+                    seed = seed_guest_state(
+                        lang=lang,
+                        cycle_type="base_cut_16w",
+                        ftp_watts=250,
+                        climate_mode="cool",
+                    )
+                    add_seed_init_script(ctx, lang, seed)
+                    page = ctx.new_page()
+                    page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+                    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+                    page.goto(f"{BASE_URL}/today?day=w2-d2", wait_until="networkidle")
+                    page.locator("h1:visible").first.wait_for()
+                    hot_label = "Nóng ẩm (-8%)" if lang == "vi" else "Hot humid (-8%)"
+                    page.get_by_role("button", name=hot_label).click()
+                    page.wait_for_timeout(150)
+
+                    today_text = page.locator("main").inner_text()
+                    assert "250 W" in today_text and "230 W" in today_text, f"[{lang}] Heat derated 250W -> 230W badge missing"
+                    assert "950 ml/h" in today_text and "950 mg/h" in today_text, f"[{lang}] Hot/humid 950 ml/h hydration missing"
+                    assert page.locator('[data-testid="today-fueling-strip"]').is_visible()
+                    assert page.locator('[data-testid="on-bike-fueling-strip"]').is_visible()
+                    check_layout_and_targets(page, f"E2E-2 Today Ride {lang} {vp['width']}px")
+
+                    # Rest day still shows Periodized Daily Fueling
+                    page.goto(f"{BASE_URL}/today?day=w2-d3", wait_until="networkidle")
+                    page.locator('[data-testid="today-fueling-strip"]:visible').wait_for()
+                    rest_fuel_text = page.locator('[data-testid="today-fueling-strip"]').inner_text()
+                    rest_label = "Ngày nghỉ" if lang == "vi" else "Rest Day"
+                    assert rest_label in rest_fuel_text, f"[{lang}] Rest day fueling label missing"
+                    check_layout_and_targets(page, f"E2E-2 Today Rest {lang} {vp['width']}px")
+
+                    # ZonesTab reflects -8% heat derating and all 4 periodized tiers
+                    page.goto(f"{BASE_URL}/zones", wait_until="networkidle")
+                    page.wait_for_selector("#power-zones-heading")
+                    zones_text = page.locator("main").inner_text()
+                    assert "230 W" in zones_text, f"[{lang}] Derated 230W zone preview missing"
+                    tiers_text = page.locator('[data-testid="zones-periodized-tiers"]').inner_text()
+                    long_lbl = "Đường dài" if lang == "vi" else "Long Ride"
+                    assert long_lbl in tiers_text, f"[{lang}] Long Ride tier missing in Zones Nutrition"
+                    check_layout_and_targets(page, f"E2E-2 Zones {lang} {vp['width']}px")
+                    ctx.close()
+
                 # --- E2E-3 (M2 D05): FTP test protocol switching + cap warning + timer sync ---
                 for lang, vp in [("vi", {"width": 390, "height": 844}), ("en", {"width": 1280, "height": 800})]:
                     ctx = browser.new_context(viewport=vp)
                     seed = seed_guest_state(lang=lang, weekday_cap=45)
-                    ctx.add_init_script(
-                        f"localStorage.setItem('wattflow_guest_mode', '1'); localStorage.setItem('wattflow_lang', {json.dumps(lang)}); localStorage.setItem('wattflow_data_v2', {json.dumps(json.dumps(seed))});"
-                    )
+                    add_seed_init_script(ctx, lang, seed)
                     page = ctx.new_page()
                     page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
                     page.on("pageerror", lambda err: page_errors.append(str(err)))
@@ -227,9 +288,7 @@ def run_e2e() -> None:
                 for lang in ["vi", "en"]:
                     ctx = browser.new_context(viewport={"width": 390, "height": 844})
                     seed = seed_guest_state(lang=lang, activities=measured_acts)
-                    ctx.add_init_script(
-                        f"localStorage.setItem('wattflow_guest_mode', '1'); localStorage.setItem('wattflow_lang', {json.dumps(lang)}); localStorage.setItem('wattflow_data_v2', {json.dumps(json.dumps(seed))});"
-                    )
+                    add_seed_init_script(ctx, lang, seed)
                     page = ctx.new_page()
                     page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
                     page.on("pageerror", lambda err: page_errors.append(str(err)))
@@ -258,7 +317,7 @@ def run_e2e() -> None:
 
             assert len(console_errors) == 0, f"Console errors detected: {console_errors}"
             assert len(page_errors) == 0, f"Page errors detected: {page_errors}"
-            print("test-e2e-playwright PASS (E2E-3 & E2E-7 across VI/EN 390px & 1280px verified)")
+            print("test-e2e-playwright PASS (E2E-2, E2E-3 & E2E-7 across VI/EN 390px & 1280px verified)")
     finally:
         try:
             os.killpg(os.getpgid(server.pid), signal.SIGTERM)

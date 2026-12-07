@@ -1,6 +1,7 @@
 import { CYCLE_DEFAULTS, generateCycle, makeLogKey } from '../data/cycleGenerator';
 import type {
   BaselineVolume,
+  ClimateMode,
   CycleRecord,
   CycleType,
   DayOfWeekIndex,
@@ -116,6 +117,7 @@ export interface TrainingPrefs {
   restingHr: number | null;
   indoorFtp: number | null;
   ftpTestProtocol: FtpTestProtocol;
+  climateMode: ClimateMode;
   weekdayCapMin: number;
   weekendCapMin: number;
   baselineVolume: BaselineVolume;
@@ -128,6 +130,7 @@ export const DEFAULT_TRAINING_PREFS: TrainingPrefs = {
   restingHr: null,
   indoorFtp: null,
   ftpTestProtocol: 'ramp',
+  climateMode: 'cool',
   weekdayCapMin: 60,
   weekendCapMin: 120,
   baselineVolume: 'moderate',
@@ -136,6 +139,7 @@ export const DEFAULT_TRAINING_PREFS: TrainingPrefs = {
 };
 
 const VALID_FTP_PROTOCOLS: FtpTestProtocol[] = ['ramp', 'coggan_20m', 'kolie_moore'];
+const VALID_CLIMATE_MODES: ClimateMode[] = ['cool', 'warm_humid', 'indoor_warm', 'hot_humid'];
 const VALID_BASELINES: BaselineVolume[] = ['low', 'moderate', 'high'];
 const VALID_DELOADS: DeloadCadence[] = ['3:1', '2:1'];
 const VALID_NEATS: NeatLevel[] = ['sedentary', 'moderate', 'active'];
@@ -170,6 +174,9 @@ export function parseTrainingPrefs(
     ftpTestProtocol: VALID_FTP_PROTOCOLS.includes(obj.ftpTestProtocol as FtpTestProtocol)
       ? (obj.ftpTestProtocol as FtpTestProtocol)
       : fallback.ftpTestProtocol,
+    climateMode: VALID_CLIMATE_MODES.includes(obj.climateMode as ClimateMode)
+      ? (obj.climateMode as ClimateMode)
+      : fallback.climateMode,
     weekdayCapMin: clampInt(obj.weekdayCapMin, 30, 120, fallback.weekdayCapMin),
     weekendCapMin: clampInt(obj.weekendCapMin, 45, 240, fallback.weekendCapMin),
     baselineVolume: VALID_BASELINES.includes(obj.baselineVolume as BaselineVolume)
@@ -190,6 +197,7 @@ export function serializeTrainingPrefs(profile: UserProfile): TrainingPrefs {
     restingHr: profile.restingHr,
     indoorFtp: profile.indoorFtp,
     ftpTestProtocol: profile.ftpTestProtocol,
+    climateMode: profile.climateMode,
     weekdayCapMin: profile.weekdayCapMin,
     weekendCapMin: profile.weekendCapMin,
     baselineVolume: profile.baselineVolume,

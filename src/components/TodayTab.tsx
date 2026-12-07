@@ -19,12 +19,12 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { buildSeasonSummary } from '../data/cycleGenerator';
 import { TOKENS } from '../design/tokens';
 import { useLanguage } from '../i18n/LanguageContext';
 import { hasDayActivity, useWattFlow } from '../store/useWattFlowStore';
-import type { DayKey, FtpTestProtocol, PlannedDay } from '../types/wattflow';
+import type { ClimateMode, DayKey, FtpTestProtocol, PlannedDay } from '../types/wattflow';
 import {
   diffDays,
   formatDateFull,
@@ -32,14 +32,23 @@ import {
   formatDayNumber,
 } from '../utils/dates';
 import {
+  calcDayFueling,
+  calcNutrition,
+  calcOnBikeFueling,
+  classifyDayFuelingTier,
+  computeRecentDailyRideBurnKcal,
+  estimateDayRideKcal,
   formatTargetHrRange,
   formatTargetPowerRange,
   getEffectiveFtp,
+  isWeightCutCycleType,
+  resolvePrimaryPowerZone,
 } from '../utils/physiology';
 import { downloadWorkoutFile } from '../utils/workoutExport';
 import { SessionTimer } from './SessionTimer';
 
 const FTP_PROTOCOLS: FtpTestProtocol[] = ['ramp', 'coggan_20m', 'kolie_moore'];
+const CLIMATE_MODES: ClimateMode[] = ['cool', 'warm_humid', 'indoor_warm', 'hot_humid'];
 
 const loadNewCycleModal = () => import('./NewCycleModal');
 const NewCycleModal = lazy(() =>
@@ -94,6 +103,7 @@ export function TodayTab({
     weeks,
     allDaysMap,
     latestFtp,
+    currentWeightKg,
     weeklyStreak,
     diagnostics,
     getLog,
@@ -131,11 +141,13 @@ export function TodayTab({
   }, [selectedDay.date, log.note]);
 
   const sensorTier = data.profile.sensorTier;
+  const climateMode: ClimateMode = data.profile.climateMode ?? 'cool';
   const effectiveFtpInfo = getEffectiveFtp({
     latestFtp,
     indoorFtp: data.profile.indoorFtp,
     dayType: selectedDay.type,
     rideMode: data.profile.rideMode,
+    climateMode,
   });
   const targetPower =
     sensorTier === 'power'
@@ -145,6 +157,60 @@ export function TodayTab({
     sensorTier === 'hr' || sensorTier === 'power'
       ? formatTargetHrRange(data.profile, selectedDay.hrZones)
       : null;
+
+  const weeklyRideMinutes = useMemo(() => {
+    const refWeek = weeks.find((w) => !w.isDeload) ?? weeks[0];
+    if (!refWeek) return 240;
+    return refWeek.days
+      .filter((d) => d.type !== 'rest')
+      .reduce((sum, d) => sum + d.durationMin, 0);
+  }, [weeks]);
+
+  const measuredBurn = useMemo(
+    () =>
+      computeRecentDailyRideBurnKcal({
+        activities: data.activities,
+        logs: data.logs,
+        todayIso,
+      }),
+    [data.activities, data.logs, todayIso],
+  );
+
+  const baseNutrition = useMemo(
+    () =>
+      calcNutrition({
+        weightKg: currentWeightKg,
+        heightCm: data.profile.heightCm,
+        birthYear: data.profile.birthYear,
+        gender: data.profile.gender,
+        cycleType: activeCycle.type,
+        targetWeightKg: activeCycle.targetWeightKg,
+        totalWeeks: activeCycle.totalWeeks,
+        startWeightKg: activeCycle.startWeightKg,
+        neatLevel: data.profile.neatLevel,
+        weeklyRideMinutes,
+        ftpWatts: latestFtp,
+        actualAvgDailyRideKcal: measuredBurn.avgDailyKcal,
+        rideBurnSource: measuredBurn.source,
+        measuredRideDays: measuredBurn.sampleDays,
+      }),
+    [
+      currentWeightKg,
+      data.profile.heightCm,
+      data.profile.birthYear,
+      data.profile.gender,
+      data.profile.neatLevel,
+      activeCycle.type,
+      activeCycle.targetWeightKg,
+      activeCycle.totalWeeks,
+      activeCycle.startWeightKg,
+      weeklyRideMinutes,
+      latestFtp,
+      measuredBurn.avgDailyKcal,
+      measuredBurn.source,
+      measuredBurn.sampleDays,
+    ],
+  );
 
   const daysUntilStart =
     dateStatus === 'before_start'
@@ -161,6 +227,38 @@ export function TodayTab({
   const effectiveDurationMin =
     blocksTotalSec > 0 ? Math.round(blocksTotalSec / 60) : selectedDay.durationMin;
   const minUnit = lang === 'vi' ? 'phút' : 'min';
+
+  const dayPrimaryZone = resolvePrimaryPowerZone(selectedDay.powerZones);
+  const dayFuelTier = classifyDayFuelingTier({
+    ...selectedDay,
+    durationMin: effectiveDurationMin,
+    primaryZone: dayPrimaryZone,
+  });
+  const dayRideKcal =
+    selectedDay.type === 'rest'
+      ? 0
+      : estimateDayRideKcal({
+          durationMin: effectiveDurationMin,
+          primaryZone: dayPrimaryZone,
+          ftpWatts: effectiveFtpInfo.ftp,
+          weightKg: currentWeightKg,
+        });
+  const dayFuelPlan = calcDayFueling({
+    nutrition: baseNutrition,
+    weightKg: currentWeightKg,
+    gender: data.profile.gender,
+    tier: dayFuelTier,
+    rideKcal: dayRideKcal,
+    isCut: isWeightCutCycleType(activeCycle.type),
+  });
+  const onBikeFuel = calcOnBikeFueling({
+    durationMin: effectiveDurationMin,
+    primaryZone: dayPrimaryZone,
+    isKeyWorkout: dayFuelTier === 'key_intensity' || Boolean(selectedDay.isFtpTest),
+    climateMode,
+    dayType: selectedDay.type,
+  });
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
 
   const restDaysInWeek = currentWeek.days.filter(
     (d) => d.type === 'rest' && d.dayOfWeek !== selectedDay.dayOfWeek,
@@ -681,6 +779,54 @@ export function TodayTab({
             )}
           </div>
 
+          {/* Heat & Environment Derating Selector */}
+          {selectedDay.type !== 'rest' && (
+            <div className="space-y-2 border-t border-[var(--rule)] pt-3.5" data-testid="today-climate-strip">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span
+                  id="today-climate-label"
+                  className="text-[13px] font-semibold text-[var(--text-secondary)]"
+                >
+                  {t.today.climateLabel}
+                </span>
+                {effectiveFtpInfo.heatDeratingPct > 0 &&
+                  effectiveFtpInfo.baseFtp !== null &&
+                  effectiveFtpInfo.ftp !== null && (
+                    <span className="tabular-nums text-[13px] font-semibold text-[var(--amber-text)]">
+                      {t.today.heatDeratingBadge
+                        .replace('{pct}', String(effectiveFtpInfo.heatDeratingPct))
+                        .replace('{base}', String(effectiveFtpInfo.baseFtp))
+                        .replace('{eff}', String(effectiveFtpInfo.ftp))}
+                    </span>
+                  )}
+              </div>
+              <div
+                role="group"
+                aria-labelledby="today-climate-label"
+                className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+              >
+                {CLIMATE_MODES.map((mode) => {
+                  const active = climateMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => updateProfile({ climateMode: mode })}
+                      className={`wf-btn min-h-[44px] rounded-xl border px-2.5 py-2 text-[13px] font-semibold ${
+                        active
+                          ? 'border-[var(--accent-volt-border)] bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                          : 'border-[var(--rule-ui)] bg-transparent text-[var(--text-secondary)] wf-hover-elevated'
+                      }`}
+                    >
+                      {t.today.climateOptions[mode]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Structured Power Block Profile + 1-Tap Trainer Export */}
           {selectedDay.type !== 'rest' &&
             selectedDay.plannedBlocks &&
@@ -1090,6 +1236,11 @@ export function TodayTab({
                         {effectiveFtpInfo.isIndoorOverride
                           ? t.today.powerIndoorLabel
                           : t.today.powerLabel}
+                        {effectiveFtpInfo.heatDeratingPct > 0 && (
+                          <span className="tabular-nums ml-1.5 font-semibold text-[var(--amber-text)]">
+                            (-{effectiveFtpInfo.heatDeratingPct}%)
+                          </span>
+                        )}
                       </span>
                     </div>
                     {targetPower ? (
@@ -1136,6 +1287,104 @@ export function TodayTab({
                 {workoutCopy.rpeText}
               </p>
             </div>
+          </div>
+
+          {/* Periodized Daily Fueling & On-Bike Hydration Strip */}
+          <div className="space-y-3 border-t border-[var(--rule)] pt-3.5" data-testid="today-fueling-strip">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h3 className="text-[14px] font-bold text-[var(--text-primary)]">
+                  {t.today.dailyFuelHeading}
+                </h3>
+                <span className="text-[13px] font-semibold text-[var(--indoor-text)]">
+                  {t.today.dailyFuelTierLabels[dayFuelPlan.tier]}
+                </span>
+              </div>
+              <span className="tabular-nums text-[15px] font-bold text-[var(--accent-volt)]">
+                {dayFuelPlan.targetKcal.toLocaleString(locale)} kcal
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 divide-x divide-[var(--rule)] border-y border-[var(--rule)] py-2.5">
+              <div className="min-w-0 pr-2">
+                <p className="text-[13px] text-[var(--text-muted)]">{t.today.dailyFuelCarbsLabel}</p>
+                <p className="tabular-nums text-[15px] font-bold text-[var(--text-primary)]">
+                  {dayFuelPlan.carbsG} g
+                </p>
+                <p className="tabular-nums text-[13px] text-[var(--text-secondary)]">
+                  {dayFuelPlan.carbsPerKg} g/kg
+                </p>
+              </div>
+              <div className="min-w-0 px-2.5">
+                <p className="text-[13px] text-[var(--text-muted)]">{t.today.dailyFuelProteinLabel}</p>
+                <p className="tabular-nums text-[15px] font-bold text-[var(--text-primary)]">
+                  {dayFuelPlan.proteinG} g
+                </p>
+              </div>
+              <div className="min-w-0 pl-2.5">
+                <p className="text-[13px] text-[var(--text-muted)]">{t.today.dailyFuelFatLabel}</p>
+                <p className="tabular-nums text-[15px] font-bold text-[var(--text-primary)]">
+                  {dayFuelPlan.fatG} g
+                </p>
+              </div>
+            </div>
+
+            {dayFuelPlan.deficitProtected && (
+              <p className="border-l-2 border-[var(--outdoor)] pl-3 py-0.5 text-[13px] text-[var(--outdoor-text)]">
+                {t.today.dailyFuelProtectedNote}
+              </p>
+            )}
+            {dayFuelPlan.redsFloorApplied && (
+              <p className="border-l-2 border-[var(--amber)] pl-3 py-0.5 text-[13px] text-[var(--amber-text)]">
+                {t.today.dailyFuelRedsNote}
+              </p>
+            )}
+
+            {selectedDay.type !== 'rest' && (
+              <div className="space-y-2 border-t border-[var(--rule)] pt-3" data-testid="on-bike-fueling-strip">
+                <h4 className="text-[13px] font-bold text-[var(--text-secondary)]">
+                  {t.today.onBikeFuelHeading}
+                </h4>
+                <div className="grid grid-cols-3 divide-x divide-[var(--rule)] border-y border-[var(--rule)] py-2.5">
+                  <div className="min-w-0 pr-2">
+                    <p className="text-[13px] text-[var(--text-muted)]">{t.today.onBikeCarbsLabel}</p>
+                    <p className="tabular-nums text-[15px] font-bold text-[var(--text-primary)]">
+                      {onBikeFuel.carbsGPerHour} g/h
+                    </p>
+                    <p className="tabular-nums text-[13px] text-[var(--text-secondary)]">
+                      {onBikeFuel.totalCarbsG} g
+                    </p>
+                  </div>
+                  <div className="min-w-0 px-2.5">
+                    <p className="text-[13px] text-[var(--text-muted)]">{t.today.onBikeFluidLabel}</p>
+                    <p className="tabular-nums text-[15px] font-bold text-[var(--text-primary)]">
+                      {onBikeFuel.fluidMlPerHour} ml/h
+                    </p>
+                    <p className="tabular-nums text-[13px] text-[var(--text-secondary)]">
+                      {t.today.onBikeBottlesSuffix.replace('{n}', String(onBikeFuel.bottles500ml))}
+                    </p>
+                  </div>
+                  <div className="min-w-0 pl-2.5">
+                    <p className="text-[13px] text-[var(--text-muted)]">{t.today.onBikeSodiumLabel}</p>
+                    <p className="tabular-nums text-[15px] font-bold text-[var(--text-primary)]">
+                      {onBikeFuel.sodiumMgPerHour} mg/h
+                    </p>
+                    <p className="tabular-nums text-[13px] text-[var(--text-secondary)]">
+                      {onBikeFuel.totalSodiumMg} mg
+                    </p>
+                  </div>
+                </div>
+                {onBikeFuel.dualSourceNeeded ? (
+                  <p className="border-l-2 border-[var(--indoor)] pl-3 py-0.5 text-[13px] text-[var(--indoor-text)]">
+                    {t.today.onBikeDualSourceNote}
+                  </p>
+                ) : onBikeFuel.carbsGPerHour === 0 ? (
+                  <p className="text-[13px] text-[var(--text-secondary)]">
+                    {t.today.onBikeWaterOnlyNote}
+                  </p>
+                ) : null}
+              </div>
+            )}
           </div>
 
           {/* Checklist */}

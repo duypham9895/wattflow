@@ -51,6 +51,10 @@ export type WheelSwapBannerType = 'mount' | 'dismount' | null;
 
 export type FtpTestProtocol = 'ramp' | 'coggan_20m' | 'kolie_moore';
 
+export type ClimateMode = 'cool' | 'warm_humid' | 'indoor_warm' | 'hot_humid';
+
+export type FuelingDayTier = 'rest' | 'easy_z2' | 'key_intensity' | 'long_ride';
+
 export type WorkoutArchetype =
   | 'ramp_test'
   | 'outdoor_ftp_test'
@@ -89,6 +93,7 @@ export interface UserProfile {
   restingHr: number | null;
   indoorFtp: number | null;
   ftpTestProtocol: FtpTestProtocol;
+  climateMode: ClimateMode;
   sensorTier: SensorTier;
   rideMode: RideMode;
   indoorApp: IndoorApp;

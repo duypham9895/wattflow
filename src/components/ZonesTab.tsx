@@ -2,19 +2,22 @@ import { Activity, ChevronDown, Flame, Heart, Info, Trash2, Zap } from 'lucide-r
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
-import type { FtpEntry, FtpTestProtocol } from '../types/wattflow';
+import type { ClimateMode, FtpEntry, FtpTestProtocol, FuelingDayTier, WorkoutType } from '../types/wattflow';
 import { formatDateFull, getTodayVN } from '../utils/dates';
 import {
   calcNutrition,
   calcPowerRange,
   calcWPerKg,
   computeRecentDailyRideBurnKcal,
+  getEffectiveFtp,
   getIndoorFolderForZone,
   POWER_ZONES,
   resolveHrZones,
 } from '../utils/physiology';
 
 const FTP_PROTOCOLS: FtpTestProtocol[] = ['ramp', 'coggan_20m', 'kolie_moore'];
+const CLIMATE_MODES: ClimateMode[] = ['cool', 'warm_humid', 'indoor_warm', 'hot_humid'];
+const FUELING_TIERS: FuelingDayTier[] = ['rest', 'easy_z2', 'key_intensity', 'long_ride'];
 
 const LTHR_SPECTRUM_WIDTHS = [
   (23 / 75) * 100,
@@ -182,15 +185,29 @@ export function ZonesTab() {
   const isMaint = activeCycle.type === 'maintenance_4w';
   const isPerf = activeCycle.type === 'performance_12w';
   const isEndurance = activeCycle.type === 'endurance_build_12w';
+  const climateMode: ClimateMode = data.profile.climateMode ?? 'cool';
   const hasDistinctIndoorFtp =
     data.profile.sensorTier === 'power' &&
     data.profile.rideMode === 'hybrid' &&
     data.profile.indoorFtp !== null &&
     data.profile.indoorFtp !== latestFtp;
-  const displayedPowerFtp =
-    hasDistinctIndoorFtp && powerPreviewEnv === 'indoor'
-      ? data.profile.indoorFtp
-      : latestFtp;
+  const showOutdoorIndoorSwitch =
+    data.profile.rideMode === 'hybrid' &&
+    (hasDistinctIndoorFtp || climateMode === 'indoor_warm');
+  const previewDayType: WorkoutType =
+    showOutdoorIndoorSwitch && powerPreviewEnv === 'indoor'
+      ? 'indoor'
+      : !showOutdoorIndoorSwitch && data.profile.rideMode === 'indoor'
+        ? 'indoor'
+        : 'outdoor';
+  const previewEffectiveFtp = getEffectiveFtp({
+    latestFtp,
+    indoorFtp: data.profile.indoorFtp,
+    dayType: previewDayType,
+    rideMode: data.profile.rideMode,
+    climateMode,
+  });
+  const displayedPowerFtp = previewEffectiveFtp.ftp;
 
   const resolvedHr = resolveHrZones(data.profile);
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
@@ -211,7 +228,7 @@ export function ZonesTab() {
           </p>
         </div>
 
-        {hasDistinctIndoorFtp && (
+        {showOutdoorIndoorSwitch && (
           <div
             role="group"
             aria-label={t.zones.powerZonesTitle}
@@ -243,6 +260,46 @@ export function ZonesTab() {
             })}
           </div>
         )}
+
+        <div className="space-y-1.5" data-testid="zones-climate-selector">
+          <span id="zones-climate-label" className="block text-[13px] font-semibold text-[var(--text-secondary)]">
+            {t.today.climateLabel}
+          </span>
+          <div
+            role="group"
+            aria-labelledby="zones-climate-label"
+            className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+          >
+            {CLIMATE_MODES.map((mode) => {
+              const active = climateMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => updateProfile({ climateMode: mode })}
+                  className={`wf-btn min-h-[44px] rounded-xl border px-2.5 py-2 text-[13px] font-semibold ${
+                    active
+                      ? 'border-[var(--accent-volt-border)] bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                      : 'border-[var(--rule-ui)] bg-transparent text-[var(--text-secondary)] wf-hover-elevated'
+                  }`}
+                >
+                  {t.today.climateOptions[mode]}
+                </button>
+              );
+            })}
+          </div>
+          {previewEffectiveFtp.heatDeratingPct > 0 &&
+            previewEffectiveFtp.baseFtp !== null &&
+            previewEffectiveFtp.ftp !== null && (
+              <p className="tabular-nums border-l-2 border-[var(--amber)] pl-3 py-1 text-[13px] font-medium text-[var(--amber-text)]">
+                {t.zones.heatDeratingNote
+                  .replace('{pct}', String(previewEffectiveFtp.heatDeratingPct))
+                  .replace('{base}', String(previewEffectiveFtp.baseFtp))
+                  .replace('{eff}', String(previewEffectiveFtp.ftp))}
+              </p>
+            )}
+        </div>
       </div>
 
       {!displayedPowerFtp && (
@@ -805,6 +862,37 @@ export function ZonesTab() {
               {nutrition.proteinLabel}
             </p>
           </div>
+        </div>
+
+        <div className="space-y-2.5" data-testid="zones-periodized-tiers">
+          <div>
+            <h3 className="text-[13px] font-bold text-[var(--text-primary)]">
+              {t.zones.periodizedTiersTitle}
+            </h3>
+            <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+              {t.zones.periodizedTiersSub}
+            </p>
+          </div>
+          <ul className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
+            {FUELING_TIERS.map((tier) => {
+              const plan = nutrition.dailyTiers[tier];
+              return (
+                <li key={tier} className="py-2.5 text-[13px]">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="font-bold text-[var(--text-primary)]">
+                      {t.today.dailyFuelTierLabels[tier]}
+                    </span>
+                    <span className="tabular-nums font-bold text-[var(--accent-volt)]">
+                      {plan.targetKcal.toLocaleString(locale)} kcal
+                    </span>
+                  </div>
+                  <p className="tabular-nums mt-0.5 text-[13px] text-[var(--text-secondary)]">
+                    C {plan.carbsG}g ({plan.carbsPerKg}g/kg) · P {plan.proteinG}g · F {plan.fatG}g
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
         </div>
 
         {nutrition.aggressiveCutWarning && (
