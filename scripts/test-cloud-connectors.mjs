@@ -19,6 +19,8 @@ fs.writeFileSync(
     `export * from ${JSON.stringify(path.join(root, 'api/_lib/pkceState.ts'))};`,
     `export * from ${JSON.stringify(path.join(root, 'api/_lib/providerPayloads.ts'))};`,
     `export { mapStravaSummaryToTransientActivity, fetchStravaCyclingActivitiesWindow } from ${JSON.stringify(path.join(root, 'api/strava/sync.ts'))};`,
+    `export { enrichGarminActivityRowWithFtp, ensureFreshGarminToken, pushGarminWorkoutsWithRetry } from ${JSON.stringify(path.join(root, 'api/garmin.ts'))};`,
+    `export { ensureFreshWahooToken, fetchWahooWorkoutsWithRetry, pushWahooPlansWithRetry } from ${JSON.stringify(path.join(root, 'api/wahoo.ts'))};`,
   ].join('\n'),
   'utf8',
 );
@@ -314,7 +316,233 @@ try {
   assert.equal(mappedEstimatedPm.transientActivity.kilojoules, null, 'Must strip estimated kJ when device_watts !== true');
   assert.equal(mappedEstimatedPm.logFields.calories, 590);
 
-  console.log('test-cloud-connectors PASS (AES-GCM, PKCE, Strava 7d pagination, Intervals, Wahoo, Garmin & Webhooks verified)');
+  // 8. Garmin token refresh (<5m expiry), 401 push retry & webhook FTP TSS enrichment
+  const createMockConnAdmin = (initialRow) => {
+    const row = initialRow ? { ...initialRow } : null;
+    let lastUpdate = null;
+    return {
+      getRow: () => row,
+      getLastUpdate: () => lastUpdate,
+      from(table) {
+        assert.equal(table, 'provider_connections');
+        return {
+          select() {
+            const q = {
+              eq() {
+                return q;
+              },
+              async maybeSingle() {
+                return { data: row ? { ...row } : null, error: null };
+              },
+            };
+            return q;
+          },
+          update(patch) {
+            lastUpdate = patch;
+            if (row) Object.assign(row, patch);
+            let eqCount = 0;
+            const updater = {
+              eq() {
+                eqCount += 1;
+                if (eqCount >= 2) return Promise.resolve({ error: null });
+                return updater;
+              },
+            };
+            return updater;
+          },
+        };
+      },
+    };
+  };
+
+  const prevTokenEnv = process.env.INTEGRATION_TOKEN_SECRET;
+  try {
+    process.env.INTEGRATION_TOKEN_SECRET = 'mock-connector-test-cipher-suite-123456';
+    const baseNow = 1765000000;
+
+    // 8a. Fresh token (>300s left) skips OAuth refresh
+    const freshGarminAdmin = createMockConnAdmin({
+      access_token_enc: mod.encryptSecret('garmin-live-tok'),
+      refresh_token_enc: mod.encryptSecret('garmin-ref-1'),
+      expires_at: baseNow + 900,
+    });
+    let garminOAuthCalls = 0;
+    const garminFreshRes = await mod.ensureFreshGarminToken(freshGarminAdmin, 'u-garmin', {
+      nowSec: baseNow,
+      clientId: 'g-cid',
+      clientSecret: 'g-csec',
+      fetchImpl: async () => {
+        garminOAuthCalls += 1;
+        throw new Error('Should not call OAuth endpoint when token has >5m left');
+      },
+    });
+    assert.equal(garminFreshRes.refreshed, false);
+    assert.equal(garminFreshRes.accessToken, 'garmin-live-tok');
+    assert.equal(garminOAuthCalls, 0);
+
+    // 8b. Expiring token (<=300s left) refreshes & persists rotated tokens
+    const expiringGarminAdmin = createMockConnAdmin({
+      access_token_enc: mod.encryptSecret('garmin-old-tok'),
+      refresh_token_enc: mod.encryptSecret('garmin-old-ref'),
+      expires_at: baseNow + 180,
+    });
+    const garminTokenRes = await mod.ensureFreshGarminToken(expiringGarminAdmin, 'u-garmin', {
+      nowSec: baseNow,
+      clientId: 'g-cid',
+      clientSecret: 'g-csec',
+      fetchImpl: async (url, init) => {
+        assert.equal(url, 'https://diauth.garmin.com/di-oauth2-service/oauth/token');
+        assert.equal(init?.method, 'POST');
+        const params = new URLSearchParams(String(init?.body || ''));
+        assert.equal(params.get('grant_type'), 'refresh_token');
+        assert.equal(params.get('refresh_token'), 'garmin-old-ref');
+        return new Response(
+          JSON.stringify({
+            access_token: 'garmin-new-tok',
+            refresh_token: 'garmin-new-ref',
+            expires_in: 3600,
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    assert.equal(garminTokenRes.refreshed, true);
+    assert.equal(garminTokenRes.accessToken, 'garmin-new-tok');
+    assert.equal(mod.decryptSecret(expiringGarminAdmin.getRow().access_token_enc), 'garmin-new-tok');
+    assert.equal(mod.decryptSecret(expiringGarminAdmin.getRow().refresh_token_enc), 'garmin-new-ref');
+    assert.equal(expiringGarminAdmin.getLastUpdate().expires_at, baseNow + 3600);
+
+    // 8c. Push workouts retries once on HTTP 401 after refreshing auth
+    const garminPushAuthHeaders = [];
+    let garminRefreshCount = 0;
+    const garminPushRes = await mod.pushGarminWorkoutsWithRetry({
+      ftpWatts: 250,
+      accessToken: 'garmin-stale-tok',
+      refreshAccessToken: async () => {
+        garminRefreshCount += 1;
+        return 'garmin-refreshed-tok';
+      },
+      workouts: [
+        { date: '2026-12-11', name: 'Workout A', description: 'Z2', isIndoor: true },
+        { date: '2026-12-12', name: 'Workout B', description: 'SS', isIndoor: false },
+      ],
+      fetchImpl: async (_url, init) => {
+        const auth = String(init?.headers?.Authorization || '');
+        garminPushAuthHeaders.push(auth);
+        if (auth === 'Bearer garmin-stale-tok') {
+          return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 });
+        }
+        return new Response(JSON.stringify({ workoutId: 1 }), { status: 200 });
+      },
+    });
+    assert.equal(garminRefreshCount, 1);
+    assert.equal(garminPushRes.retriedAuth, true);
+    assert.equal(garminPushRes.pushedCount, 2);
+    assert.deepEqual(garminPushAuthHeaders, [
+      'Bearer garmin-stale-tok',
+      'Bearer garmin-refreshed-tok',
+      'Bearer garmin-refreshed-tok',
+    ]);
+
+    // 8d. Webhook power TSS/IF enrichment (power ride gets IF/TSS; HR-only stays null)
+    const enrichedPower = mod.enrichGarminActivityRowWithFtp(hookParsed.activities[0].row, 250);
+    assert.equal(enrichedPower.intensity_factor, 0.74);
+    assert.equal(enrichedPower.tss, 82);
+    assert.equal(enrichedPower.tss_source, 'power');
+
+    const hrOnlyRow = {
+      ...hookParsed.activities[0].row,
+      avg_watts: null,
+      normalized_power: null,
+      has_power_meter: false,
+      tss: null,
+      intensity_factor: null,
+      tss_source: 'hr_trimp',
+    };
+    const unchangedHr = mod.enrichGarminActivityRowWithFtp(hrOnlyRow, 250);
+    assert.equal(unchangedHr.intensity_factor, null);
+    assert.equal(unchangedHr.tss, null);
+    assert.equal(unchangedHr.tss_source, 'hr_trimp');
+
+    // 9. Wahoo per_page=50 sync 401 refresh-and-retry & plan push 401 retry
+    const expiringWahooAdmin = createMockConnAdmin({
+      access_token_enc: mod.encryptSecret('wahoo-old-tok'),
+      refresh_token_enc: mod.encryptSecret('wahoo-old-ref'),
+      expires_at: baseNow + 60,
+    });
+    const wahooTokRes = await mod.ensureFreshWahooToken('u-wahoo', {
+      admin: expiringWahooAdmin,
+      nowSec: baseNow,
+      clientId: 'w-cid',
+      clientSecret: 'w-csec',
+      fetchImpl: async (url) => {
+        assert.equal(url, 'https://api.wahooligan.com/oauth/token');
+        return new Response(
+          JSON.stringify({
+            access_token: 'wahoo-new-tok',
+            refresh_token: 'wahoo-new-ref',
+            expires_in: 7200,
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    assert.equal(wahooTokRes.refreshed, true);
+    assert.equal(wahooTokRes.accessToken, 'wahoo-new-tok');
+    assert.equal(mod.decryptSecret(expiringWahooAdmin.getRow().access_token_enc), 'wahoo-new-tok');
+    assert.equal(mod.decryptSecret(expiringWahooAdmin.getRow().refresh_token_enc), 'wahoo-new-ref');
+
+    const seenWahooUrls = [];
+    let wahooSyncRefreshes = 0;
+    const wahooSyncRes = await mod.fetchWahooWorkoutsWithRetry({
+      accessToken: 'wahoo-stale',
+      refreshAccessToken: async () => {
+        wahooSyncRefreshes += 1;
+        return 'wahoo-refreshed';
+      },
+      fetchImpl: async (url, init) => {
+        seenWahooUrls.push(String(url));
+        if (init?.headers?.Authorization === 'Bearer wahoo-stale') {
+          return new Response('unauthorized', { status: 401 });
+        }
+        return new Response(JSON.stringify({ workouts: [] }), { status: 200 });
+      },
+    });
+    assert.equal(wahooSyncRefreshes, 1);
+    assert.equal(wahooSyncRes.retriedAuth, true);
+    assert.equal(wahooSyncRes.resp.status, 200);
+    assert.equal(wahooSyncRes.accessToken, 'wahoo-refreshed');
+    assert.deepEqual(seenWahooUrls, [
+      'https://api.wahooligan.com/v1/workouts?per_page=50',
+      'https://api.wahooligan.com/v1/workouts?per_page=50',
+    ]);
+
+    let wahooPlanRefreshes = 0;
+    const wahooPlanRes = await mod.pushWahooPlansWithRetry({
+      ftpWatts: 220,
+      accessToken: 'wahoo-stale-plan',
+      refreshAccessToken: async () => {
+        wahooPlanRefreshes += 1;
+        return 'wahoo-plan-fresh';
+      },
+      workouts: [{ date: '2026-12-13', name: 'Group Surge', description: '30/90', isIndoor: false }],
+      fetchImpl: async (url, init) => {
+        assert.equal(url, 'https://api.wahooligan.com/v1/plans');
+        if (init?.headers?.Authorization === 'Bearer wahoo-stale-plan') {
+          return new Response('unauthorized', { status: 401 });
+        }
+        return new Response(JSON.stringify({ id: 42 }), { status: 200 });
+      },
+    });
+    assert.equal(wahooPlanRefreshes, 1);
+    assert.equal(wahooPlanRes.retriedAuth, true);
+    assert.equal(wahooPlanRes.pushedCount, 1);
+  } finally {
+    if (prevTokenEnv === undefined) delete process.env.INTEGRATION_TOKEN_SECRET;
+    else process.env.INTEGRATION_TOKEN_SECRET = prevTokenEnv;
+  }
+
+  console.log('test-cloud-connectors PASS (AES-GCM, PKCE, Strava 7d, Intervals, Wahoo, Garmin & Webhooks verified)');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

@@ -1,10 +1,12 @@
 import { timingSafeEqual } from 'node:crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { decryptSecret, encryptSecret } from './_lib/cryptoBox.js';
 import { generatePkcePair, signPkceState, verifyPkceState } from './_lib/pkceState.js';
 import {
   buildGarminWorkoutPayload,
   normalizeGarminWebhookPayload,
+  type NormalizedRideRow,
   type WorkoutPushInput,
 } from './_lib/providerPayloads.js';
 import { getSupabaseAdmin, requireAuthUser, UnauthorizedError } from './_lib/supabaseAdmin.js';
@@ -14,6 +16,155 @@ import {
   upsertProviderActivities,
   upsertProviderWellness,
 } from './_lib/syncStore.js';
+
+export interface GarminTokenJson {
+  access_token?: string;
+  refresh_token?: string;
+  expires_in?: number;
+  scope?: string;
+}
+
+export function enrichGarminActivityRowWithFtp(
+  row: NormalizedRideRow,
+  ftpWatts: number,
+): NormalizedRideRow {
+  if (!row.has_power_meter || row.moving_sec <= 0 || ftpWatts <= 0) {
+    return row;
+  }
+  const np = row.normalized_power ?? row.avg_watts;
+  if (!np || np <= 0) {
+    return row;
+  }
+  const intensityFactor =
+    row.intensity_factor ?? Math.round((np / ftpWatts) * 100) / 100;
+  const tss =
+    row.tss ??
+    Math.round(((row.moving_sec * np * intensityFactor) / (ftpWatts * 3600)) * 100);
+  return {
+    ...row,
+    normalized_power: np,
+    intensity_factor: intensityFactor,
+    tss,
+    tss_source: 'power',
+  };
+}
+
+export async function ensureFreshGarminToken(
+  admin: SupabaseClient,
+  userId: string,
+  opts?: {
+    forceRefresh?: boolean;
+    fetchImpl?: typeof fetch;
+    nowSec?: number;
+    clientId?: string;
+    clientSecret?: string;
+  },
+): Promise<{ accessToken: string; refreshed: boolean }> {
+  const fetchImpl = opts?.fetchImpl ?? fetch;
+  const nowSec = opts?.nowSec ?? Math.floor(Date.now() / 1000);
+  const { data: conn } = await admin
+    .from('provider_connections')
+    .select('access_token_enc, refresh_token_enc, expires_at')
+    .eq('user_id', userId)
+    .eq('provider', 'garmin')
+    .maybeSingle();
+  if (!conn) {
+    throw new Error('Garmin Connect is not connected');
+  }
+
+  const expiresAt = conn.expires_at != null ? Number(conn.expires_at) : null;
+  const needsRefresh =
+    Boolean(opts?.forceRefresh) || (expiresAt !== null && expiresAt <= nowSec + 300);
+
+  if (!needsRefresh) {
+    return { accessToken: decryptSecret(conn.access_token_enc), refreshed: false };
+  }
+  if (!conn.refresh_token_enc) {
+    if (opts?.forceRefresh) {
+      throw new Error('Garmin refresh token expired');
+    }
+    return { accessToken: decryptSecret(conn.access_token_enc), refreshed: false };
+  }
+
+  const clientId = opts?.clientId ?? process.env.GARMIN_CLIENT_ID;
+  const clientSecret = opts?.clientSecret ?? process.env.GARMIN_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    if (opts?.forceRefresh) {
+      throw new Error('Missing Garmin OAuth configuration');
+    }
+    return { accessToken: decryptSecret(conn.access_token_enc), refreshed: false };
+  }
+
+  const refreshToken = decryptSecret(conn.refresh_token_enc);
+  const resp = await fetchImpl('https://diauth.garmin.com/di-oauth2-service/oauth/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+    }).toString(),
+  });
+  if (!resp.ok) {
+    throw new Error('Garmin refresh token expired');
+  }
+  const refreshed = (await resp.json()) as GarminTokenJson;
+  if (!refreshed.access_token) {
+    throw new Error('Invalid Garmin refresh response');
+  }
+
+  await admin
+    .from('provider_connections')
+    .update({
+      access_token_enc: encryptSecret(refreshed.access_token),
+      refresh_token_enc: refreshed.refresh_token
+        ? encryptSecret(refreshed.refresh_token)
+        : conn.refresh_token_enc,
+      expires_at: nowSec + (Number(refreshed.expires_in) || 3600),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('user_id', userId)
+    .eq('provider', 'garmin');
+
+  return { accessToken: refreshed.access_token, refreshed: true };
+}
+
+export async function pushGarminWorkoutsWithRetry(params: {
+  workouts: WorkoutPushInput[];
+  ftpWatts: number;
+  accessToken: string;
+  refreshAccessToken: () => Promise<string>;
+  fetchImpl?: typeof fetch;
+}): Promise<{ pushedCount: number; retriedAuth: boolean }> {
+  const fetchImpl = params.fetchImpl ?? fetch;
+  let currentToken = params.accessToken;
+  let pushedCount = 0;
+  let retriedAuth = false;
+
+  const postWorkout = (token: string, payload: Record<string, unknown>) =>
+    fetchImpl('https://apis.garmin.com/training-api/workout', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+  for (const w of params.workouts) {
+    const garminPayload = buildGarminWorkoutPayload(w, params.ftpWatts);
+    let resp = await postWorkout(currentToken, garminPayload);
+    if (resp.status === 401 && !retriedAuth) {
+      retriedAuth = true;
+      currentToken = await params.refreshAccessToken();
+      resp = await postWorkout(currentToken, garminPayload);
+    }
+    if (resp.ok) pushedCount += 1;
+  }
+
+  return { pushedCount, retriedAuth };
+}
 
 function actionParam(req: VercelRequest): string {
   return typeof req.query.action === 'string' ? req.query.action : '';
@@ -74,9 +225,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const nowIso = new Date().toISOString();
 
       for (const [extId, userId] of userByExt.entries()) {
-        const userActs = parsed.activities
+        const rawUserActs = parsed.activities
           .filter((a) => a.externalAthleteId === extId)
           .map((a) => a.row);
+        const ftpWatts =
+          rawUserActs.length > 0 ? await fetchLatestUserFtp(admin, userId) : 200;
+        const userActs = rawUserActs.map((row) =>
+          enrichGarminActivityRowWithFtp(row, ftpWatts),
+        );
         const userWell = parsed.wellness
           .filter((w) => w.externalAthleteId === extId)
           .map((w) => w.row);
@@ -216,17 +372,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (action === 'push-plan' && req.method === 'POST') {
-      const { data: conn } = await admin
-        .from('provider_connections')
-        .select('access_token_enc')
-        .eq('user_id', user.id)
-        .eq('provider', 'garmin')
-        .maybeSingle();
-      if (!conn) {
-        return res.status(400).json({ error: 'Garmin Connect is not connected' });
+      let accessToken: string;
+      try {
+        ({ accessToken } = await ensureFreshGarminToken(admin, user.id));
+      } catch (err) {
+        if (err instanceof Error && err.message === 'Garmin Connect is not connected') {
+          return res.status(400).json({ error: err.message });
+        }
+        throw err;
       }
 
-      const accessToken = decryptSecret(conn.access_token_enc);
       const ftpWatts = await fetchLatestUserFtp(admin, user.id);
       const body = (req.body ?? {}) as { workouts?: WorkoutPushInput[] };
       const workouts = Array.isArray(body.workouts) ? body.workouts.slice(0, 14) : [];
@@ -234,19 +389,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: 'No workouts provided' });
       }
 
-      let pushedCount = 0;
-      for (const w of workouts) {
-        const garminPayload = buildGarminWorkoutPayload(w, ftpWatts);
-        const resp = await fetch('https://apis.garmin.com/training-api/workout', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(garminPayload),
-        });
-        if (resp.ok) pushedCount += 1;
-      }
+      const { pushedCount } = await pushGarminWorkoutsWithRetry({
+        workouts,
+        ftpWatts,
+        accessToken,
+        refreshAccessToken: async () =>
+          (await ensureFreshGarminToken(admin, user.id, { forceRefresh: true })).accessToken,
+      });
 
       const syncedAt = new Date().toISOString();
       await admin
