@@ -14,10 +14,11 @@ const bundleFile = path.join(tmpDir, 'bundle.mjs');
 fs.writeFileSync(
   entryFile,
   [
-    "export * from '../../../api/_lib/cryptoBox';",
-    "export * from '../../../api/_lib/hmacState';",
-    "export * from '../../../api/_lib/pkceState';",
-    "export * from '../../../api/_lib/providerPayloads';",
+    `export * from ${JSON.stringify(path.join(root, 'api/_lib/cryptoBox.ts'))};`,
+    `export * from ${JSON.stringify(path.join(root, 'api/_lib/hmacState.ts'))};`,
+    `export * from ${JSON.stringify(path.join(root, 'api/_lib/pkceState.ts'))};`,
+    `export * from ${JSON.stringify(path.join(root, 'api/_lib/providerPayloads.ts'))};`,
+    `export { mapStravaSummaryToTransientActivity, fetchStravaCyclingActivitiesWindow } from ${JSON.stringify(path.join(root, 'api/strava/sync.ts'))};`,
   ].join('\n'),
   'utf8',
 );
@@ -226,7 +227,94 @@ try {
   assert.equal(hookParsed.activities[0].row.source, 'garmin');
   assert.equal(hookParsed.wellness.length, 3);
 
-  console.log('test-cloud-connectors PASS (AES-GCM, PKCE, Intervals, Wahoo, Garmin & Webhooks verified)');
+  // 7. Strava 7-day pagination guard + real power-meter & kJ extraction
+
+  const pageCalls = [];
+  const mockFetch = async (url) => {
+    const parsedUrl = new URL(url);
+    const pageNum = Number(parsedUrl.searchParams.get('page') || '1');
+    pageCalls.push(pageNum);
+    if (pageNum === 1) {
+      const page1 = Array.from({ length: 50 }, (_, idx) => ({
+        id: 1000 + idx,
+        sport_type: idx === 0 ? 'Run' : 'Ride',
+        start_date_local: '2026-12-06T05:30:00Z',
+        moving_time: 3600,
+        device_watts: true,
+        average_watts: 190,
+        weighted_average_watts: 205,
+        kilojoules: 684,
+      }));
+      return new Response(JSON.stringify(page1), { status: 200 });
+    }
+    if (pageNum === 2) {
+      return new Response(
+        JSON.stringify([
+          {
+            id: 2001,
+            sport_type: 'VirtualRide',
+            trainer: true,
+            start_date_local: '2026-12-05T19:00:00Z',
+            moving_time: 2700,
+            device_watts: false,
+            average_watts: 250,
+            kilojoules: 675,
+            average_heartrate: 148,
+            max_heartrate: 171,
+            total_elevation_gain: 120,
+            calories: 590,
+          },
+        ]),
+        { status: 200 },
+      );
+    }
+    return new Response(JSON.stringify([]), { status: 200 });
+  };
+
+  const stravaWin = await mod.fetchStravaCyclingActivitiesWindow('tok-1', 1764800000, mockFetch);
+  assert.equal(stravaWin.ok, true);
+  assert.deepEqual(pageCalls, [1, 2], 'Should paginate cleanly until page < 50');
+  assert.equal(stravaWin.activities.length, 50, 'Should filter out Run activity from page 1 + include page 2 VirtualRide');
+
+  const expiresIso = '2026-12-14T00:00:00.000Z';
+  const mappedRealPm = mod.mapStravaSummaryToTransientActivity(
+    {
+      id: 3001,
+      name: 'Saigon Sunrise Tempo',
+      sport_type: 'Ride',
+      start_date_local: '2026-12-06T05:30:00',
+      moving_time: 5400,
+      elapsed_time: 5520,
+      distance: 45200,
+      total_elevation_gain: 215,
+      device_watts: true,
+      average_watts: 195,
+      weighted_average_watts: 212,
+      max_watts: 540,
+      kilojoules: 1053,
+      average_heartrate: 151,
+      max_heartrate: 176,
+    },
+    expiresIso,
+  );
+  assert.ok(mappedRealPm);
+  assert.equal(mappedRealPm.transientActivity.hasPowerMeter, true);
+  assert.equal(mappedRealPm.transientActivity.normalizedPower, 212);
+  assert.equal(mappedRealPm.transientActivity.kilojoules, 1053);
+  assert.equal(mappedRealPm.logFields.calories, 1053);
+  assert.equal(mappedRealPm.transientActivity.stravaTransientExpiresAt, expiresIso);
+
+  const mappedEstimatedPm = mod.mapStravaSummaryToTransientActivity(
+    stravaWin.activities[stravaWin.activities.length - 1],
+    expiresIso,
+  );
+  assert.ok(mappedEstimatedPm);
+  assert.equal(mappedEstimatedPm.transientActivity.hasPowerMeter, false);
+  assert.equal(mappedEstimatedPm.transientActivity.avgWatts, null, 'Must strip estimated watts when device_watts !== true');
+  assert.equal(mappedEstimatedPm.transientActivity.kilojoules, null, 'Must strip estimated kJ when device_watts !== true');
+  assert.equal(mappedEstimatedPm.logFields.calories, 590);
+
+  console.log('test-cloud-connectors PASS (AES-GCM, PKCE, Strava 7d pagination, Intervals, Wahoo, Garmin & Webhooks verified)');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

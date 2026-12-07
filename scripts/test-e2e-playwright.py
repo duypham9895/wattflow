@@ -1,0 +1,269 @@
+import glob
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from playwright.sync_api import sync_playwright
+
+PORT = 4179
+BASE_URL = f"http://127.0.0.1:{PORT}"
+VN_TZ = timezone(timedelta(hours=7))
+
+
+def launch_browser(p):
+    default_exe = p.chromium.executable_path
+    if default_exe and os.path.exists(default_exe):
+        return p.chromium.launch(headless=True)
+    cache_root = os.path.expanduser("~/Library/Caches/ms-playwright")
+    candidates = sorted(
+        glob.glob(f"{cache_root}/chromium-*/**/Chromium", recursive=True)
+        + glob.glob(f"{cache_root}/chromium-*/**/Google Chrome for Testing", recursive=True)
+        + glob.glob(f"{cache_root}/chromium_headless_shell-*/**/chrome-headless-shell", recursive=True)
+        + ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"],
+        reverse=True,
+    )
+    for exe in candidates:
+        if os.path.exists(exe) and os.access(exe, os.X_OK):
+            return p.chromium.launch(headless=True, executable_path=exe)
+    return p.chromium.launch(headless=True)
+
+
+def today_vn() -> str:
+    return datetime.now(VN_TZ).strftime("%Y-%m-%d")
+
+
+def add_days(iso_str: str, offset: int) -> str:
+    dt = datetime.strptime(iso_str, "%Y-%m-%d") + timedelta(days=offset)
+    return dt.strftime("%Y-%m-%d")
+
+
+def wait_for_server(url: str, timeout_sec: float = 20.0) -> None:
+    deadline = time.time() + timeout_sec
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=1.5) as resp:
+                if resp.status == 200:
+                    return
+        except Exception:
+            time.sleep(0.25)
+    raise RuntimeError(f"Preview server did not respond at {url}")
+
+
+def seed_guest_state(
+    *,
+    lang: str = "vi",
+    cycle_type: str = "endurance_build_12w",
+    ftp_watts: int = 220,
+    weekday_cap: int = 60,
+    activities: list | None = None,
+) -> dict:
+    today = today_vn()
+    start_date = add_days(today, -((datetime.strptime(today, "%Y-%m-%d").weekday())))
+    return {
+        "version": 2,
+        "profile": {
+            "gender": "male",
+            "heightCm": 175,
+            "birthYear": 1995,
+            "maxHr": 191,
+            "lthr": 172,
+            "restingHr": 52,
+            "indoorFtp": None,
+            "ftpTestProtocol": "ramp",
+            "sensorTier": "power",
+            "rideMode": "hybrid",
+            "indoorApp": "MyWhoosh",
+            "bikeInfo": "Road Endurance 2x11",
+            "trainerInfo": "Direct Drive Trainer",
+            "computerInfo": "GPS Head Unit",
+            "weeklyDays": [1, 2, 4, 6, 7],
+            "weekdayCapMin": weekday_cap,
+            "weekendCapMin": 120,
+            "baselineVolume": "moderate",
+            "deloadCadence": "3:1",
+            "neatLevel": "sedentary",
+            "clusterHybrid": True,
+            "preferredLang": lang,
+            "onboarded": True,
+        },
+        "cycles": [
+            {
+                "id": "e2e-season-1",
+                "nameVi": "Xây Sức Bền 12 Tuần",
+                "nameEn": "12-Week Endurance Build",
+                "type": cycle_type,
+                "startDate": start_date,
+                "totalWeeks": 12,
+                "isRepeating": False,
+                "startWeightKg": 74.0,
+                "targetWeightKg": 74.0,
+                "status": "active",
+                "customSwaps": {"swappedPairs": [], "rainOverrides": {}},
+            }
+        ],
+        "activeCycleId": "e2e-season-1",
+        "logs": {},
+        "ftpHistory": [{"id": "ftp-1", "date": start_date, "watts": ftp_watts, "labelKey": "week1"}],
+        "weightHistory": [{"id": "wt-1", "date": start_date, "weightKg": 74.0}],
+        "activities": activities or [],
+        "wellnessHistory": [],
+        "stravaConnected": False,
+        "stravaLastSyncedAt": None,
+    }
+
+
+def check_layout_and_targets(page, label: str) -> None:
+    metrics = page.evaluate(
+        """() => {
+          const overflow = document.documentElement.scrollWidth - window.innerWidth;
+          const smallTargets = [];
+          const els = document.querySelectorAll('button, a[href], select, input:not([type="checkbox"]):not([type="hidden"])');
+          for (const el of els) {
+            const style = window.getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+            if (el.closest('[hidden]')) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) continue;
+            if (r.height < 43.5) {
+              smallTargets.push({
+                tag: el.tagName,
+                text: (el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 40),
+                h: Number(r.height.toFixed(1)),
+              });
+            }
+          }
+          return { overflow, smallTargets };
+        }"""
+    )
+    assert metrics["overflow"] <= 0, f"[{label}] horizontal overflow detected: {metrics['overflow']}px"
+    assert len(metrics["smallTargets"]) == 0, f"[{label}] tap targets < 44px: {metrics['smallTargets']}"
+
+
+def run_e2e() -> None:
+    root = os.getcwd()
+    dist_dir = os.path.join(root, "dist")
+    if not os.path.isdir(dist_dir):
+        raise RuntimeError("dist/ directory missing; run npm run build before test:e2e")
+
+    server = subprocess.Popen(
+        ["npx", "vite", "preview", "--port", str(PORT), "--host", "127.0.0.1", "--strictPort"],
+        cwd=root,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+    try:
+        wait_for_server(f"{BASE_URL}/app")
+
+        with sync_playwright() as p:
+            browser = launch_browser(p)
+            console_errors: list[str] = []
+            page_errors: list[str] = []
+
+            try:
+                # --- E2E-3 (M2 D05): FTP test protocol switching + cap warning + timer sync ---
+                for lang, vp in [("vi", {"width": 390, "height": 844}), ("en", {"width": 1280, "height": 800})]:
+                    ctx = browser.new_context(viewport=vp)
+                    seed = seed_guest_state(lang=lang, weekday_cap=45)
+                    ctx.add_init_script(
+                        f"localStorage.setItem('wattflow_guest_mode', '1'); localStorage.setItem('wattflow_lang', {json.dumps(lang)}); localStorage.setItem('wattflow_data_v2', {json.dumps(json.dumps(seed))});"
+                    )
+                    page = ctx.new_page()
+                    page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+                    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+                    page.goto(f"{BASE_URL}/today?day=w1-d1", wait_until="networkidle")
+                    page.locator("h1:visible").first.wait_for()
+
+                    # Switch to Kolie Moore (53m > 45m weekday cap)
+                    km_btn = page.get_by_role("button", name="Kolie Moore")
+                    km_btn.click()
+                    page.wait_for_timeout(150)
+
+                    page_text = page.locator("main").inner_text()
+                    assert "Kolie Moore" in page_text, f"[{lang}] Kolie Moore workout title missing"
+                    assert "53" in page_text and "45" in page_text, f"[{lang}] 53m vs 45m cap warning missing"
+                    check_layout_and_targets(page, f"E2E-3 Today {lang} {vp['width']}px")
+
+                    # Expand SessionTimer and verify planned duration matches 53:00
+                    open_timer_lbl = "Bấm giờ buổi tập" if lang == "vi" else "Start Session Timer"
+                    page.locator("button", has_text=open_timer_lbl).click()
+                    page.wait_for_timeout(150)
+                    timer_text = page.locator("main").inner_text()
+                    assert "53:00" in timer_text, f"[{lang}] SessionTimer must show 53:00 for Kolie Moore"
+
+                    ctx.close()
+
+                # --- E2E-7 (M1 kJ dynamic burn & Settings sync UI) ---
+                today = today_vn()
+                measured_acts = []
+                for idx in range(5):
+                    dt = add_days(today, -idx)
+                    measured_acts.append(
+                        {
+                            "id": f"fit-e2e-{idx}",
+                            "source": "fit_file",
+                            "name": f"Measured Ride {idx}",
+                            "startTimeIso": f"{dt}T05:30:00Z",
+                            "workoutDate": dt,
+                            "isIndoor": False,
+                            "durationSec": 5400,
+                            "movingSec": 5400,
+                            "hasPowerMeter": True,
+                            "avgWatts": 210,
+                            "normalizedPower": 220,
+                            "kilojoules": 1134,
+                            "tss": 115,
+                            "tssSource": "power",
+                            "physZoneSec": {"z1": 4000, "z2": 1200, "z3": 200},
+                        }
+                    )
+
+                for lang in ["vi", "en"]:
+                    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+                    seed = seed_guest_state(lang=lang, activities=measured_acts)
+                    ctx.add_init_script(
+                        f"localStorage.setItem('wattflow_guest_mode', '1'); localStorage.setItem('wattflow_lang', {json.dumps(lang)}); localStorage.setItem('wattflow_data_v2', {json.dumps(json.dumps(seed))});"
+                    )
+                    page = ctx.new_page()
+                    page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+                    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+                    page.goto(f"{BASE_URL}/zones", wait_until="networkidle")
+                    page.wait_for_selector("#power-zones-heading")
+                    zones_text = page.locator("main").inner_text()
+                    expected_kj_marker = "5 ngày gần đây" if lang == "vi" else "5-day measured ride kJ"
+                    assert expected_kj_marker in zones_text, f"[{lang}] Measured kJ TDEE note missing"
+                    check_layout_and_targets(page, f"E2E-7 Zones {lang}")
+
+                    # Verify Progress & Settings views render cleanly with zero overflow
+                    page.goto(f"{BASE_URL}/progress", wait_until="networkidle")
+                    page.locator("h1:visible").first.wait_for()
+                    check_layout_and_targets(page, f"E2E-7 Progress {lang}")
+
+                    page.goto(f"{BASE_URL}/progress/settings", wait_until="networkidle")
+                    page.locator("#intervals-token-input:visible").wait_for()
+                    check_layout_and_targets(page, f"E2E-7 Settings {lang}")
+                    ctx.close()
+
+            finally:
+                browser.close()
+
+            assert len(console_errors) == 0, f"Console errors detected: {console_errors}"
+            assert len(page_errors) == 0, f"Page errors detected: {page_errors}"
+            print("test-e2e-playwright PASS (E2E-3 & E2E-7 across VI/EN 390px & 1280px verified)")
+    finally:
+        try:
+            os.killpg(os.getpgid(server.pid), signal.SIGTERM)
+        except Exception:
+            server.terminate()
+        server.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    run_e2e()

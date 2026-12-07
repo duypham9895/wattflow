@@ -15,7 +15,9 @@
     "test:send-email-hook": "node scripts/test-send-auth-email.mjs",
     "test:sync-emails": "node scripts/test-sync-supabase-emails.mjs",
     "test:engine": "node scripts/test-endurance-engine.mjs",
+    "test:scenarios": "node scripts/test-user-scenarios.mjs",
     "test:connectors": "node scripts/test-cloud-connectors.mjs",
+    "test:e2e": "python3 scripts/test-e2e-playwright.py",
     "audit": "node scripts/audit-ui-copy.mjs && node scripts/build-emails.mjs --check"
   },
   "dependencies": {

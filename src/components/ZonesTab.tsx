@@ -8,6 +8,7 @@ import {
   calcNutrition,
   calcPowerRange,
   calcWPerKg,
+  computeRecentDailyRideBurnKcal,
   getIndoorFolderForZone,
   POWER_ZONES,
   resolveHrZones,
@@ -80,6 +81,16 @@ export function ZonesTab() {
       .reduce((sum, d) => sum + d.durationMin, 0);
   }, [weeks]);
 
+  const measuredBurn = useMemo(
+    () =>
+      computeRecentDailyRideBurnKcal({
+        activities: data.activities,
+        logs: data.logs,
+        todayIso: getTodayVN(),
+      }),
+    [data.activities, data.logs],
+  );
+
   const nutrition = calcNutrition({
     weightKg: currentWeightKg,
     heightCm: data.profile.heightCm,
@@ -92,6 +103,9 @@ export function ZonesTab() {
     neatLevel: data.profile.neatLevel,
     weeklyRideMinutes,
     ftpWatts: latestFtp,
+    actualAvgDailyRideKcal: measuredBurn.avgDailyKcal,
+    rideBurnSource: measuredBurn.source,
+    measuredRideDays: measuredBurn.sampleDays,
   });
 
   const handleFtpSubmit = (e: FormEvent) => {
@@ -764,6 +778,11 @@ export function ZonesTab() {
                 .replace('{neat}', nutrition.nonExerciseTdee.toLocaleString(locale))
                 .replace('{ride}', nutrition.avgDailyRideKcal.toLocaleString(locale))}
             </p>
+            {nutrition.rideBurnSource !== 'estimated' && nutrition.measuredRideDays > 0 && (
+              <p className="tabular-nums mt-0.5 text-[13px] font-medium text-[var(--outdoor-text)]">
+                {t.zones.tdeeMeasuredBadge.replace('{days}', String(nutrition.measuredRideDays))}
+              </p>
+            )}
           </div>
 
           <div className="min-w-0 border-r border-t border-[var(--rule)] py-4 pr-3">
