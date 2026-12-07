@@ -26,22 +26,22 @@
 
 ### 4.1 Cấp Chu kỳ (nếu là giáo án nhiều tuần)
 - **Độ dài & tỷ lệ Load:Deload:** Áp dụng xuyên suốt mọi chu kỳ 4–16 tuần (`3:1` hoặc `2:1`). Tuần Deload có ít buổi nặng và thời lượng ngắn hơn nên động cơ tự hạ nhẹ lượng tinh bột và calo ngày đạp theo khối lượng thực tế mà không cần giảm trần đạm.
-- **Phân bổ cường độ (TID) & điều phối thâm hụt theo 4 bậc nhiên liệu (`DayFuelTier`):**
-  - `rest` (Ngày nghỉ): giữ `115%` mức thâm hụt nền của chu kỳ Cut (trần `-600 kcal`, vẫn bị khoá bởi sàn `EA >= 30 kcal/kg FFM/ngày`); không cộng thặng dư ở chu kỳ Performance.
-  - `easy_z2` (Đạp nhẹ Z2 / Phục hồi / Deload): giữ `100%` mức thâm hụt nền ở chu kỳ Cut (`+100 kcal` ở Performance, `0` ở Maintenance/Endurance).
-  - `key_intensity` (`Sweet Spot`, `Threshold`, `VO2max`, `Tempo`, `FTP/LTHR/Talk Test`): giảm một nửa mức thâm hụt (`50%` ở Cut, `+200 kcal` ở Performance) và bù phần năng lượng tiêu hao của buổi đạp bằng tinh bột.
-  - `long_ride` (Đường dài `>= 75–90 phút` hoặc `Gran Fondo`): hạ thâm hụt xuống `25%` nền và chặn tối đa `-150 kcal` ở Cut (`+250 kcal` ở Performance) để chặn đứng hố năng lượng cấp trong ngày.
-- **Tốc độ tăng tải / giảm cân khuyến nghị:** Tốc độ giảm cân tối đa `<= 0,7%` trọng lượng cơ thể/tuần (Garthe et al. 2011), sàn đạm `1,8–2,1 g/kg` trọng lượng tham chiếu khi Cut hoặc từ `40` tuổi trở lên (`1,6–1,9 g/kg` khi duy trì/hiệu năng), sàn chất béo tối thiểu `>= 0,7 g/kg` và `>= 20%` năng lượng nền để bảo vệ nội tiết tố (Thomas et al. 2016).
+- **Phân bổ cường độ (TID) & điều phối thâm hụt theo 4 bậc nhiên liệu (`FuelingDayTier`):**
+  - `rest` (Ngày nghỉ): giữ `115%` mức thâm hụt nền của chu kỳ Cut (trần `-600 kcal`, vẫn bị khoá bởi sàn `EA >= 30 kcal/kg FFM/ngày`); không cộng thặng dư ở chu kỳ Performance. Nếu ngày nghỉ phát sinh buổi đạp thực tế (`actualDayRideKcal > 0`), bậc nhiên liệu tự nâng theo mức tiêu hao thực (`easy_z2` / `key_intensity` / `long_ride`) để năng lượng bổ sung ưu tiên nạp tinh bột thay vì tràn sang chất béo.
+  - `easy_z2` (Đạp nhẹ Z2 / Phục hồi / Deload): giữ `100%` mức thâm hụt nền ở chu kỳ Cut (`0 kcal` ở Performance, Maintenance và Endurance).
+  - `key_intensity` (`Sweet Spot`, `Threshold`, `VO2max`, `Tempo`, `FTP/LTHR/Talk Test`): hạ thâm hụt xuống còn `35%` nền ở chu kỳ Cut (`+150 kcal` ở Performance) và bù năng lượng buổi đạp bằng tinh bột.
+  - `long_ride` (Đường dài `>= 90 phút`, hoặc `>= 75 phút` với `outdoor_sat_long`/`gran_fondo_sat` ngoài tuần Deload): giữ `0%` thâm hụt ở chu kỳ Cut (`+150 kcal` ở Performance) để chặn đứng hố năng lượng cấp trong ngày; với buổi đốt rất lớn (`> 1.000 kcal`), trần tinh bột mở rộng linh hoạt lên tối đa `12 g/kg` theo ACSM 2016.
+- **Tốc độ tăng tải / giảm cân khuyến nghị:** Tốc độ giảm cân tối đa `<= 0,7%` trọng lượng cơ thể/tuần (Garthe et al. 2011), sàn đạm `1,8–2,1 g/kg` trọng lượng tham chiếu khi Cut hoặc từ `40` tuổi trở lên (`1,6–1,9 g/kg` khi duy trì/hiệu năng), sàn chất béo bảo vệ tối thiểu `>= 20%` năng lượng nền (tới `0,75 g/kg` nam / `0,8 g/kg` nữ nhưng không vượt `32%` ngân sách calo ngày cắt sâu để không bóp tinh bột; Thomas et al. 2016).
 
 ### 4.2 Cấp Buổi tập (Structured Workout Blocks & Fueling Matrix)
-Bảng ánh xạ 4 bậc nhiên liệu ngày (`DayFuelTier`) áp dụng lên cấu trúc buổi tập mẫu của WattFlow (ví dụ rider nam `74 kg`, `173 cm`, `32 tuổi`, `NEAT vừa 1,32`, `FTP 220 W`, chu kỳ Cut `-495 kcal/ngày` nền so với Performance `+150 kcal`):
+Bảng ánh xạ 4 bậc nhiên liệu ngày (`FuelingDayTier`) áp dụng lên cấu trúc buổi tập mẫu của WattFlow (ví dụ rider nam `74 kg`, `173 cm`, `32 tuổi`, `NEAT vừa 1,32`, `FTP 220 W`, chu kỳ Cut `-550 kcal/ngày` nền so với Performance `+150 kcal`):
 
 | # | Pha / Bậc ngày | Thời lượng | Power (`%FTP`) | HR (`%LTHR` / `%MaxHR`) | RPE (1–10) | Cadence (rpm) | Coaching Cue (ngắn, thực chiến) |
 |---|---|---|---|---|---|---|---|
-| 1 | `rest` (Ngày nghỉ) | 0p đạp (15p giãn cơ) | 0% | Nghỉ | 1–2 | 0 | Cut: `2,5–3,0 g/kg` carb, đạm `1,9 g/kg`, béo `~28%`; ăn đủ rau và ngủ sớm |
-| 2 | `easy_z2` (Z2 / Phục hồi) | 45–60p | 56–75% | Z1–Z2 | 3–5 | 85–95 | Cut: `3,5–4,5 g/kg` carb (Perf: `5,0–5,5 g/kg`); ăn nhẹ trước đạp nếu sáng sớm đói |
-| 3 | `key_intensity` (SS / Z4 / Z5 / Test) | 45–60p | 88–120% | Z3–Z5 | 7–9 | 85–95 | Cut: `4,8–5,5 g/kg` carb (Perf: `6,0–7,0 g/kg`); nạp 25–35g carb trước 30p và phục hồi ngay sau buổi |
-| 4 | `long_ride` (Long Ride / Gran Fondo) | 90–180p | 56–85% | Z2–Z3 | 4–6 | 85–92 | Cut: `6,0–7,5 g/kg` carb (Perf: `7,5–9,0 g/kg`); ăn sáng đủ tinh bột, không ép nhịn đói trên yên |
+| 1 | `rest` (Ngày nghỉ) | 0p đạp (15p giãn cơ) | 0% | Nghỉ | 1–2 | 0 | Cut: `2,2–2,3 g/kg` carb (`161–169 g`), đạm `1,9 g/kg`, béo `>= 20%` nền; ăn đủ rau và ngủ sớm |
+| 2 | `easy_z2` (Z2 / Phục hồi) | 45–60p | 56–75% | Z1–Z2 | 3–5 | 85–95 | Cut: `3,5–4,8 g/kg` carb; ăn nhẹ trước đạp nếu sáng sớm đói |
+| 3 | `key_intensity` (SS / Z4 / Z5 / Test) | 45–60p | 88–120% | Z3–Z5 | 7–9 | 85–95 | Cut: `4,5–6,5 g/kg` carb; nạp 25–35g carb trước 30p và phục hồi ngay sau buổi |
+| 4 | `long_ride` (Long Ride / Gran Fondo) | 90–180p | 56–85% | Z2–Z3 | 4–6 | 85–92 | Cut: `5,5–8,2 g/kg` carb (mở tới `12 g/kg` nếu đốt `> 1.000 kcal`); ăn sáng đủ tinh bột, không ép nhịn đói trên yên |
 
 ### 4.3 Thang Tiến triển Theo Tuần (Progression Ladder)
 Tiến triển áp dụng dinh dưỡng chu kỳ hoá qua 3 mức từ tuần 1 đến tuần 12:
@@ -54,7 +54,7 @@ Tiến triển áp dụng dinh dưỡng chu kỳ hoá qua 3 mức từ tuần 1 
 
 ### 4.4 Quy đổi đủ 3 tầng cảm biến WattFlow
 - **Power:** Ưu tiên tính công cơ học trực tiếp từ `plannedBlocks` và `effectiveFtp` (`1 kJ ≈ 1 kcal` ở hiệu suất cơ học `~23,9%`), nhờ đó ngày Indoor có `indoorFtp` riêng vẫn ra đúng lượng calo đốt của trainer.
-- **HR:** Khi chưa có FTP (`ftpWatts === null`), ước tính năng lượng tiêu hao theo cân nặng và bậc cường độ (`0,095 kcal/kg/phút` cho `easy_z2`, `0,125` cho `key_intensity`, `0,105` cho `long_ride`), kết hợp đồng bộ đủ 4 bậc nhiên liệu ngày.
+- **HR:** Khi chưa có FTP (`ftpWatts === null`), ước tính năng lượng tiêu hao theo công thức cân nặng theo vùng chính `weightKg × 0,105 × (ZONE_IF_MULT[zone] / 0,68) × phút` (`~0,100 kcal/kg/phút` cho `Z2`, `0,120` cho `Z3`, `0,133` cho `SS`, `0,142` cho `Z4`, `0,130` cho `Z5`), đồng bộ đủ 4 bậc nhiên liệu ngày.
 - **RPE / Talk Test:** Dùng cùng mô hình quy đổi theo cân nặng và loại buổi (`archetype` + `durationMin`), nên rider không gắn bất kỳ cảm biến nào vẫn nhận đủ mục tiêu Calo, Tinh bột, Đạm, Chất béo và cảnh báo RED-S trên `TodayTab` và `ZonesTab`.
 
 ## 5. Luật Thích ứng Đời thực (Real-World Adaptation)
@@ -114,15 +114,15 @@ Tiến triển áp dụng dinh dưỡng chu kỳ hoá qua 3 mức từ tuần 1 
 - **Phạm vi PR hôm nay (chọn đúng 1 lát cắt giá trị cao nhất):** Nâng cấp động cơ dinh dưỡng chu kỳ hoá D08 ngay trên nền M3 (PR #57): chuyển sàn chống RED-S sang khối nạc Boer (1984) `>= 30 kcal/kg FFM/ngày`, tính kJ thực tế theo `plannedBlocks` và `actualDayRideKcal` (kẹp trần `6.000 kcal`, bảo vệ cả buổi đạp phát sinh ngày nghỉ), sửa phân loại `90p Long Ride` / `Tempo` / `Deload`, neo ma trận `ZonesTab` theo tuần tập chuẩn không test FTP, và hiện rõ `rideKcal` + `EA` trên `TodayTab`/`ZonesTab`.
 - **Thay đổi Data / Logic:**
   - Trong `src/utils/physiology.ts` (bảo toàn 100% chữ ký hiện có của `calcNutrition()`, `calcDayFueling()`, `estimateDayRideKcal()`, `classifyDayFuelingTier()`):
-    - Bổ sung `estimateLeanBodyMassKg(weightKg, heightCm, gender)` (Boer 1984, kẹp `[58%, 90%]`) và kiểu `EnergyAvailabilityStatus = 'optimal' | 'caution' | 'protected'`.
-    - Mở rộng `DayFuelingPlan` thêm `estimatedFfmKg`, `estimatedEaKcalPerKgFfm`, `eaStatus`; nâng cấp `calcDayFueling()` nhận thêm `heightCm?` và `actualDayRideKcal?` (kẹp `6.000 kcal`), dùng sàn `Math.max(sexFloor, Math.round(30 * ffm))`, kẹp trần thâm hụt ngày nghỉ `-600 kcal`, và sàn chất béo `>= 0,75/0,8 g/kg` kèm `>= 20%` năng lượng nền.
-    - Nâng cấp `estimateDayRideKcal()` ưu tiên tính `1 kJ ≈ 1 kcal` trực tiếp từ `plannedBlocks` + `ftpWatts` (vẫn giữ fallback `MET` cân nặng cho `hr`/`rpe`).
+    - Bổ sung `estimateLeanBodyMassKg(weightKg, heightCm, gender)` (Boer 1984, chặn đầu vào không hữu hạn và kẹp `[42% nữ / 48% nam, 90%]` để không phồng FFM ở nhóm béo phì độ II–III) và kiểu `EnergyAvailabilityStatus = 'optimal' | 'caution' | 'protected'`.
+    - Mở rộng `DayFuelingPlan` thêm `estimatedFfmKg`, `estimatedEaKcalPerKgFfm`, `eaStatus`; nâng cấp `calcDayFueling()` nhận thêm `heightCm?` và `actualDayRideKcal?` (kẹp `6.000 kcal`, tự nâng dải carb khi ngày nghỉ phát sinh buổi đạp thực tế và mở trần carb tới `12 g/kg` khi đốt `> 1.000 kcal`), dùng sàn `Math.max(sexFloor, Math.round(30 * ffm))`, kẹp trần thâm hụt ngày nghỉ `-600 kcal`, không ép `minCarbG` vượt ngân sách calo, và giữ sàn chất béo `>= 20%` năng lượng nền (tới `0,75/0,8 g/kg`, kẹp trần `<= 32%` ngân sách ngày cắt sâu).
+    - Nâng cấp `estimateDayRideKcal()` ưu tiên tính `1 kJ ≈ 1 kcal` trực tiếp từ `plannedBlocks` + `ftpWatts` (vẫn giữ fallback cân nặng theo vùng cho `hr`/`rpe`).
     - Sửa `classifyDayFuelingTier()` tách `long_ride` từ `>= 90p` (hoặc `>= 75p` cho `outdoor_sat_long`/`gran_fondo_sat`, trừ tuần `isDeload`) và đưa `outdoor_thu_tempo`, `indoor_tempo_equiv`, `plannedIf >= 0,78` vào `key_intensity`.
-    - Cho `calcNutrition()` nhận `referenceWeekDays?` (tự loại bài `isFtpTest` khỏi trung bình `key_intensity` để không lệch do bài Ramp 30p).
+    - Cho `calcNutrition()` nhận `referenceWeekDays?` tính kJ trực tiếp qua `plannedBlocks` từng ngày khớp bậc (tự loại bài `isFtpTest` và `quick_30m` khỏi `key_intensity`, đồng thời giữ thứ tự đơn điệu `easy_z2 < key_intensity < long_ride` ngay cả dưới trần thời lượng chặt).
 - **Thay đổi UI / UX (Mobile-first):**
-  - Trên `TodayTab.tsx` (giữ nguyên `data-testid="today-fueling-strip"` và khối nạp trên yên/nhiệt độ của PR #57): truyền `plannedBlocks`, `heightCm` và `actualDayRideKcal` (`windowDays: 1` theo `selectedDay.date`), hiện dòng đốt calo buổi đạp dưới tổng `kcal`, chuẩn hoá dấu thập phân `g/kg` theo locale, hiện cảnh báo `EA` thận trọng (`< 35 kcal/kg nạc`) và sàn RED-S `>= 30 kcal/kg FFM`.
+  - Trên `TodayTab.tsx` (giữ nguyên `data-testid="today-fueling-strip"` và khối nạp trên yên/nhiệt độ của PR #57): truyền `plannedBlocks`, `heightCm` và `actualDayRideKcal` (`windowDays: 1` theo `selectedDay.date`), hiện tiêu đề 2 dòng kèm calo đốt buổi đạp, chuẩn hoá dấu thập phân `g/kg` theo locale, hiện cảnh báo `EA` thận trọng (`< 35 kcal/kg nạc`) và sàn RED-S `>= 30 kcal/kg FFM`.
   - Trên `ZonesTab.tsx` (giữ nguyên `data-testid="zones-periodized-tiers"`): chọn tuần tham chiếu `!isDeload && !hasFtpTest`, hiện `rideKcal` từng bậc cùng thông báo sàn RED-S khi kích hoạt.
-- **Copy song ngữ (`VI | EN`):** Tuân thủ chặt `anti-ai-writing` (`A1–A5`) và `scripts/audit-ui-copy.mjs`: không em-dash (`—`), không `việc`/`sự`/`quá trình`, không từ sáo AI.
+- **Copy song ngữ (`VI | EN`):** Tuân thủ chặt `anti-ai-writing` (`A1–A5`) và `scripts/audit-ui-copy.mjs`: không gạch ngang dài, không danh hoá tiếng Việt và không từ sáo AI.
 - **Tương thích ngược & Migration:** Không đổi schema lưu trữ `wattflow_data_v2` và không cần migration SQL cho `supabase/schema.sql`; toàn bộ tham số mới đều tuỳ chọn nên không phá bất kỳ caller hay test M3 nào.
 
 ## 12. Tiêu chí Nghiệm thu & Coaching Sanity Check

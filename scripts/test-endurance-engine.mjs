@@ -406,15 +406,17 @@ try {
   const femaleFfm = mod.estimateLeanBodyMassKg(56, 162, 'female');
   assert.ok(maleFfm >= 54 && maleFfm <= 60, `Expected realistic male FFM, got ${maleFfm}`);
   assert.ok(femaleFfm >= 40 && femaleFfm <= 46, `Expected realistic female FFM, got ${femaleFfm}`);
-  // Extreme anthropometric Boer clamping ([58%, 90%] of weight)
+  // Extreme anthropometric Boer clamping ([42%/48%, 90%] of weight) + non-finite NaN safety
   const tallLightFemaleFfm = mod.estimateLeanBodyMassKg(42, 180, 'female');
   assert.ok(
-    tallLightFemaleFfm <= Number((42 * 0.9).toFixed(1)) && tallLightFemaleFfm >= Number((42 * 0.58).toFixed(1)),
+    tallLightFemaleFfm <= Number((42 * 0.9).toFixed(1)) && tallLightFemaleFfm >= Number((42 * 0.42).toFixed(1)),
   );
   const heavyMaleFfm = mod.estimateLeanBodyMassKg(110, 170, 'male');
   assert.ok(
-    heavyMaleFfm >= Number((110 * 0.58).toFixed(1)) && heavyMaleFfm <= Number((110 * 0.9).toFixed(1)),
+    heavyMaleFfm >= Number((110 * 0.48).toFixed(1)) && heavyMaleFfm <= Number((110 * 0.9).toFixed(1)),
   );
+  const nanGuardFfm = mod.estimateLeanBodyMassKg(Number.NaN, Number.NaN, 'male');
+  assert.ok(Number.isFinite(nanGuardFfm) && nanGuardFfm > 40, `Expected finite FFM fallback on NaN, got ${nanGuardFfm}`);
 
   // Tier classification edge cases
   assert.equal(mod.classifyDayFuelingTier({ type: 'rest', archetype: 'rest_wed', durationMin: 15, powerZones: [] }), 'rest');
@@ -510,6 +512,26 @@ try {
   });
   assert.equal(restUnscheduledRide.rideKcal, 900);
   assert.ok(restUnscheduledRide.estimatedEaKcalPerKgFfm >= 30.0);
+  // Unscheduled 900 kJ ride must promote carb band so exercise calories fuel glycogen rather than spilling into fat
+  assert.ok(
+    restUnscheduledRide.carbsG >= 450 && restUnscheduledRide.fatG <= 75,
+    `Expected unscheduled 900 kJ rest ride to prioritize carbs (${restUnscheduledRide.carbsG}g) over fat (${restUnscheduledRide.fatG}g)`,
+  );
+
+  // Heavy 2,500 kcal Gran Fondo expands carb ceiling up to ACSM 12 g/kg instead of spilling into excessive fat
+  const epicFondo = mod.calcDayFueling({
+    nutrition: baseCutNut,
+    weightKg: 74,
+    heightCm: 173,
+    gender: 'male',
+    tier: 'long_ride',
+    rideKcal: 2500,
+    isCut: false,
+  });
+  assert.ok(
+    epicFondo.carbsG >= 750 && epicFondo.fatG <= 95,
+    `Expected 2,500 kcal Gran Fondo to fuel primarily carbs (${epicFondo.carbsG}g) and moderate fat (${epicFondo.fatG}g)`,
+  );
 
   const corruptSpikeDay = mod.calcDayFueling({
     nutrition: baseCutNut,
@@ -522,6 +544,67 @@ try {
     isCut: true,
   });
   assert.equal(corruptSpikeDay.rideKcal, 6000);
+  assert.ok(corruptSpikeDay.carbsG >= 800, 'Clamped high burn must maximize ACSM carb replenishment');
+
+  // Tight weekday/weekend caps & quick_30m rain overrides must never invert 4-tier hierarchy
+  const tightCapProfile = { ...profile, weekdayCapMin: 35, weekendCapMin: 60 };
+  const tightCycle = mod.createCycleRecord({
+    id: 'tight-cap',
+    type: 'endurance_build_12w',
+    startDate: '2026-12-07',
+    startWeightKg: 74,
+    targetWeightKg: 74,
+  });
+  const tightWeeks = mod.generateCycle(tightCapProfile, tightCycle, '2026-12-07');
+  const tightNut = mod.calcNutrition({
+    weightKg: 74,
+    heightCm: 173,
+    birthYear: 1994,
+    gender: 'male',
+    cycleType: 'endurance_build_12w',
+    targetWeightKg: 74,
+    totalWeeks: 12,
+    startWeightKg: 74,
+    neatLevel: 'moderate',
+    weeklyRideMinutes: 240,
+    ftpWatts: 220,
+    referenceWeekDays: tightWeeks[1].days,
+  });
+  assert.ok(
+    tightNut.dailyTiers.rest.targetKcal < tightNut.dailyTiers.easy_z2.targetKcal &&
+      tightNut.dailyTiers.easy_z2.targetKcal < tightNut.dailyTiers.key_intensity.targetKcal &&
+      tightNut.dailyTiers.key_intensity.targetKcal < tightNut.dailyTiers.long_ride.targetKcal,
+    'Tight weekday/weekend cap week must preserve strict 4-tier calorie monotonicity',
+  );
+
+  const highVolCapProfile = { ...profile, baselineVolume: 'high', weekdayCapMin: 85, weekendCapMin: 90 };
+  const highVolCycle = mod.createCycleRecord({
+    id: 'high-vol-cap',
+    type: 'performance_12w',
+    startDate: '2026-12-07',
+    startWeightKg: 74,
+    targetWeightKg: 74,
+  });
+  const highVolWeeks = mod.generateCycle(highVolCapProfile, highVolCycle, '2026-12-07');
+  const highVolNut = mod.calcNutrition({
+    weightKg: 74,
+    heightCm: 173,
+    birthYear: 1994,
+    gender: 'male',
+    cycleType: 'performance_12w',
+    targetWeightKg: 74,
+    totalWeeks: 12,
+    startWeightKg: 74,
+    neatLevel: 'moderate',
+    weeklyRideMinutes: 420,
+    ftpWatts: 220,
+    referenceWeekDays: highVolWeeks[1].days,
+  });
+  assert.ok(
+    highVolNut.dailyTiers.easy_z2.targetKcal < highVolNut.dailyTiers.key_intensity.targetKcal &&
+      highVolNut.dailyTiers.key_intensity.targetKcal < highVolNut.dailyTiers.long_ride.targetKcal,
+    'High-volume 85m/90m cap week must preserve key_intensity < long_ride',
+  );
 
   // RPE / HR fallback (ftpWatts === null) remains strictly monotonic and NaN-free
   const rpeNut = mod.calcNutrition({
