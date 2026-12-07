@@ -221,6 +221,9 @@ export interface TranslationSchema {
     dailyFuelFatLabel: string;
     dailyFuelProtectedNote: string;
     dailyFuelRedsNote: string;
+    dailyFuelEaCautionNote: string;
+    dailyFuelRideBurn: string;
+    dailyFuelRestTag: string;
     onBikeFuelHeading: string;
     onBikeCarbsLabel: string;
     onBikeFluidLabel: string;
@@ -924,7 +927,10 @@ export const vi: TranslationSchema = {
     dailyFuelProteinLabel: 'Đạm',
     dailyFuelFatLabel: 'Béo',
     dailyFuelProtectedNote: 'Giữ cao tinh bột cho buổi nặng hoặc đường dài để không hụt lực.',
-    dailyFuelRedsNote: 'Đã giữ mức calo an toàn để tránh tụt năng lượng RED-S.',
+    dailyFuelRedsNote: 'Sàn an toàn chống RED-S (≥ 30 kcal/kg khối nạc) đã tự giữ calo để bảo vệ hồi phục và nội tiết.',
+    dailyFuelEaCautionNote: 'Vùng giảm cân thận trọng (EA ~{ea} kcal/kg nạc): ngủ đủ giấc và không bỏ tinh bột quanh buổi tập.',
+    dailyFuelRideBurn: 'Đạp ~{kcal} kcal',
+    dailyFuelRestTag: 'Nghỉ đạp',
     onBikeFuelHeading: 'Nạp trên yên & Bù nước',
     onBikeCarbsLabel: 'Tinh bột',
     onBikeFluidLabel: 'Nước uống',

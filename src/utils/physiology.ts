@@ -12,6 +12,7 @@ import type {
   PowerZoneId,
   RideActivity,
   RideMode,
+  WorkoutBlock,
   WorkoutLog,
   WorkoutType,
 } from '../types/wattflow';
@@ -458,7 +459,11 @@ export interface NutritionInput {
   actualAvgDailyRideKcal?: number | null;
   rideBurnSource?: RideBurnSource;
   measuredRideDays?: number;
+  /** Optional non-deload, non-FTP-test training week days to anchor periodized tier durations */
+  referenceWeekDays?: PlannedDay[];
 }
+
+export type EnergyAvailabilityStatus = 'optimal' | 'caution' | 'protected';
 
 export interface DayFuelingPlan {
   tier: FuelingDayTier;
@@ -468,6 +473,9 @@ export interface DayFuelingPlan {
   carbsPerKg: number;
   proteinG: number;
   fatG: number;
+  estimatedFfmKg: number;
+  estimatedEaKcalPerKgFfm: number;
+  eaStatus: EnergyAvailabilityStatus;
   deficitProtected: boolean;
   redsFloorApplied: boolean;
 }
@@ -529,11 +537,43 @@ export function resolvePrimaryPowerZone(
   return 'Z2';
 }
 
+const MAX_MEASURED_SINGLE_DAY_RIDE_KCAL = 6000;
+
+/**
+ * Anthropometric Lean Body Mass / Fat-Free Mass estimate (Boer 1984, PMID 6496691),
+ * guarded against non-finite inputs and bounded to [42%/48%, 90%] of body mass
+ * so Class II-III obesity profiles are not artificially inflated above TDEE.
+ */
+export function estimateLeanBodyMassKg(
+  weightKg: number,
+  heightCm: number,
+  gender: Gender,
+): number {
+  const safeWeight = Number.isFinite(weightKg) ? Math.max(35, weightKg) : 70;
+  const safeHeight = Number.isFinite(heightCm)
+    ? Math.max(130, Math.min(220, heightCm))
+    : gender === 'male'
+      ? 173
+      : 162;
+  const raw =
+    gender === 'male'
+      ? 0.407 * safeWeight + 0.267 * safeHeight - 19.2
+      : 0.252 * safeWeight + 0.473 * safeHeight - 48.3;
+  const minFraction = gender === 'female' ? 0.42 : 0.48;
+  const clamped = Math.max(
+    safeWeight * minFraction,
+    Math.min(safeWeight * 0.9, raw),
+  );
+  return Number(clamped.toFixed(1));
+}
+
 export function classifyDayFuelingTier(
   day: Pick<PlannedDay, 'type' | 'durationMin'> & {
     powerZones?: PowerZoneId[];
     archetype?: PlannedDay['archetype'];
     isFtpTest?: boolean;
+    isDeload?: boolean;
+    plannedIf?: number;
     primaryZone?: PowerZoneId;
     isKeyWorkout?: boolean;
   },
@@ -541,7 +581,12 @@ export function classifyDayFuelingTier(
   if (day.type === 'rest' || day.durationMin <= 0) {
     return 'rest';
   }
-  if (day.durationMin >= 110) {
+  const isLongArchetype =
+    day.archetype === 'outdoor_sat_long' || day.archetype === 'gran_fondo_sat';
+  if (
+    !day.isDeload &&
+    (day.durationMin >= 90 || (isLongArchetype && day.durationMin >= 75))
+  ) {
     return 'long_ride';
   }
   const zone = day.primaryZone ?? resolvePrimaryPowerZone(day.powerZones ?? []);
@@ -553,7 +598,10 @@ export function classifyDayFuelingTier(
       zone === 'Z5' ||
       zone === 'Z6' ||
       zone === 'Z7' ||
-      day.archetype === 'quick_30m_hiit');
+      day.archetype === 'quick_30m_hiit' ||
+      day.archetype === 'outdoor_thu_tempo' ||
+      day.archetype === 'indoor_tempo_equiv' ||
+      (typeof day.plannedIf === 'number' && day.plannedIf >= 0.78));
   return isKey ? 'key_intensity' : 'easy_z2';
 }
 
@@ -562,12 +610,27 @@ export function estimateDayRideKcal(params: {
   primaryZone: PowerZoneId;
   ftpWatts: number | null;
   weightKg: number;
+  plannedBlocks?: WorkoutBlock[];
 }): number {
   const dur = Math.max(0, params.durationMin);
   if (dur <= 0) return 0;
+  const hasFtp =
+    params.ftpWatts !== null &&
+    Number.isFinite(params.ftpWatts) &&
+    params.ftpWatts >= 60;
+  if (hasFtp && params.plannedBlocks && params.plannedBlocks.length > 0) {
+    // 1 kJ mechanical work ≈ 1 kcal metabolic burn at ~23.9% cycling gross efficiency
+    const totalKj = params.plannedBlocks.reduce((sum, block) => {
+      const avgPct = (block.powerPctLow + block.powerPctHigh) / 200;
+      return sum + (block.durationSec * params.ftpWatts! * avgPct) / 1000;
+    }, 0);
+    if (totalKj > 0) {
+      return Math.round(totalKj);
+    }
+  }
   const ifMult = ZONE_IF_MULT[params.primaryZone] ?? 0.65;
-  if (params.ftpWatts && params.ftpWatts >= 60) {
-    return Math.round((params.ftpWatts * ifMult * 3.6 * dur) / 60);
+  if (hasFtp) {
+    return Math.round((params.ftpWatts! * ifMult * 3.6 * dur) / 60);
   }
   return Math.round(Math.max(35, params.weightKg) * 0.105 * (ifMult / 0.68) * dur);
 }
@@ -595,31 +658,62 @@ export function calcDayFueling(params: {
     proteinMidG?: number;
   };
   weightKg: number;
+  heightCm?: number;
   gender: Gender;
   tier: FuelingDayTier;
   rideKcal: number;
+  actualDayRideKcal?: number | null;
   isCut: boolean;
 }): DayFuelingPlan {
-  const weight = Math.max(35, params.weightKg);
-  const rideKcal = Math.max(0, Math.round(params.rideKcal));
+  const weight = Number.isFinite(params.weightKg) ? Math.max(35, params.weightKg) : 70;
+  const heightCm =
+    typeof params.heightCm === 'number' && Number.isFinite(params.heightCm)
+      ? params.heightCm
+      : params.gender === 'male'
+        ? 173
+        : 162;
+  const hasMeasuredDayBurn =
+    typeof params.actualDayRideKcal === 'number' &&
+    Number.isFinite(params.actualDayRideKcal) &&
+    params.actualDayRideKcal > 0;
+  const rideKcal = hasMeasuredDayBurn
+    ? Math.min(MAX_MEASURED_SINGLE_DAY_RIDE_KCAL, Math.round(params.actualDayRideKcal!))
+    : Math.max(0, Math.round(params.rideKcal));
+
+  // If a planned rest day logs a real ride (unscheduled session), promote its fueling tier
+  // so exercise calories fuel glycogen (carbs) instead of spilling into excessive dietary fat.
+  const effectiveTier: FuelingDayTier =
+    params.tier === 'rest' && rideKcal > 0
+      ? rideKcal >= 750
+        ? 'long_ride'
+        : rideKcal >= 450
+          ? 'key_intensity'
+          : 'easy_z2'
+      : params.tier;
+
   const sexFloor = params.gender === 'male' ? 1500 : 1250;
+  const estimatedFfmKg = estimateLeanBodyMassKg(weight, heightCm, params.gender);
+  // Clinical RED-S / Low Energy Availability threshold: >= 30 kcal/kg FFM/day (Loucks 2011; Mountjoy 2023)
   const redsAvailabilityFloor = Math.max(
     sexFloor,
-    Math.round(weight * (params.gender === 'female' ? 28 : 26)),
+    Math.round(30 * estimatedFfmKg),
   );
 
   let dayDelta = 0;
   if (params.isCut) {
-    if (params.tier === 'rest') {
-      dayDelta = Math.round(params.nutrition.deltaCalories * 1.15);
-    } else if (params.tier === 'easy_z2') {
+    if (effectiveTier === 'rest') {
+      dayDelta = -Math.min(
+        600,
+        Math.round(Math.abs(params.nutrition.deltaCalories) * 1.15),
+      );
+    } else if (effectiveTier === 'easy_z2') {
       dayDelta = params.nutrition.deltaCalories;
-    } else if (params.tier === 'key_intensity') {
+    } else if (effectiveTier === 'key_intensity') {
       dayDelta = Math.round(params.nutrition.deltaCalories * 0.35);
     } else {
       dayDelta = 0;
     }
-  } else if (params.tier === 'key_intensity' || params.tier === 'long_ride') {
+  } else if (effectiveTier === 'key_intensity' || effectiveTier === 'long_ride') {
     dayDelta = Math.max(0, params.nutrition.deltaCalories);
   }
 
@@ -632,15 +726,29 @@ export function calcDayFueling(params: {
     typeof params.nutrition.proteinMidG === 'number' && params.nutrition.proteinMidG > 0
       ? Math.round(params.nutrition.proteinMidG)
       : parseProteinMidG(params.nutrition.proteinLabel, weight, params.isCut);
-  const minFatG = Math.round(weight * (params.gender === 'female' ? 0.8 : 0.75));
+  // Protect hormonal & fat-soluble vitamin floor (>= 20% baseline TDEE, up to 0.75/0.8 g/kg without exceeding 32% of a tight cut budget)
+  const rawWeightFatFloor = Math.round(
+    weight * (params.gender === 'female' ? 0.8 : 0.75),
+  );
+  const minFatG = Math.max(
+    Math.round((params.nutrition.nonExerciseTdee * 0.2) / 9),
+    Math.min(rawWeightFatFloor, Math.floor((budget * 0.32) / 9)),
+  );
 
-  const band = DAY_CARB_BANDS[params.tier];
+  const band = DAY_CARB_BANDS[effectiveTier];
   const minCarbG = Math.round(weight * band.minGPerKg);
-  const maxCarbG = Math.round(weight * band.maxGPerKg);
+  // Expand carb ceiling up to ACSM 12 g/kg endurance upper bound on extreme-burn days (>1,000 kcal)
+  // so heavy ride expenditure goes to carbohydrate replenishment rather than excess fat.
+  const extraCarbGPerKg =
+    rideKcal > 1000 ? (rideKcal - 1000) / (weight * 4) : 0;
+  const dynamicMaxGPerKg = Math.min(12, band.maxGPerKg + extraCarbGPerKg);
+  const maxCarbG = Math.round(weight * dynamicMaxGPerKg);
 
-  const remKcal = budget - proteinG * 4;
-  const rawCarbG = Math.round((remKcal - minFatG * 9) / 4);
-  const carbsG = Math.max(minCarbG, Math.min(maxCarbG, rawCarbG));
+  const remKcal = Math.max(0, budget - proteinG * 4);
+  const affordableCarbG = Math.max(0, Math.round((remKcal - minFatG * 9) / 4));
+  // Never force minCarbG above the energy budget (prevents phantom rest-day surpluses on overweight cuts)
+  const effectiveMinCarbG = Math.min(minCarbG, affordableCarbG);
+  const carbsG = Math.max(effectiveMinCarbG, Math.min(maxCarbG, affordableCarbG));
   const remainingForFatKcal = Math.max(0, remKcal - carbsG * 4);
   const fatG = Math.max(minFatG, Math.round(remainingForFatKcal / 9));
 
@@ -649,9 +757,17 @@ export function calcDayFueling(params: {
     proteinG * 4 + carbsG * 4 + fatG * 9,
   );
   const carbsPerKg = Number((carbsG / weight).toFixed(1));
+  const estimatedEaKcalPerKgFfm = Number(
+    ((targetKcal - rideKcal) / estimatedFfmKg).toFixed(1),
+  );
+  const eaStatus: EnergyAvailabilityStatus = redsFloorApplied
+    ? 'protected'
+    : params.isCut && estimatedEaKcalPerKgFfm < 35
+      ? 'caution'
+      : 'optimal';
   const deficitProtected =
     params.isCut &&
-    (params.tier === 'key_intensity' || params.tier === 'long_ride');
+    (effectiveTier === 'key_intensity' || effectiveTier === 'long_ride');
 
   return {
     tier: params.tier,
@@ -661,6 +777,9 @@ export function calcDayFueling(params: {
     carbsPerKg,
     proteinG,
     fatG,
+    estimatedFfmKg,
+    estimatedEaKcalPerKgFfm,
+    eaStatus,
     deficitProtected,
     redsFloorApplied,
   };
@@ -849,40 +968,65 @@ export function calcNutrition(input: NutritionInput): NutritionTargets {
     calcDayFueling({
       nutrition: baseNutrition,
       weightKg: input.weightKg,
+      heightCm: input.heightCm,
       gender: input.gender,
       tier,
       rideKcal,
       isCut,
     });
+  const resolveSampleRideKcal = (
+    tier: FuelingDayTier,
+    fallbackMin: number,
+    fallbackZone: PowerZoneId,
+  ): number => {
+    const fallbackKcal = estimateDayRideKcal({
+      durationMin: fallbackMin,
+      primaryZone: fallbackZone,
+      ftpWatts: input.ftpWatts,
+      weightKg: input.weightKg,
+    });
+    if (!input.referenceWeekDays || input.referenceWeekDays.length === 0) {
+      return fallbackKcal;
+    }
+    const matching = input.referenceWeekDays.filter(
+      (d) =>
+        classifyDayFuelingTier(d) === tier &&
+        // Exclude short threshold benchmark tests and quick_30m rain swaps from biasing normal key_intensity burn
+        !(tier === 'key_intensity' && (d.isFtpTest || d.rainMode === 'quick_30m')),
+    );
+    if (matching.length === 0) return fallbackKcal;
+    const dayBurns = matching.map((d) => {
+      const blocksSec =
+        d.plannedBlocks && d.plannedBlocks.length > 0
+          ? d.plannedBlocks.reduce((sum, b) => sum + b.durationSec, 0)
+          : 0;
+      const effMin = blocksSec > 0 ? Math.round(blocksSec / 60) : d.durationMin;
+      return estimateDayRideKcal({
+        durationMin: effMin,
+        primaryZone: resolvePrimaryPowerZone(d.powerZones),
+        ftpWatts: input.ftpWatts,
+        weightKg: input.weightKg,
+        plannedBlocks: d.plannedBlocks,
+      });
+    });
+    if (tier === 'long_ride') {
+      return Math.max(...dayBurns);
+    }
+    return Math.round(
+      dayBurns.reduce((sum, v) => sum + v, 0) / dayBurns.length,
+    );
+  };
+  const z2RideKcal = resolveSampleRideKcal('easy_z2', 55, 'Z2');
+  const rawKeyRideKcal = resolveSampleRideKcal('key_intensity', 55, 'SS');
+  const rawLongRideKcal = resolveSampleRideKcal('long_ride', 120, 'Z2');
+  // Preserve monotonic fueling hierarchy (easy_z2 < key_intensity < long_ride) even under tight weekday/weekend caps
+  const keyRideKcal = Math.max(rawKeyRideKcal, z2RideKcal + 40);
+  const longRideKcal = Math.max(rawLongRideKcal, keyRideKcal + 120);
   const dailyTiers: Record<FuelingDayTier, DayFuelingPlan> = {
     rest: tierParams('rest', 0),
-    easy_z2: tierParams(
-      'easy_z2',
-      estimateDayRideKcal({
-        durationMin: 60,
-        primaryZone: 'Z2',
-        ftpWatts: input.ftpWatts,
-        weightKg: input.weightKg,
-      }),
-    ),
-    key_intensity: tierParams(
-      'key_intensity',
-      estimateDayRideKcal({
-        durationMin: 65,
-        primaryZone: 'SS',
-        ftpWatts: input.ftpWatts,
-        weightKg: input.weightKg,
-      }),
-    ),
-    long_ride: tierParams(
-      'long_ride',
-      estimateDayRideKcal({
-        durationMin: 150,
-        primaryZone: 'Z2',
-        ftpWatts: input.ftpWatts,
-        weightKg: input.weightKg,
-      }),
-    ),
+    easy_z2: tierParams('easy_z2', z2RideKcal),
+    key_intensity: tierParams('key_intensity', keyRideKcal),
+    long_ride: tierParams('long_ride', longRideKcal),
   };
 
   return {

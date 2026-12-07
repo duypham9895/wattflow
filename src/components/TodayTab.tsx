@@ -228,6 +228,17 @@ export function TodayTab({
     blocksTotalSec > 0 ? Math.round(blocksTotalSec / 60) : selectedDay.durationMin;
   const minUnit = lang === 'vi' ? 'phút' : 'min';
 
+  const dayMeasuredBurn = useMemo(
+    () =>
+      computeRecentDailyRideBurnKcal({
+        activities: data.activities,
+        logs: data.logs,
+        todayIso: selectedDay.date,
+        windowDays: 1,
+      }),
+    [data.activities, data.logs, selectedDay.date],
+  );
+
   const dayPrimaryZone = resolvePrimaryPowerZone(selectedDay.powerZones);
   const dayFuelTier = classifyDayFuelingTier({
     ...selectedDay,
@@ -242,13 +253,16 @@ export function TodayTab({
           primaryZone: dayPrimaryZone,
           ftpWatts: effectiveFtpInfo.ftp,
           weightKg: currentWeightKg,
+          plannedBlocks: selectedDay.plannedBlocks,
         });
   const dayFuelPlan = calcDayFueling({
     nutrition: baseNutrition,
     weightKg: currentWeightKg,
+    heightCm: data.profile.heightCm,
     gender: data.profile.gender,
     tier: dayFuelTier,
     rideKcal: dayRideKcal,
+    actualDayRideKcal: dayMeasuredBurn.todayActualKcal,
     isCut: isWeightCutCycleType(activeCycle.type),
   });
   const onBikeFuel = calcOnBikeFueling({
@@ -259,6 +273,11 @@ export function TodayTab({
     dayType: selectedDay.type,
   });
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const formatOneDecimal = (val: number) =>
+    val.toLocaleString(locale, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
 
   const restDaysInWeek = currentWeek.days.filter(
     (d) => d.type === 'rest' && d.dayOfWeek !== selectedDay.dayOfWeek,
@@ -1291,16 +1310,27 @@ export function TodayTab({
 
           {/* Periodized Daily Fueling & On-Bike Hydration Strip */}
           <div className="space-y-3 border-t border-[var(--rule)] pt-3.5" data-testid="today-fueling-strip">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div className="flex items-center gap-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
                 <h3 className="text-[14px] font-bold text-[var(--text-primary)]">
                   {t.today.dailyFuelHeading}
                 </h3>
-                <span className="text-[13px] font-semibold text-[var(--indoor-text)]">
-                  {t.today.dailyFuelTierLabels[dayFuelPlan.tier]}
-                </span>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px]">
+                  <span className="font-semibold text-[var(--indoor-text)]">
+                    {t.today.dailyFuelTierLabels[dayFuelPlan.tier]}
+                  </span>
+                  <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+                  <span className="tabular-nums text-[var(--text-secondary)]">
+                    {dayFuelPlan.rideKcal > 0
+                      ? t.today.dailyFuelRideBurn.replace(
+                          '{kcal}',
+                          dayFuelPlan.rideKcal.toLocaleString(locale),
+                        )
+                      : t.today.dailyFuelRestTag}
+                  </span>
+                </p>
               </div>
-              <span className="tabular-nums text-[15px] font-bold text-[var(--accent-volt)]">
+              <span className="tabular-nums shrink-0 whitespace-nowrap text-[16px] font-bold text-[var(--accent-volt)]">
                 {dayFuelPlan.targetKcal.toLocaleString(locale)} kcal
               </span>
             </div>
@@ -1312,7 +1342,7 @@ export function TodayTab({
                   {dayFuelPlan.carbsG} g
                 </p>
                 <p className="tabular-nums text-[13px] text-[var(--text-secondary)]">
-                  {dayFuelPlan.carbsPerKg} g/kg
+                  {formatOneDecimal(dayFuelPlan.carbsPerKg)} g/kg
                 </p>
               </div>
               <div className="min-w-0 px-2.5">
@@ -1334,10 +1364,19 @@ export function TodayTab({
                 {t.today.dailyFuelProtectedNote}
               </p>
             )}
-            {dayFuelPlan.redsFloorApplied && (
+            {dayFuelPlan.redsFloorApplied ? (
               <p className="border-l-2 border-[var(--amber)] pl-3 py-0.5 text-[13px] text-[var(--amber-text)]">
                 {t.today.dailyFuelRedsNote}
               </p>
+            ) : (
+              dayFuelPlan.eaStatus === 'caution' && (
+                <p className="border-l-2 border-[var(--rule-ui)] pl-3 py-0.5 text-[13px] text-[var(--text-secondary)]">
+                  {t.today.dailyFuelEaCautionNote.replace(
+                    '{ea}',
+                    formatOneDecimal(dayFuelPlan.estimatedEaKcalPerKgFfm),
+                  )}
+                </p>
+              )
             )}
 
             {selectedDay.type !== 'rest' && (

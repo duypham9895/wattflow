@@ -192,12 +192,83 @@ try {
       'Female hormonal fat floor >= 0.8 g/kg',
     );
     assert.ok(
-      femaleNut.dailyTiers.key_intensity.targetKcal - femaleNut.dailyTiers.key_intensity.rideKcal >=
-        Math.round(54 * 28) - 20,
-      'Female Energy Availability protected near >= 28 kcal/kg total BW on key days',
+      femaleNut.dailyTiers.key_intensity.estimatedEaKcalPerKgFfm >= 30.0,
+      'Female Energy Availability must remain >= 30 kcal/kg FFM on key days',
     );
+    assert.ok(
+      femaleNut.dailyTiers.rest.estimatedEaKcalPerKgFfm >= 30.0,
+      'Female Energy Availability must remain >= 30 kcal/kg FFM on rest days',
+    );
+    // Overweight cut regression (Boer 1984 FFM vs broken total-BW 26/28 heuristic):
+    // 90kg/175cm male & 78kg/162cm female MUST remain in safe deficit on rest days rather than forced surplus
+    const overweightMaleCut = mod.calcNutrition({
+      weightKg: 90,
+      heightCm: 175,
+      birthYear: 1990,
+      gender: 'male',
+      cycleType: 'cut_12w',
+      targetWeightKg: 82,
+      totalWeeks: 12,
+      startWeightKg: 90,
+      neatLevel: 'sedentary',
+      weeklyRideMinutes: 260,
+      ftpWatts: 220,
+    });
+    assert.ok(
+      overweightMaleCut.dailyTiers.rest.targetKcal < overweightMaleCut.nonExerciseTdee,
+      '90kg male cut rest day must allow a safe deficit below non-exercise TDEE while preserving >= 30 kcal/kg FFM',
+    );
+    assert.ok(overweightMaleCut.dailyTiers.rest.estimatedEaKcalPerKgFfm >= 30.0);
+
+    const overweightFemaleCut = mod.calcNutrition({
+      weightKg: 78,
+      heightCm: 162,
+      birthYear: 1990,
+      gender: 'female',
+      cycleType: 'cut_12w',
+      targetWeightKg: 70,
+      totalWeeks: 12,
+      startWeightKg: 78,
+      neatLevel: 'sedentary',
+      weeklyRideMinutes: 240,
+      ftpWatts: 160,
+    });
+    assert.ok(
+      overweightFemaleCut.dailyTiers.rest.targetKcal < overweightFemaleCut.nonExerciseTdee,
+      '78kg female cut rest day must allow a safe deficit below non-exercise TDEE while preserving >= 30 kcal/kg FFM',
+    );
+    assert.ok(overweightFemaleCut.dailyTiers.rest.estimatedEaKcalPerKgFfm >= 30.0);
+
+    // Class II-III obesity female (120kg / 155cm, age 55): Boer FFM (~55.3kg = 46%) must not be over-clamped
+    const obeseFemaleCut = mod.calcNutrition({
+      weightKg: 120,
+      heightCm: 155,
+      birthYear: 1971,
+      gender: 'female',
+      cycleType: 'cut_12w',
+      targetWeightKg: 108,
+      totalWeeks: 12,
+      startWeightKg: 120,
+      neatLevel: 'sedentary',
+      weeklyRideMinutes: 200,
+      ftpWatts: null,
+    });
+    assert.ok(
+      obeseFemaleCut.dailyTiers.rest.estimatedFfmKg < 60,
+      `Expected unclamped Boer FFM (~55.3kg) for 120kg/155cm female, got ${obeseFemaleCut.dailyTiers.rest.estimatedFfmKg}`,
+    );
+    assert.ok(
+      obeseFemaleCut.dailyTiers.rest.targetKcal < obeseFemaleCut.nonExerciseTdee,
+      '120kg/155cm female cut rest day must allow safe deficit below non-exercise TDEE',
+    );
+    assert.ok(obeseFemaleCut.dailyTiers.rest.estimatedEaKcalPerKgFfm >= 30.0);
+
     assert.equal(
       mod.classifyDayFuelingTier({ type: 'outdoor', durationMin: 135, powerZones: ['Z2'] }),
+      'long_ride',
+    );
+    assert.equal(
+      mod.classifyDayFuelingTier({ type: 'outdoor', archetype: 'outdoor_sat_long', durationMin: 90, powerZones: ['Z2'] }),
       'long_ride',
     );
     assert.equal(
