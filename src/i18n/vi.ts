@@ -1,9 +1,11 @@
 import type {
   BaselineVolume,
+  ClimateMode,
   CycleType,
   DayOfWeekIndex,
   DeloadCadence,
   FtpTestProtocol,
+  FuelingDayTier,
   Gender,
   HrZoneId,
   HrZoneMethod,
@@ -207,6 +209,23 @@ export interface TranslationSchema {
     recapFtp: string;
     startNewCycleBtn: string;
     viewPlanSeasonAria: string;
+    climateLabel: string;
+    climateOptions: Record<ClimateMode, string>;
+    heatDeratingBadge: string;
+    dailyFuelHeading: string;
+    dailyFuelTierLabels: Record<FuelingDayTier, string>;
+    dailyFuelCarbsLabel: string;
+    dailyFuelProteinLabel: string;
+    dailyFuelFatLabel: string;
+    dailyFuelProtectedNote: string;
+    dailyFuelRedsNote: string;
+    onBikeFuelHeading: string;
+    onBikeCarbsLabel: string;
+    onBikeFluidLabel: string;
+    onBikeSodiumLabel: string;
+    onBikeBottlesSuffix: string;
+    onBikeDualSourceNote: string;
+    onBikeWaterOnlyNote: string;
   };
   checklists: Record<string, string>;
   workouts: Record<
@@ -339,6 +358,9 @@ export interface TranslationSchema {
     deficitNotePerf: string;
     deficitNoteEndurance: string;
     proteinNote: string;
+    heatDeratingNote: string;
+    periodizedTiersTitle: string;
+    periodizedTiersSub: string;
     powerZoneMeta: Record<PowerZoneId, { name: string; benefit: string }>;
     hrZoneMeta: Record<HrZoneId, { name: string; feel: string }>;
   };
@@ -829,6 +851,33 @@ export const vi: TranslationSchema = {
     recapFtp: 'FTP & W/kg',
     startNewCycleBtn: 'Bắt đầu Chu kỳ mới',
     viewPlanSeasonAria: 'Mở lộ trình và các chu kỳ',
+    climateLabel: 'Nhiệt độ & Môi trường',
+    climateOptions: {
+      cool: 'Mát (<26°C)',
+      warm_humid: 'Ấm ẩm (-3%)',
+      indoor_warm: 'Indoor kín (-5%)',
+      hot_humid: 'Nóng ẩm (-8%)',
+    },
+    heatDeratingBadge: 'Giảm {pct}% do nhiệt: {base} W → {eff} W',
+    dailyFuelHeading: 'Nạp năng lượng hôm nay',
+    dailyFuelTierLabels: {
+      rest: 'Ngày nghỉ',
+      easy_z2: 'Z2 Nhẹ',
+      key_intensity: 'Bài nặng',
+      long_ride: 'Đường dài',
+    },
+    dailyFuelCarbsLabel: 'Tinh bột',
+    dailyFuelProteinLabel: 'Đạm',
+    dailyFuelFatLabel: 'Béo',
+    dailyFuelProtectedNote: 'Giữ cao tinh bột cho buổi nặng hoặc đường dài để không hụt lực.',
+    dailyFuelRedsNote: 'Đã giữ mức calo an toàn để tránh tụt năng lượng RED-S.',
+    onBikeFuelHeading: 'Nạp trên yên & Bù nước',
+    onBikeCarbsLabel: 'Tinh bột',
+    onBikeFluidLabel: 'Nước uống',
+    onBikeSodiumLabel: 'Muối Na',
+    onBikeBottlesSuffix: '{n} bình 500ml',
+    onBikeDualSourceNote: 'Trên 60 g/h: phối hợp glucose:fructose tỉ lệ 1:0,8 để bụng hấp thu êm.',
+    onBikeWaterOnlyNote: 'Buổi nhẹ dưới 55 phút: chỉ cần nước lọc hoặc chút điện giải.',
   },
   checklists: {
     indoor_fan: 'Bật quạt thổi thẳng vào người',
@@ -1157,6 +1206,9 @@ export const vi: TranslationSchema = {
     deficitNotePerf: 'Thặng dư nhẹ +150 kcal nuôi cơ bắp cho các buổi Threshold và Gran Fondo.',
     deficitNoteEndurance: 'Ăn đủ TDEE và bù tinh bột trong buổi dài giúp nâng ngưỡng sức bền ổn định.',
     proteinNote: 'Đạt đủ lượng đạm mỗi ngày để bảo vệ khối cơ khi tập cường độ cao.',
+    heatDeratingNote: 'Đang giảm {pct}% công suất vùng tập do nhiệt: {base} W → {eff} W.',
+    periodizedTiersTitle: 'Chia calo & tinh bột theo loại ngày',
+    periodizedTiersSub: 'Giảm sâu vào ngày nghỉ hoặc Z2 nhẹ, giữ cao tinh bột ở buổi nặng và đường dài.',
     powerZoneMeta: {
       Z1: {
         name: 'Z1 · Hồi phục chủ động',

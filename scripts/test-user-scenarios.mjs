@@ -39,6 +39,171 @@ try {
 
   const mod = await import(pathToFileURL(bundleFile).href);
 
+  // Scenario S1 (M3 #26 D09): Tropical 34°C heat/humidity (-8%), indoor_warm (-5% indoor only), & on-bike fueling
+  {
+    const coolEff = mod.getEffectiveFtp({
+      latestFtp: 250,
+      indoorFtp: 235,
+      dayType: 'outdoor',
+      rideMode: 'hybrid',
+      climateMode: 'cool',
+    });
+    assert.equal(coolEff.ftp, 250);
+    assert.equal(coolEff.heatDeratingPct, 0);
+
+    const warmOutdoor = mod.getEffectiveFtp({
+      latestFtp: 250,
+      indoorFtp: 235,
+      dayType: 'outdoor',
+      rideMode: 'hybrid',
+      climateMode: 'warm_humid',
+    });
+    assert.equal(warmOutdoor.heatDeratingPct, 3);
+    assert.equal(warmOutdoor.ftp, 243);
+
+    const saigonHot = mod.getEffectiveFtp({
+      latestFtp: 250,
+      indoorFtp: 235,
+      dayType: 'outdoor',
+      rideMode: 'hybrid',
+      climateMode: 'hot_humid',
+    });
+    assert.equal(saigonHot.heatDeratingPct, 8);
+    assert.equal(saigonHot.baseFtp, 250);
+    assert.equal(saigonHot.ftp, 230, '250W - 8% Saigon tropical heat = 230W');
+
+    const indoorWarmOnIndoor = mod.getEffectiveFtp({
+      latestFtp: 250,
+      indoorFtp: 240,
+      dayType: 'indoor',
+      rideMode: 'hybrid',
+      climateMode: 'indoor_warm',
+    });
+    assert.equal(indoorWarmOnIndoor.heatDeratingPct, 5);
+    assert.equal(indoorWarmOnIndoor.baseFtp, 240);
+    assert.equal(indoorWarmOnIndoor.ftp, 228, '240W indoor FTP - 5% = 228W');
+
+    const indoorWarmOnOutdoor = mod.getEffectiveFtp({
+      latestFtp: 250,
+      indoorFtp: 240,
+      dayType: 'outdoor',
+      rideMode: 'hybrid',
+      climateMode: 'indoor_warm',
+    });
+    assert.equal(indoorWarmOnOutdoor.heatDeratingPct, 0, 'Unventilated indoor derating must NOT penalize outdoor rides');
+    assert.equal(indoorWarmOnOutdoor.ftp, 250);
+
+    const restHeat = mod.getEffectiveFtp({
+      latestFtp: 250,
+      indoorFtp: null,
+      dayType: 'rest',
+      rideMode: 'hybrid',
+      climateMode: 'hot_humid',
+    });
+    assert.equal(restHeat.heatDeratingPct, 0);
+
+    // On-bike carb, fluid & sodium calculator across durations and climates
+    const shortZ2 = mod.calcOnBikeFueling({
+      durationMin: 45,
+      primaryZone: 'Z2',
+      isKeyWorkout: false,
+      climateMode: 'cool',
+      dayType: 'outdoor',
+    });
+    assert.equal(shortZ2.carbsGPerHour, 0, 'Easy Z2 <55m needs water/electrolytes only');
+    assert.equal(shortZ2.dualSourceNeeded, false);
+
+    const tempoCool = mod.calcOnBikeFueling({
+      durationMin: 60,
+      primaryZone: 'SS',
+      isKeyWorkout: true,
+      climateMode: 'cool',
+      dayType: 'indoor',
+    });
+    assert.equal(tempoCool.carbsGPerHour, 40);
+    assert.equal(tempoCool.fluidMlPerHour, 550);
+    assert.equal(tempoCool.sodiumMgPerHour, 450);
+
+    const longSaigonHeat = mod.calcOnBikeFueling({
+      durationMin: 180,
+      primaryZone: 'Z2',
+      isKeyWorkout: false,
+      climateMode: 'hot_humid',
+      dayType: 'outdoor',
+    });
+    assert.equal(longSaigonHeat.carbsGPerHour, 90, '>150m ride must prescribe 90g/h carbs');
+    assert.equal(longSaigonHeat.totalCarbsG, 270);
+    assert.equal(longSaigonHeat.dualSourceNeeded, true, '>60g/h requires 1:0.8 glucose:fructose');
+    assert.equal(longSaigonHeat.fluidMlPerHour, 950);
+    assert.equal(longSaigonHeat.sodiumMgPerHour, 950);
+    assert.equal(longSaigonHeat.bottles500ml, 5.7);
+  }
+
+  // Scenario S2 (M3 #25 D08): Base Cut Periodized Fueling (Rest / Z2 / Intensity / Long Ride + RED-S & fat floor)
+  {
+    const cutNut = mod.calcNutrition({
+      weightKg: 76,
+      heightCm: 175,
+      birthYear: 1995,
+      gender: 'male',
+      cycleType: 'base_cut_16w',
+      targetWeightKg: 68, // aggressive 10.5% over 16w -> safety cap <= 0.7% BW/wk
+      totalWeeks: 16,
+      startWeightKg: 76,
+      neatLevel: 'sedentary',
+      weeklyRideMinutes: 300,
+      ftpWatts: 220,
+    });
+    assert.equal(cutNut.plannedWeeklyLossPct <= 0.85 ? false : true, cutNut.aggressiveCutWarning);
+    const { rest, easy_z2, key_intensity, long_ride } = cutNut.dailyTiers;
+    assert.ok(
+      rest.carbsG < easy_z2.carbsG &&
+        easy_z2.carbsG < key_intensity.carbsG &&
+        key_intensity.carbsG < long_ride.carbsG,
+      `Expected monotonic periodized carb scaling: rest=${rest.carbsG} < Z2=${easy_z2.carbsG} < key=${key_intensity.carbsG} < long=${long_ride.carbsG}`,
+    );
+    assert.equal(rest.deficitProtected, false);
+    assert.equal(easy_z2.deficitProtected, false);
+    assert.equal(key_intensity.deficitProtected, true);
+    assert.equal(long_ride.deficitProtected, true);
+    assert.ok(rest.fatG >= Math.round(76 * 0.75), 'Male hormonal fat floor >= 0.75 g/kg');
+    assert.ok(rest.targetKcal >= 1500, 'Male daily calorie floor >= 1500 kcal');
+
+    // Female RED-S Energy Availability floor & >= 0.8 g/kg fat floor under steep cut
+    const femaleNut = mod.calcNutrition({
+      weightKg: 54,
+      heightCm: 162,
+      birthYear: 1994,
+      gender: 'female',
+      cycleType: 'cut_8w',
+      targetWeightKg: 48,
+      totalWeeks: 8,
+      startWeightKg: 54,
+      neatLevel: 'sedentary',
+      weeklyRideMinutes: 260,
+      ftpWatts: 155,
+    });
+    assert.equal(femaleNut.aggressiveCutWarning, true);
+    assert.equal(femaleNut.dailyTiers.rest.redsFloorApplied, true, 'Female rest cut must trigger RED-S floor');
+    assert.ok(
+      femaleNut.dailyTiers.rest.fatG >= Math.round(54 * 0.8),
+      'Female hormonal fat floor >= 0.8 g/kg',
+    );
+    assert.ok(
+      femaleNut.dailyTiers.key_intensity.targetKcal - femaleNut.dailyTiers.key_intensity.rideKcal >=
+        Math.round(54 * 28) - 20,
+      'Female Energy Availability protected near >= 28 kcal/kg total BW on key days',
+    );
+    assert.equal(
+      mod.classifyDayFuelingTier({ type: 'outdoor', durationMin: 135, powerZones: ['Z2'] }),
+      'long_ride',
+    );
+    assert.equal(
+      mod.classifyDayFuelingTier({ type: 'indoor', durationMin: 60, powerZones: ['SS'] }),
+      'key_intensity',
+    );
+  }
+
   // Scenario S9 (M2 #23): Selectable FTP test protocols, road-safety fallback & time-cap preservation
   {
     const baseCycle = mod.createCycleRecord({
@@ -310,7 +475,7 @@ try {
     );
   }
 
-  console.log('test-user-scenarios PASS (S9 D05 FTP Protocols & S10 M1 kJ Dynamic Burn + 45d PMC verified)');
+  console.log('test-user-scenarios PASS (S1 Heat/Fueling, S2 Periodized Fueling, S9 D05 FTP Protocols, S10 M1 kJ Burn verified)');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

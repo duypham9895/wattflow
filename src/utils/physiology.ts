@@ -1,11 +1,14 @@
 import { TOKENS } from '../design/tokens';
 import type {
+  ClimateMode,
   CycleType,
+  FuelingDayTier,
   Gender,
   HrZoneId,
   HrZoneMethod,
   IndoorApp,
   NeatLevel,
+  PlannedDay,
   PowerZoneId,
   RideActivity,
   RideMode,
@@ -121,21 +124,51 @@ export function getIndoorFolderForZone(
   return pctMap[zoneId];
 }
 
+export function getHeatDeratingPct(
+  climateMode: ClimateMode | undefined,
+  dayType: WorkoutType,
+): number {
+  if (dayType === 'rest' || !climateMode || climateMode === 'cool') {
+    return 0;
+  }
+  if (climateMode === 'warm_humid') {
+    return 3;
+  }
+  if (climateMode === 'indoor_warm') {
+    return dayType === 'indoor' ? 5 : 0;
+  }
+  if (climateMode === 'hot_humid') {
+    return 8;
+  }
+  return 0;
+}
+
 export function getEffectiveFtp(params: {
   latestFtp: number | null;
   indoorFtp: number | null;
   dayType: WorkoutType;
   rideMode: RideMode;
-}): { ftp: number | null; isIndoorOverride: boolean } {
-  if (
+  climateMode?: ClimateMode;
+}): {
+  ftp: number | null;
+  baseFtp: number | null;
+  isIndoorOverride: boolean;
+  heatDeratingPct: number;
+} {
+  const isIndoorOverride =
     params.dayType === 'indoor' &&
     params.rideMode === 'hybrid' &&
     params.indoorFtp !== null &&
-    params.indoorFtp >= 50
-  ) {
-    return { ftp: params.indoorFtp, isIndoorOverride: true };
-  }
-  return { ftp: params.latestFtp, isIndoorOverride: false };
+    params.indoorFtp >= 50;
+  const baseFtp = isIndoorOverride ? params.indoorFtp : params.latestFtp;
+  const heatDeratingPct = getHeatDeratingPct(params.climateMode, params.dayType);
+  const ftp =
+    baseFtp !== null
+      ? heatDeratingPct > 0
+        ? Math.max(50, Math.round(baseFtp * (1 - heatDeratingPct / 100)))
+        : baseFtp
+      : null;
+  return { ftp, baseFtp, isIndoorOverride, heatDeratingPct };
 }
 
 export function calcPowerRange(ftp: number, zoneId: PowerZoneId): {
@@ -427,6 +460,29 @@ export interface NutritionInput {
   measuredRideDays?: number;
 }
 
+export interface DayFuelingPlan {
+  tier: FuelingDayTier;
+  targetKcal: number;
+  rideKcal: number;
+  carbsG: number;
+  carbsPerKg: number;
+  proteinG: number;
+  fatG: number;
+  deficitProtected: boolean;
+  redsFloorApplied: boolean;
+}
+
+export interface OnBikeFuelingPlan {
+  carbsGPerHour: number;
+  totalCarbsG: number;
+  dualSourceNeeded: boolean;
+  fluidMlPerHour: number;
+  totalFluidMl: number;
+  bottles500ml: number;
+  sodiumMgPerHour: number;
+  totalSodiumMg: number;
+}
+
 export interface NutritionTargets {
   bmr: number;
   nonExerciseTdee: number;
@@ -438,8 +494,250 @@ export interface NutritionTargets {
   targetCalories: number;
   deltaCalories: number;
   proteinLabel: string;
+  proteinMidG: number;
   plannedWeeklyLossPct: number;
   aggressiveCutWarning: boolean;
+  dailyTiers: Record<FuelingDayTier, DayFuelingPlan>;
+}
+
+export function isWeightCutCycleType(cycleType: CycleType): boolean {
+  return (
+    cycleType === 'base_cut_16w' ||
+    cycleType === 'cut_8w' ||
+    cycleType === 'cut_12w'
+  );
+}
+
+const ZONE_IF_MULT: Record<PowerZoneId, number> = {
+  Z1: 0.5,
+  Z2: 0.65,
+  Z3: 0.78,
+  SS: 0.86,
+  Z4: 0.92,
+  Z5: 0.84,
+  Z6: 0.8,
+  Z7: 0.75,
+};
+
+export function resolvePrimaryPowerZone(
+  powerZones: PowerZoneId[],
+): PowerZoneId {
+  const priority: PowerZoneId[] = ['Z6', 'Z5', 'Z4', 'SS', 'Z3', 'Z2', 'Z7', 'Z1'];
+  for (const id of priority) {
+    if (powerZones.includes(id)) return id;
+  }
+  return 'Z2';
+}
+
+export function classifyDayFuelingTier(
+  day: Pick<PlannedDay, 'type' | 'durationMin'> & {
+    powerZones?: PowerZoneId[];
+    archetype?: PlannedDay['archetype'];
+    isFtpTest?: boolean;
+    primaryZone?: PowerZoneId;
+    isKeyWorkout?: boolean;
+  },
+): FuelingDayTier {
+  if (day.type === 'rest' || day.durationMin <= 0) {
+    return 'rest';
+  }
+  if (day.durationMin >= 110) {
+    return 'long_ride';
+  }
+  const zone = day.primaryZone ?? resolvePrimaryPowerZone(day.powerZones ?? []);
+  const isKey =
+    day.isKeyWorkout ??
+    (Boolean(day.isFtpTest) ||
+      zone === 'SS' ||
+      zone === 'Z4' ||
+      zone === 'Z5' ||
+      zone === 'Z6' ||
+      zone === 'Z7' ||
+      day.archetype === 'quick_30m_hiit');
+  return isKey ? 'key_intensity' : 'easy_z2';
+}
+
+export function estimateDayRideKcal(params: {
+  durationMin: number;
+  primaryZone: PowerZoneId;
+  ftpWatts: number | null;
+  weightKg: number;
+}): number {
+  const dur = Math.max(0, params.durationMin);
+  if (dur <= 0) return 0;
+  const ifMult = ZONE_IF_MULT[params.primaryZone] ?? 0.65;
+  if (params.ftpWatts && params.ftpWatts >= 60) {
+    return Math.round((params.ftpWatts * ifMult * 3.6 * dur) / 60);
+  }
+  return Math.round(Math.max(35, params.weightKg) * 0.105 * (ifMult / 0.68) * dur);
+}
+
+const DAY_CARB_BANDS: Record<
+  FuelingDayTier,
+  { minGPerKg: number; maxGPerKg: number }
+> = {
+  rest: { minGPerKg: 2.2, maxGPerKg: 3.2 },
+  easy_z2: { minGPerKg: 3.5, maxGPerKg: 4.8 },
+  key_intensity: { minGPerKg: 4.5, maxGPerKg: 6.5 },
+  long_ride: { minGPerKg: 5.5, maxGPerKg: 8.2 },
+};
+
+function parseProteinMidG(label: string, fallbackWeightKg: number, isCut: boolean): number {
+  const match = /(\d+)\D+(\d+)/.exec(label);
+  if (match) {
+    return Math.round((Number(match[1]) + Number(match[2])) / 2);
+  }
+  return Math.round(fallbackWeightKg * (isCut ? 1.95 : 1.75));
+}
+
+export function calcDayFueling(params: {
+  nutrition: Pick<NutritionTargets, 'nonExerciseTdee' | 'deltaCalories' | 'proteinLabel'> & {
+    proteinMidG?: number;
+  };
+  weightKg: number;
+  gender: Gender;
+  tier: FuelingDayTier;
+  rideKcal: number;
+  isCut: boolean;
+}): DayFuelingPlan {
+  const weight = Math.max(35, params.weightKg);
+  const rideKcal = Math.max(0, Math.round(params.rideKcal));
+  const sexFloor = params.gender === 'male' ? 1500 : 1250;
+  const redsAvailabilityFloor = Math.max(
+    sexFloor,
+    Math.round(weight * (params.gender === 'female' ? 28 : 26)),
+  );
+
+  let dayDelta = 0;
+  if (params.isCut) {
+    if (params.tier === 'rest') {
+      dayDelta = Math.round(params.nutrition.deltaCalories * 1.15);
+    } else if (params.tier === 'easy_z2') {
+      dayDelta = params.nutrition.deltaCalories;
+    } else if (params.tier === 'key_intensity') {
+      dayDelta = Math.round(params.nutrition.deltaCalories * 0.35);
+    } else {
+      dayDelta = 0;
+    }
+  } else if (params.tier === 'key_intensity' || params.tier === 'long_ride') {
+    dayDelta = Math.max(0, params.nutrition.deltaCalories);
+  }
+
+  const rawBudget = Math.round(params.nutrition.nonExerciseTdee + rideKcal + dayDelta);
+  const minSafeIntake = Math.max(sexFloor, rideKcal + redsAvailabilityFloor);
+  const redsFloorApplied = rawBudget < minSafeIntake;
+  const budget = Math.max(minSafeIntake, rawBudget);
+
+  const proteinG =
+    typeof params.nutrition.proteinMidG === 'number' && params.nutrition.proteinMidG > 0
+      ? Math.round(params.nutrition.proteinMidG)
+      : parseProteinMidG(params.nutrition.proteinLabel, weight, params.isCut);
+  const minFatG = Math.round(weight * (params.gender === 'female' ? 0.8 : 0.75));
+
+  const band = DAY_CARB_BANDS[params.tier];
+  const minCarbG = Math.round(weight * band.minGPerKg);
+  const maxCarbG = Math.round(weight * band.maxGPerKg);
+
+  const remKcal = budget - proteinG * 4;
+  const rawCarbG = Math.round((remKcal - minFatG * 9) / 4);
+  const carbsG = Math.max(minCarbG, Math.min(maxCarbG, rawCarbG));
+  const remainingForFatKcal = Math.max(0, remKcal - carbsG * 4);
+  const fatG = Math.max(minFatG, Math.round(remainingForFatKcal / 9));
+
+  const targetKcal = Math.max(
+    minSafeIntake,
+    proteinG * 4 + carbsG * 4 + fatG * 9,
+  );
+  const carbsPerKg = Number((carbsG / weight).toFixed(1));
+  const deficitProtected =
+    params.isCut &&
+    (params.tier === 'key_intensity' || params.tier === 'long_ride');
+
+  return {
+    tier: params.tier,
+    targetKcal,
+    rideKcal,
+    carbsG,
+    carbsPerKg,
+    proteinG,
+    fatG,
+    deficitProtected,
+    redsFloorApplied,
+  };
+}
+
+export function calcOnBikeFueling(params: {
+  durationMin: number;
+  primaryZone: PowerZoneId;
+  isKeyWorkout: boolean;
+  climateMode?: ClimateMode;
+  dayType: WorkoutType;
+}): OnBikeFuelingPlan {
+  if (params.dayType === 'rest' || params.durationMin <= 0) {
+    return {
+      carbsGPerHour: 0,
+      totalCarbsG: 0,
+      dualSourceNeeded: false,
+      fluidMlPerHour: 0,
+      totalFluidMl: 0,
+      bottles500ml: 0,
+      sodiumMgPerHour: 0,
+      totalSodiumMg: 0,
+    };
+  }
+
+  const dur = Math.round(params.durationMin);
+  const highZone =
+    params.isKeyWorkout ||
+    params.primaryZone === 'SS' ||
+    params.primaryZone === 'Z4' ||
+    params.primaryZone === 'Z5' ||
+    params.primaryZone === 'Z6' ||
+    params.primaryZone === 'Z7';
+
+  let carbsGPerHour = 0;
+  if (dur < 55 && !highZone && (params.primaryZone === 'Z1' || params.primaryZone === 'Z2')) {
+    carbsGPerHour = 0;
+  } else if (dur < 75) {
+    carbsGPerHour = highZone ? 40 : 30;
+  } else if (dur < 120) {
+    carbsGPerHour = highZone ? 65 : 50;
+  } else if (dur <= 150) {
+    carbsGPerHour = highZone ? 75 : 65;
+  } else {
+    carbsGPerHour = 90;
+  }
+
+  const climate = params.climateMode ?? 'cool';
+  let fluidMlPerHour = 550;
+  let sodiumMgPerHour = 450;
+  if (climate === 'warm_humid') {
+    fluidMlPerHour = 750;
+    sodiumMgPerHour = 700;
+  } else if (climate === 'indoor_warm') {
+    fluidMlPerHour = params.dayType === 'indoor' ? 850 : 600;
+    sodiumMgPerHour = params.dayType === 'indoor' ? 800 : 500;
+  } else if (climate === 'hot_humid') {
+    fluidMlPerHour = 950;
+    sodiumMgPerHour = 950;
+  }
+
+  const hours = dur / 60;
+  const totalCarbsG = Math.round(carbsGPerHour * hours);
+  const totalFluidMl = Math.round(fluidMlPerHour * hours);
+  const bottles500ml = Number((totalFluidMl / 500).toFixed(1));
+  const totalSodiumMg = Math.round(sodiumMgPerHour * hours);
+
+  return {
+    carbsGPerHour,
+    totalCarbsG,
+    dualSourceNeeded: carbsGPerHour > 60,
+    fluidMlPerHour,
+    totalFluidMl,
+    bottles500ml,
+    sodiumMgPerHour,
+    totalSodiumMg,
+  };
 }
 
 export function calcAgeFromBirthYear(
@@ -507,9 +805,7 @@ export function calcNutrition(input: NutritionInput): NutritionTargets {
 
   if (input.cycleType === 'performance_12w') {
     deltaCalories = 150;
-  } else if (input.cycleType === 'endurance_build_12w') {
-    deltaCalories = 0;
-  } else if (input.cycleType !== 'maintenance_4w') {
+  } else if (isWeightCutCycleType(input.cycleType)) {
     const requestedKgPerWeek = Math.max(
       0,
       (input.startWeightKg - input.targetWeightKg) / Math.max(1, input.totalWeeks),
@@ -532,14 +828,58 @@ export function calcNutrition(input: NutritionInput): NutritionTargets {
   const floor = input.gender === 'male' ? 1500 : 1250;
   const targetCalories = Math.max(floor, tdee + deltaCalories);
 
-  const isCut =
-    input.cycleType !== 'maintenance_4w' &&
-    input.cycleType !== 'performance_12w' &&
-    input.cycleType !== 'endurance_build_12w';
+  const isCut = isWeightCutCycleType(input.cycleType);
   const refWeight = Math.min(input.weightKg, Math.max(50, input.targetWeightKg));
   const minProt = Math.round(refWeight * (isCut || age >= 40 ? 1.8 : 1.6));
   const maxProt = Math.round(refWeight * (isCut || age >= 40 ? 2.1 : 1.9));
   const proteinLabel = `${minProt}–${maxProt} g`;
+  const proteinMidG = Math.round((minProt + maxProt) / 2);
+
+  const baseNutrition = {
+    nonExerciseTdee,
+    deltaCalories,
+    proteinLabel,
+    proteinMidG,
+  };
+  const tierParams = (tier: FuelingDayTier, rideKcal: number) =>
+    calcDayFueling({
+      nutrition: baseNutrition,
+      weightKg: input.weightKg,
+      gender: input.gender,
+      tier,
+      rideKcal,
+      isCut,
+    });
+  const dailyTiers: Record<FuelingDayTier, DayFuelingPlan> = {
+    rest: tierParams('rest', 0),
+    easy_z2: tierParams(
+      'easy_z2',
+      estimateDayRideKcal({
+        durationMin: 60,
+        primaryZone: 'Z2',
+        ftpWatts: input.ftpWatts,
+        weightKg: input.weightKg,
+      }),
+    ),
+    key_intensity: tierParams(
+      'key_intensity',
+      estimateDayRideKcal({
+        durationMin: 65,
+        primaryZone: 'SS',
+        ftpWatts: input.ftpWatts,
+        weightKg: input.weightKg,
+      }),
+    ),
+    long_ride: tierParams(
+      'long_ride',
+      estimateDayRideKcal({
+        durationMin: 150,
+        primaryZone: 'Z2',
+        ftpWatts: input.ftpWatts,
+        weightKg: input.weightKg,
+      }),
+    ),
+  };
 
   return {
     bmr,
@@ -552,7 +892,9 @@ export function calcNutrition(input: NutritionInput): NutritionTargets {
     targetCalories,
     deltaCalories,
     proteinLabel,
+    proteinMidG,
     plannedWeeklyLossPct,
     aggressiveCutWarning,
+    dailyTiers,
   };
 }
