@@ -15,6 +15,7 @@ import type {
   PowerZoneId,
   RideMode,
   SensorTier,
+  TidModel,
   WorkoutArchetype,
 } from '../types/wattflow';
 
@@ -48,6 +49,7 @@ export interface TranslationSchema {
   indoorApps: Record<IndoorApp, string>;
   baselineVolumes: Record<BaselineVolume, { title: string; desc: string }>;
   deloadCadences: Record<DeloadCadence, string>;
+  tidModels: Record<TidModel, { title: string; desc: string }>;
   neatLevels: Record<NeatLevel, string>;
   auth: {
     heroTitle: string;
@@ -226,6 +228,9 @@ export interface TranslationSchema {
     onBikeBottlesSuffix: string;
     onBikeDualSourceNote: string;
     onBikeWaterOnlyNote: string;
+    offBikeHeading: string;
+    offBikeStrengthTag: string;
+    offBikeMobilityTag: string;
   };
   checklists: Record<string, string>;
   workouts: Record<
@@ -259,6 +264,7 @@ export interface TranslationSchema {
     rpeTag: string;
     currentWeekTag: string;
     swappedTag: string;
+    strengthTag: string;
     toggleRideAria: string;
     statusActive: string;
     statusCompleted: string;
@@ -434,6 +440,12 @@ export interface TranslationSchema {
     weekendCapLabel: string;
     baselineVolumeLabel: string;
     deloadCadenceLabel: string;
+    tidModelLabel: string;
+    tidModelHint: string;
+    reversePeriodizationLabel: string;
+    reversePeriodizationHint: string;
+    includeStrengthLabel: string;
+    includeStrengthHint: string;
     mastersHint: string;
     nutritionProfileTitle: string;
     nutritionProfileNote: string;
@@ -468,6 +480,10 @@ export interface TranslationSchema {
     tidZ3Label: string;
     tidGreyWarning: string;
     tidHealthy: string;
+    tidSweetSpotAligned: string;
+    deload21Title: string;
+    deload21AcceptBtn: string;
+    deload21DismissBtn: string;
     durabilityTitle: string;
     durabilitySub: string;
     durabilityPwHrLabel: string;
@@ -606,13 +622,33 @@ export const vi: TranslationSchema = {
     },
     performance_12w: {
       title: 'Nâng FTP & Gran Fondo 12 Tuần',
-      subtitle: 'Threshold/VO2max + Đường dài 50–100 km · Đo ngưỡng tuần 1/7/12',
+      subtitle: 'Threshold/VO2max + Đường dài 50–160 km · Đo ngưỡng tuần 1/7/12',
       badge: '12 tuần',
     },
     endurance_build_12w: {
       title: 'Xây Sức Bền & Thể Lực 12 Tuần',
       subtitle: 'Tăng nền hiếu khí Z2, Sweet Spot & VO2max · Không ép giảm cân',
       badge: '12 tuần',
+    },
+    time_crunched_8w: {
+      title: 'Đạp Ít Giờ 8 Tuần (3–5h/tuần)',
+      subtitle: 'Tối ưu 3–4 buổi ngắn 45–60p/tuần · Sweet Spot & VO2max gọn lực',
+      badge: '8 tuần',
+    },
+    climbing_8w: {
+      title: 'Leo Đèo & Lực Đạp 8 Tuần',
+      subtitle: 'Chuỗi leo dốc guồng thấp 55–65 rpm tăng mô-men xoắn & chỉ số W/kg',
+      badge: '8 tuần',
+    },
+    group_ride_8w: {
+      title: 'Đua Nhóm & Bứt Tốc 8 Tuần',
+      subtitle: 'Chuỗi bứt tốc 30s Z6 + bám tốp 90s Sweet Spot chuẩn bị tốp nhanh cuối tuần',
+      badge: '8 tuần',
+    },
+    return_to_ride_4w: {
+      title: 'Phục Hồi Trở Lại 4 Tuần',
+      subtitle: 'Tăng dần từ Z1–Z2 sau nghỉ ốm/gián đoạn · Chặn sốc VO2 trong 2 tuần đầu',
+      badge: '4 tuần',
     },
   },
   genders: {
@@ -671,6 +707,24 @@ export const vi: TranslationSchema = {
   deloadCadences: {
     '3:1': '3:1 · Chuẩn (xả mỗi tuần 4)',
     '2:1': '2:1 · Hồi phục / Masters 40+ (xả mỗi tuần 3)',
+  },
+  tidModels: {
+    auto: {
+      title: 'Tự động theo quỹ giờ (Auto)',
+      desc: 'Sweet Spot nếu rảnh <4,5h/tuần; Polarized nếu tập >=5 buổi từ 7h/tuần; Pyramidal ở mức vừa.',
+    },
+    polarized: {
+      title: 'Phân cực 80/20 (Polarized)',
+      desc: '80% Z1–Z2 thật nhẹ và 20% Z4–Z5 sắc nét; loại bỏ hoàn toàn Tempo vùng xám.',
+    },
+    pyramidal: {
+      title: 'Kim tự tháp (Pyramidal)',
+      desc: 'Nền Z2 vững kèm Tempo/Sweet Spot tăng dần và đỉnh Threshold/VO2max.',
+    },
+    sweet_spot: {
+      title: 'Ngọt Ngưỡng (Sweet Spot Base)',
+      desc: 'Tập trung 88–94% FTP tối đa hoá hiệu quả khi ít thời gian, giữ Z2 ở ngày phụ.',
+    },
   },
   neatLevels: {
     sedentary: 'Ngồi nhiều (văn phòng)',
@@ -878,6 +932,9 @@ export const vi: TranslationSchema = {
     onBikeBottlesSuffix: '{n} bình 500ml',
     onBikeDualSourceNote: 'Trên 60 g/h: phối hợp glucose:fructose tỉ lệ 1:0,8 để bụng hấp thu êm.',
     onBikeWaterOnlyNote: 'Buổi nhẹ dưới 55 phút: chỉ cần nước lọc hoặc chút điện giải.',
+    offBikeHeading: 'Ngoài yên xe hôm nay',
+    offBikeStrengthTag: 'Rønnestad Sức mạnh',
+    offBikeMobilityTag: 'Giãn cơ Phục hồi',
   },
   checklists: {
     indoor_fan: 'Bật quạt thổi thẳng vào người',
@@ -1035,11 +1092,37 @@ export const vi: TranslationSchema = {
       coachTip: 'Giữ nhịp tim thấp hơn mọi tuần 5-8 bpm để chân hồi phục hẳn.',
     },
     gran_fondo_sat: {
-      title: 'Gran Fondo Endurance (50–100 km)',
+      title: 'Gran Fondo Endurance (50–160 km)',
       structure: '20p khởi động Z1-Z2 + giữ Z2 bền có chèn 2 đoạn Tempo nhẹ + 10p thả lỏng',
-      fuelReminder: 'Ăn sáng đủ tinh bột trước 40p; ăn bổ sung 30-45g carb mỗi giờ trên yên.',
+      fuelReminder: 'Ăn sáng đủ tinh bột trước 40p; bổ sung 60–90g carb/giờ cùng nước điện giải.',
       rpeText: 'Bền bỉ đường dài (RPE 5-6/10): phân phối sức đều để 20 km cuối không bị tụt lực.',
       coachTip: 'Uống từng ngụm nước nhỏ mỗi 15 phút để giữ nhịp tim không bị trôi lên cao.',
+    },
+    climbing_torque: {
+      title: 'Leo Dốc Mô-men (55–65 rpm)',
+      gearing: 'Đĩa lớn líp vừa (ERG hoặc dốc giả lập nặng)',
+      rpeText: 'Đạp guồng chậm 55–65 rpm giữ chặt Sweet Spot (RPE 7/10), thân trên thả lỏng tuyệt đối.',
+      coachTip: 'Giữ hông yên trên yên, kéo tròn cả chu kỳ đạp để tăng lực bẩy cơ đùi mà không hại gối.',
+    },
+    outdoor_climbing_torque: {
+      title: 'Ngoài trời: Leo Đèo Guồng Chậm (55–65 rpm)',
+      structure: '10p khởi động + các tổ leo dốc 6–9p ở 86–94% FTP (55–65 rpm), thả nhẹ 4p quay 90 rpm + 8p thả lỏng',
+      fuelReminder: 'Ăn nhẹ 1 quả chuối trước 25p và mang 2 bình nước điện giải.',
+      rpeText: 'Căng cơ đều trong guồng nặng (RPE 7/10); ngừng lực ngay nếu thấy nhói đầu gối.',
+      coachTip: 'Chọn dốc đều 4–7% hoặc đoạn ngược gió thoáng, luôn giữ lưng thẳng và vai mềm.',
+    },
+    group_ride_surge: {
+      title: 'Tốp Nhanh: Bứt Tốc Z6 + Bám Nhịp SS',
+      gearing: 'ERG bật nhanh hoặc Free Ride chuyển số tức thì',
+      rpeText: 'Rút gắt 30 giây (RPE 9) rồi giữ đều 90 giây Sweet Spot không ngắt nhịp (RPE 7).',
+      coachTip: 'Hít thở sâu ngay trong 90 giây giữ tốc để quen nhịp đổi tốc độ liên tục của tốp.',
+    },
+    outdoor_group_surge: {
+      title: 'Ngoài trời: Bứt Tốc Z6 + Bám Tốp',
+      structure: '10p khởi động + 2–3 tổ (4×[30s bứt tốc Z6 + 90s bám Sweet Spot]), nghỉ 5p Z2 giữa tổ + 8p thả lỏng',
+      fuelReminder: 'Nạp 25–30g tinh bột dễ tiêu trước 20p và mang đủ nước mát.',
+      rpeText: 'Sốc tốc 30 giây rồi hạ ngay vào ngưỡng ổn định để không rớt tốp sau cua.',
+      coachTip: 'Quan sát giao thông trước khi tăng tốc 30 giây và thả guồng mượt khi kết thúc tổ.',
     },
     recovery_sun: {
       title: 'Phục hồi nhẹ trên Trainer',
@@ -1086,6 +1169,7 @@ export const vi: TranslationSchema = {
     rpeTag: 'Test nhịp thở',
     currentWeekTag: 'Hiện tại',
     swappedTag: 'Đã đổi',
+    strengthTag: '+ Tạ Rønnestad',
     toggleRideAria: 'Đánh dấu hoàn thành buổi tập',
     statusActive: 'Đang chạy',
     statusCompleted: 'Hoàn tất',
@@ -1337,6 +1421,12 @@ export const vi: TranslationSchema = {
     weekendCapLabel: 'Rảnh cuối tuần (phút)',
     baselineVolumeLabel: 'Tải nền hiện tại',
     deloadCadenceLabel: 'Nhịp xả tải',
+    tidModelLabel: 'Mô hình Phân bổ Cường độ (TID)',
+    tidModelHint: 'Định hình cách xếp bài Z2, Tempo, Sweet Spot và VO2max xuyên suốt chu kỳ.',
+    reversePeriodizationLabel: 'Phân kỳ Ngược mùa mưa (Tập máy trước → Bền sau)',
+    reversePeriodizationHint: 'Ưu tiên bài cường độ ngắn trên trainer ở nửa đầu mùa mưa, bung đường dài ngoài trời ở nửa sau.',
+    includeStrengthLabel: 'Ghép Sức mạnh Nặng Rønnestad (25p)',
+    includeStrengthHint: 'Xếp 2×/tuần ở Nền và 1×/tuần ở Duy trì, luôn tránh xa ngày nặng và đường dài.',
     mastersHint: 'Từ 40 tuổi trở lên nên ưu tiên nhịp xả tải 2:1 để cơ bắp hồi phục đủ giữa các khối nặng.',
     nutritionProfileTitle: 'Dinh dưỡng & Chỉ số cơ thể',
     nutritionProfileNote: 'Dùng cho ước tính BMR/Calo ở tab Vùng tập và gợi ý hồi phục theo tuổi.',
@@ -1381,6 +1471,10 @@ export const vi: TranslationSchema = {
     tidZ3Label: 'Gắt (Z5+)',
     tidGreyWarning: 'Cảnh báo bẫy Vùng Xám: đang đạp hơi gắt ở các buổi đáng lẽ phải nhẹ.',
     tidHealthy: 'Tỷ lệ phân bố nhẹ và nặng đang giữ đúng quỹ đạo.',
+    tidSweetSpotAligned: 'Khớp mục tiêu Sweet Spot Base (được phép tích luỹ Tempo/SS cao hơn khi ít giờ).',
+    deload21Title: 'Gợi ý chuyển sang nhịp xả tải 2:1',
+    deload21AcceptBtn: 'Chuyển ngay sang 2:1',
+    deload21DismissBtn: 'Để sau (28 ngày)',
     durabilityTitle: 'Độ bền Hiếu khí (EF & Pw:HR)',
     durabilitySub: 'Đo độ giữ nhịp tim trên buổi đạp Z2 đều từ 60 phút trở lên.',
     durabilityPwHrLabel: 'Độ trôi Pw:HR TB',

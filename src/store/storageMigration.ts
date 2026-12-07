@@ -15,6 +15,7 @@ import type {
   RideActivity,
   RideMode,
   SensorTier,
+  TidModel,
   UserProfile,
   WattFlowDataV2,
   WeightEntry,
@@ -122,6 +123,10 @@ export interface TrainingPrefs {
   weekendCapMin: number;
   baselineVolume: BaselineVolume;
   deloadCadence: DeloadCadence;
+  tidModel: TidModel;
+  reversePeriodization: boolean;
+  includeStrength: boolean;
+  dismissedTwoToOneUntil: string | null;
   neatLevel: NeatLevel;
 }
 
@@ -135,6 +140,10 @@ export const DEFAULT_TRAINING_PREFS: TrainingPrefs = {
   weekendCapMin: 120,
   baselineVolume: 'moderate',
   deloadCadence: '3:1',
+  tidModel: 'auto',
+  reversePeriodization: false,
+  includeStrength: false,
+  dismissedTwoToOneUntil: null,
   neatLevel: 'sedentary',
 };
 
@@ -142,6 +151,7 @@ const VALID_FTP_PROTOCOLS: FtpTestProtocol[] = ['ramp', 'coggan_20m', 'kolie_moo
 const VALID_CLIMATE_MODES: ClimateMode[] = ['cool', 'warm_humid', 'indoor_warm', 'hot_humid'];
 const VALID_BASELINES: BaselineVolume[] = ['low', 'moderate', 'high'];
 const VALID_DELOADS: DeloadCadence[] = ['3:1', '2:1'];
+const VALID_TID_MODELS: TidModel[] = ['auto', 'polarized', 'pyramidal', 'sweet_spot'];
 const VALID_NEATS: NeatLevel[] = ['sedentary', 'moderate', 'active'];
 
 function clampNullableInt(val: unknown, min: number, max: number, fallback: number | null): number | null {
@@ -178,13 +188,27 @@ export function parseTrainingPrefs(
       ? (obj.climateMode as ClimateMode)
       : fallback.climateMode,
     weekdayCapMin: clampInt(obj.weekdayCapMin, 30, 120, fallback.weekdayCapMin),
-    weekendCapMin: clampInt(obj.weekendCapMin, 45, 240, fallback.weekendCapMin),
+    weekendCapMin: clampInt(obj.weekendCapMin, 45, 360, fallback.weekendCapMin),
     baselineVolume: VALID_BASELINES.includes(obj.baselineVolume as BaselineVolume)
       ? (obj.baselineVolume as BaselineVolume)
       : fallback.baselineVolume,
     deloadCadence: VALID_DELOADS.includes(obj.deloadCadence as DeloadCadence)
       ? (obj.deloadCadence as DeloadCadence)
       : fallback.deloadCadence,
+    tidModel: VALID_TID_MODELS.includes(obj.tidModel as TidModel)
+      ? (obj.tidModel as TidModel)
+      : fallback.tidModel,
+    reversePeriodization:
+      typeof obj.reversePeriodization === 'boolean'
+        ? obj.reversePeriodization
+        : fallback.reversePeriodization,
+    includeStrength:
+      typeof obj.includeStrength === 'boolean'
+        ? obj.includeStrength
+        : fallback.includeStrength,
+    dismissedTwoToOneUntil: isIsoDate(obj.dismissedTwoToOneUntil)
+      ? obj.dismissedTwoToOneUntil
+      : fallback.dismissedTwoToOneUntil,
     neatLevel: VALID_NEATS.includes(obj.neatLevel as NeatLevel)
       ? (obj.neatLevel as NeatLevel)
       : fallback.neatLevel,
@@ -202,6 +226,10 @@ export function serializeTrainingPrefs(profile: UserProfile): TrainingPrefs {
     weekendCapMin: profile.weekendCapMin,
     baselineVolume: profile.baselineVolume,
     deloadCadence: profile.deloadCadence,
+    tidModel: profile.tidModel,
+    reversePeriodization: profile.reversePeriodization,
+    includeStrength: profile.includeStrength,
+    dismissedTwoToOneUntil: profile.dismissedTwoToOneUntil,
     neatLevel: profile.neatLevel,
   };
 }
@@ -383,6 +411,10 @@ export const VALID_CYCLE_TYPES: CycleType[] = [
   'maintenance_4w',
   'performance_12w',
   'endurance_build_12w',
+  'time_crunched_8w',
+  'climbing_8w',
+  'group_ride_8w',
+  'return_to_ride_4w',
 ];
 
 const VALID_ACTIVITY_SOURCES: RideActivity['source'][] = [

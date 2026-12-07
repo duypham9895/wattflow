@@ -10,6 +10,7 @@ import { useWattFlow } from '../store/useWattFlowStore';
 import type { DayKey, PhaseId, PlannedDay } from '../types/wattflow';
 import { addDays, formatDateFull, formatDateRange, formatDateShort } from '../utils/dates';
 import { downloadCycleIcs } from '../utils/icsExport';
+import { isWeightCutCycleType } from '../utils/physiology';
 
 const loadNewCycleModal = () => import('./NewCycleModal');
 const NewCycleModal = lazy(() =>
@@ -166,8 +167,8 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
               Math.max(1, c.totalWeeks) * 7 - 1,
             );
             const isNonCutCycle =
-              c.type === 'endurance_build_12w' ||
-              (c.type === 'performance_12w' && c.startWeightKg === c.targetWeightKg);
+              !isWeightCutCycleType(c.type) &&
+              (c.type !== 'performance_12w' || c.startWeightKg === c.targetWeightKg);
             const metaText = c.isRepeating
               ? t.plan.seasonMetaRepeating
                   .replace('{start}', formatDateFull(c.startDate, lang))
@@ -367,8 +368,7 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                 );
                 const showTargetWeight =
                   activeCycle.startWeightKg !== activeCycle.targetWeightKg &&
-                  activeCycle.type !== 'endurance_build_12w' &&
-                  activeCycle.type !== 'maintenance_4w';
+                  isWeightCutCycleType(activeCycle.type);
                 const doneInWeek = ridingDays.filter(
                   (d) => getLog(d.date).completed,
                 ).length;
@@ -528,6 +528,11 @@ export function PlanTab({ currentWeekNumber, onOpenDayInToday }: PlanTabProps) {
                                   {day.isSwapped && (
                                     <span className="text-[13px] font-semibold text-[var(--amber-text)]">
                                       {t.plan.swappedTag}
+                                    </span>
+                                  )}
+                                  {day.offBike?.kind === 'heavy_strength' && (
+                                    <span className="text-[13px] font-semibold text-[var(--indoor-text)]">
+                                      {t.plan.strengthTag}
                                     </span>
                                   )}
                                 </div>
