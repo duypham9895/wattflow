@@ -329,6 +329,7 @@ export interface TranslationSchema {
     bmrLabel: string;
     tdeeLabel: string;
     tdeeBreakdown: string;
+    tdeeMeasuredBadge: string;
     targetCalLabel: string;
     proteinLabel: string;
     kcalPerDay: string;
@@ -1146,6 +1147,7 @@ export const vi: TranslationSchema = {
     bmrLabel: 'BMR (Chuyển hoá cơ bản)',
     tdeeLabel: 'TDEE (ước tính tuần)',
     tdeeBreakdown: 'Nền {neat} + Đạp ~{ride} kcal',
+    tdeeMeasuredBadge: 'Theo kJ thực tế {days} ngày gần đây',
     targetCalLabel: 'Calo mục tiêu mỗi ngày',
     proteinLabel: 'Mục tiêu Đạm (Protein)',
     kcalPerDay: 'kcal/ngày',

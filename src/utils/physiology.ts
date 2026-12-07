@@ -7,9 +7,12 @@ import type {
   IndoorApp,
   NeatLevel,
   PowerZoneId,
+  RideActivity,
   RideMode,
+  WorkoutLog,
   WorkoutType,
 } from '../types/wattflow';
+import { addDays } from './dates';
 
 export interface PowerZoneDef {
   id: PowerZoneId;
@@ -315,6 +318,98 @@ export function calcWPerKg(ftp: number | null, weightKg: number): number | null 
   return Number((ftp / weightKg).toFixed(2));
 }
 
+export type RideBurnSource = 'measured_kj' | 'activity_cal' | 'estimated';
+
+export interface MeasuredRideBurnSummary {
+  avgDailyKcal: number | null;
+  todayActualKcal: number | null;
+  totalWindowKcal: number;
+  sampleDays: number;
+  source: RideBurnSource;
+}
+
+export function computeRecentDailyRideBurnKcal(params: {
+  activities?: RideActivity[];
+  logs?: Record<string, WorkoutLog>;
+  todayIso: string;
+  windowDays?: number;
+}): MeasuredRideBurnSummary {
+  const windowDays = Math.max(1, Math.min(60, Math.round(params.windowDays ?? 14)));
+  const startIso = addDays(params.todayIso, -(windowDays - 1));
+  const nowIso = new Date().toISOString();
+
+  const activityKcalByDate = new Map<string, number>();
+  let hasMeasuredKj = false;
+
+  for (const act of params.activities ?? []) {
+    if (act.stravaTransientExpiresAt && act.stravaTransientExpiresAt < nowIso) {
+      continue;
+    }
+    if (act.workoutDate < startIso || act.workoutDate > params.todayIso) {
+      continue;
+    }
+    let kcal = 0;
+    if (act.hasPowerMeter && act.kilojoules && act.kilojoules > 0) {
+      kcal = Math.round(act.kilojoules);
+      hasMeasuredKj = true;
+    } else if (act.hasPowerMeter && act.avgWatts && act.avgWatts > 0 && act.movingSec > 0) {
+      kcal = Math.round((act.avgWatts * act.movingSec) / 1000);
+      hasMeasuredKj = true;
+    }
+    if (kcal > 0) {
+      activityKcalByDate.set(
+        act.workoutDate,
+        (activityKcalByDate.get(act.workoutDate) ?? 0) + kcal,
+      );
+    }
+  }
+
+  const logKcalByDate = new Map<string, number>();
+  let hasActivityCal = false;
+  for (const log of Object.values(params.logs ?? {})) {
+    if (!log.completed || !log.calories || log.calories <= 0) continue;
+    if (log.workoutDate < startIso || log.workoutDate > params.todayIso) continue;
+    // Prevent double-counting dates that already have RideActivity energy telemetry
+    if (activityKcalByDate.has(log.workoutDate)) continue;
+    const prev = logKcalByDate.get(log.workoutDate) ?? 0;
+    logKcalByDate.set(log.workoutDate, Math.max(prev, Math.round(log.calories)));
+    hasActivityCal = true;
+  }
+
+  const mergedByDate = new Map<string, number>(activityKcalByDate);
+  for (const [date, kcal] of logKcalByDate.entries()) {
+    mergedByDate.set(date, kcal);
+  }
+
+  const sampleDays = mergedByDate.size;
+  let totalWindowKcal = 0;
+  for (const v of mergedByDate.values()) {
+    totalWindowKcal += v;
+  }
+  const avgDailyKcal =
+    sampleDays >= 3 && totalWindowKcal > 0
+      ? Math.round(totalWindowKcal / windowDays)
+      : null;
+  const todayActualKcal = mergedByDate.get(params.todayIso) ?? null;
+
+  const source: RideBurnSource =
+    avgDailyKcal === null
+      ? 'estimated'
+      : hasMeasuredKj
+        ? 'measured_kj'
+        : hasActivityCal
+          ? 'activity_cal'
+          : 'estimated';
+
+  return {
+    avgDailyKcal,
+    todayActualKcal,
+    totalWindowKcal,
+    sampleDays,
+    source,
+  };
+}
+
 export interface NutritionInput {
   weightKg: number;
   heightCm: number;
@@ -327,12 +422,18 @@ export interface NutritionInput {
   neatLevel: NeatLevel;
   weeklyRideMinutes: number;
   ftpWatts: number | null;
+  actualAvgDailyRideKcal?: number | null;
+  rideBurnSource?: RideBurnSource;
+  measuredRideDays?: number;
 }
 
 export interface NutritionTargets {
   bmr: number;
   nonExerciseTdee: number;
+  plannedDailyRideKcal: number;
   avgDailyRideKcal: number;
+  rideBurnSource: RideBurnSource;
+  measuredRideDays: number;
   tdee: number;
   targetCalories: number;
   deltaCalories: number;
@@ -378,9 +479,25 @@ export function calcNutrition(input: NutritionInput): NutritionTargets {
     input.ftpWatts && input.ftpWatts >= 60
       ? (input.ftpWatts * 0.68 * 3.6) / 60
       : input.weightKg * 0.105;
-  const avgDailyRideKcal = Math.round(
+  const plannedDailyRideKcal = Math.round(
     (Math.max(0, input.weeklyRideMinutes) * kcalPerMin) / 7,
   );
+
+  const hasMeasuredBurn =
+    typeof input.actualAvgDailyRideKcal === 'number' &&
+    Number.isFinite(input.actualAvgDailyRideKcal) &&
+    input.actualAvgDailyRideKcal > 0;
+  const minBound = Math.max(50, Math.round(plannedDailyRideKcal * 0.5));
+  const maxBound = Math.max(400, Math.round(plannedDailyRideKcal * 2.2));
+  const avgDailyRideKcal = hasMeasuredBurn
+    ? Math.max(minBound, Math.min(maxBound, Math.round(input.actualAvgDailyRideKcal!)))
+    : plannedDailyRideKcal;
+  const rideBurnSource: RideBurnSource = hasMeasuredBurn
+    ? input.rideBurnSource && input.rideBurnSource !== 'estimated'
+      ? input.rideBurnSource
+      : 'measured_kj'
+    : 'estimated';
+  const measuredRideDays = Math.max(0, Math.round(input.measuredRideDays ?? 0));
 
   const tdee = nonExerciseTdee + avgDailyRideKcal;
 
@@ -427,7 +544,10 @@ export function calcNutrition(input: NutritionInput): NutritionTargets {
   return {
     bmr,
     nonExerciseTdee,
+    plannedDailyRideKcal,
     avgDailyRideKcal,
+    rideBurnSource,
+    measuredRideDays,
     tdee,
     targetCalories,
     deltaCalories,

@@ -639,6 +639,7 @@ export const en: TranslationSchema = {
     bmrLabel: 'BMR (Basal Metabolic Rate)',
     tdeeLabel: 'TDEE (weekly ride est.)',
     tdeeBreakdown: 'Base {neat} + Ride ~{ride} kcal',
+    tdeeMeasuredBadge: 'Based on {days}-day measured ride kJ',
     targetCalLabel: 'Daily Calorie Target',
     proteinLabel: 'Daily Protein Target',
     kcalPerDay: 'kcal/day',
