@@ -76,13 +76,33 @@ export const en: TranslationSchema = {
     },
     performance_12w: {
       title: '12-Week Power & Gran Fondo',
-      subtitle: 'Threshold/VO2max + 50–100 km long rides · Threshold tests W1/7/12',
+      subtitle: 'Threshold/VO2max + 50–160 km long rides · Threshold tests W1/7/12',
       badge: '12 wks',
     },
     endurance_build_12w: {
       title: '12-Week Endurance & Fitness Build',
       subtitle: 'Build aerobic Z2 base, Sweet Spot & VO2max · Zero weight-cut pressure',
       badge: '12 wks',
+    },
+    time_crunched_8w: {
+      title: '8-Week Time-Crunched (3–5 h/wk)',
+      subtitle: 'Built for 3–4 tight 45–60m sessions · High-yield Sweet Spot & VO2',
+      badge: '8 wks',
+    },
+    climbing_8w: {
+      title: '8-Week Climbing W/kg & Torque',
+      subtitle: 'Low-cadence 55–65 rpm muscular torque intervals to boost climb power',
+      badge: '8 wks',
+    },
+    group_ride_8w: {
+      title: '8-Week Fast Group Ride Prep',
+      subtitle: '30s Z6 surge + 90s Sweet Spot chase blocks for fast weekend packs',
+      badge: '8 wks',
+    },
+    return_to_ride_4w: {
+      title: '4-Week Return-to-Ride Ramp',
+      subtitle: 'Gentle Z1–Z2 re-entry after illness or layoff · Zero W1–W2 shocks',
+      badge: '4 wks',
     },
   },
   genders: {
@@ -141,6 +161,24 @@ export const en: TranslationSchema = {
   deloadCadences: {
     '3:1': '3:1 · Standard (deload wk 4)',
     '2:1': '2:1 · Recovery / Masters 40+ (deload wk 3)',
+  },
+  tidModels: {
+    auto: {
+      title: 'Auto (Matched to Time Budget)',
+      desc: 'Sweet Spot when <4.5h/wk; Polarized on >=5d & >=7h/wk Endurance; Pyramidal otherwise.',
+    },
+    polarized: {
+      title: 'Polarized (80/20)',
+      desc: '80% truly easy Z1–Z2 plus crisp Z4–Z5 key days; strips out grey-zone Tempo.',
+    },
+    pyramidal: {
+      title: 'Pyramidal',
+      desc: 'Strong Z2 base layered with progressive Tempo/Sweet Spot and Threshold/VO2.',
+    },
+    sweet_spot: {
+      title: 'Sweet Spot Base',
+      desc: 'High return-on-time 88–94% FTP progression on tight weekly schedules.',
+    },
   },
   neatLevels: {
     sedentary: 'Sedentary (desk work)',
@@ -351,6 +389,9 @@ export const en: TranslationSchema = {
     onBikeBottlesSuffix: '{n} × 500ml',
     onBikeDualSourceNote: 'Above 60 g/h: pair glucose:fructose 1:0.8 for smooth gut absorption.',
     onBikeWaterOnlyNote: 'Easy ride under 55m: water or light electrolytes are enough.',
+    offBikeHeading: 'Off-Bike Today',
+    offBikeStrengthTag: 'Rønnestad Strength',
+    offBikeMobilityTag: 'Recovery Mobility',
   },
   checklists: {
     indoor_fan: 'Turn on direct cooling fan',
@@ -508,11 +549,37 @@ export const en: TranslationSchema = {
       coachTip: 'Keep heart rate 5-8 bpm lower than a normal Saturday to clear fatigue.',
     },
     gran_fondo_sat: {
-      title: 'Gran Fondo Endurance (50–100 km)',
+      title: 'Gran Fondo Endurance (50–160 km)',
       structure: '20m Z1-Z2 warm-up + steady Z2 endurance with 2 gentle Tempo sections + 10m cool-down',
-      fuelReminder: 'Solid carb breakfast 40m prior; aim for 30-45g carbs per hour on the bike.',
+      fuelReminder: 'Solid carb breakfast 40m prior; fuel 60–90g carbs/hour plus electrolytes on the bike.',
       rpeText: 'Long steady durability (RPE 5-6/10): pace conservatively so the final 20 km stay strong.',
       coachTip: 'Sip fluids every 15 minutes to prevent cardiac drift in heat.',
+    },
+    climbing_torque: {
+      title: 'Low-Cadence Climbing Torque (55–65 rpm)',
+      gearing: 'Big ring mid-cassette (ERG or steep resistance)',
+      rpeText: 'Controlled 55–65 rpm torque at Sweet Spot (RPE 7/10); keep hips anchored and hands relaxed.',
+      coachTip: 'Drive smoothly around the full pedal stroke to build climbing force without straining knees.',
+    },
+    outdoor_climbing_torque: {
+      title: 'Outdoor: Climbing Torque (55–65 rpm)',
+      structure: '10m warm-up + 6–9m low-cadence climbs (86–94% FTP @ 55–65 rpm) with 4m 90 rpm spin-outs + 8m cool-down',
+      fuelReminder: 'Light banana 25m prior and carry 2 electrolyte bottles.',
+      rpeText: 'Strong muscular load (RPE 7/10); drop gear and spin faster immediately if any knee discomfort appears.',
+      coachTip: 'Use a steady 4–7% grade or calm headwind stretch while keeping your torso quiet.',
+    },
+    group_ride_surge: {
+      title: 'Fast Pack: 30s Z6 Surge + 90s SS',
+      gearing: 'Responsive ERG or crisp road gearing shifts',
+      rpeText: 'Punch hard for 30s (RPE 9) then settle smoothly into 90s Sweet Spot chase pace (RPE 7).',
+      coachTip: 'Control breathing inside the 90s chase so pack accelerations stop dropping you.',
+    },
+    outdoor_group_surge: {
+      title: 'Outdoor: Group Surge & Chase',
+      structure: '10m warm-up + 2–3 sets of (4×[30s Z6 surge + 90s SS chase]) with 5m Z2 rests + 8m cool-down',
+      fuelReminder: 'Have 25–30g fast carbs 20m prior and bring cooled electrolyte bottles.',
+      rpeText: 'Hard sprint snap into steady high-speed tempo matching corner exits and rollers.',
+      coachTip: 'Check road sightlines before every 30s acceleration and spin smoothly at set completion.',
     },
     recovery_sun: {
       title: 'Active Recovery Spin',
@@ -559,6 +626,7 @@ export const en: TranslationSchema = {
     rpeTag: 'Talk Test',
     currentWeekTag: 'Current',
     swappedTag: 'Swapped',
+    strengthTag: '+ Rønnestad Strength',
     toggleRideAria: 'Toggle ride completion',
     statusActive: 'Active',
     statusCompleted: 'Completed',
@@ -810,6 +878,12 @@ export const en: TranslationSchema = {
     weekendCapLabel: 'Weekend Cap (min)',
     baselineVolumeLabel: 'Current Volume',
     deloadCadenceLabel: 'Deload Rhythm',
+    tidModelLabel: 'Intensity Model (TID)',
+    tidModelHint: 'Shapes how easy Z2, Tempo, Sweet Spot, and VO2max blocks balance across the season.',
+    reversePeriodizationLabel: 'Rainy-Season Reverse Periodization',
+    reversePeriodizationHint: 'Front-load short indoor intensity blocks in rainy months, then expand long outdoor volume later.',
+    includeStrengthLabel: 'Include Rønnestad Heavy Strength (25m)',
+    includeStrengthHint: 'Schedules 2×/wk Base and 1×/wk Maintenance strength cleanly away from hard or long rides.',
     mastersHint: 'At 40+, a 2:1 deload rhythm helps recovery keep pace between heavy blocks.',
     nutritionProfileTitle: 'Nutrition & Body Metrics',
     nutritionProfileNote: 'Used for BMR/Calorie estimates in Zones and age recovery cues.',
@@ -854,6 +928,10 @@ export const en: TranslationSchema = {
     tidZ3Label: 'Hard (Z5+)',
     tidGreyWarning: 'Grey-Zone Trap: easy days are creeping too hard into Tempo/Sub-Threshold.',
     tidHealthy: 'Your easy vs. hard distribution looks balanced.',
+    tidSweetSpotAligned: 'Aligned with Sweet Spot Base model (higher Tempo/SS share expected on tight budgets).',
+    deload21Title: 'Suggested switch to 2:1 recovery cadence',
+    deload21AcceptBtn: 'Switch to 2:1',
+    deload21DismissBtn: 'Dismiss 28d',
     durabilityTitle: 'Aerobic Durability (EF & Pw:HR)',
     durabilitySub: 'Tracks heart-rate stability across steady 60+ min Z2 endurance rides.',
     durabilityPwHrLabel: 'Avg Pw:HR Drift',

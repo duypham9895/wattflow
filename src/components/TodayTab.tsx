@@ -1459,6 +1459,73 @@ export function TodayTab({
             </ul>
           </div>
 
+          {/* Off-Bike Rønnestad Strength & Mobility Session */}
+          {selectedDay.offBike && (
+            <div className="space-y-2 border-t border-[var(--rule)] pt-3.5" data-testid="today-offbike-section">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-[14px] font-bold text-[var(--text-primary)]">
+                    {t.today.offBikeHeading}
+                  </h3>
+                  <span
+                    className={`text-[13px] font-semibold ${
+                      selectedDay.offBike.kind === 'heavy_strength'
+                        ? 'text-[var(--indoor-text)]'
+                        : 'text-[var(--recovery-text)]'
+                    }`}
+                  >
+                    {selectedDay.offBike.kind === 'heavy_strength'
+                      ? t.today.offBikeStrengthTag
+                      : t.today.offBikeMobilityTag}
+                  </span>
+                </div>
+                <span className="tabular-nums text-[13px] font-semibold text-[var(--text-secondary)]">
+                  {selectedDay.offBike.durationMin} {minUnit}
+                </span>
+              </div>
+              <p className="text-[14px] font-semibold text-[var(--text-primary)]">
+                {lang === 'vi' ? selectedDay.offBike.titleVi : selectedDay.offBike.titleEn}
+              </p>
+              <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                {lang === 'vi'
+                  ? selectedDay.offBike.phaseNoteVi
+                  : selectedDay.offBike.phaseNoteEn}
+              </p>
+              <ul className="divide-y divide-[var(--rule)]">
+                {selectedDay.offBike.exercises.map((ex) => {
+                  const key = `offbike_${ex.id}`;
+                  const checked = Boolean(log.checklist[key]);
+                  return (
+                    <li key={ex.id}>
+                      <label className="flex min-h-[44px] cursor-pointer items-center gap-3 py-2">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleChecklistItem(selectedDay.date, key)}
+                          className="h-5 w-5 shrink-0 rounded"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <span
+                            className={`block text-[14px] leading-snug ${
+                              checked
+                                ? 'text-[var(--text-muted)] line-through'
+                                : 'text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {lang === 'vi' ? ex.nameVi : ex.nameEn}
+                          </span>
+                          <span className="tabular-nums block text-[13px] text-[var(--text-secondary)]">
+                            {lang === 'vi' ? ex.setsRepsVi : ex.setsRepsEn}
+                          </span>
+                        </div>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
           {/* Fatigue + Notes */}
           <div className="space-y-4 border-t border-[var(--rule)] pt-3.5">
             <div className="space-y-2">

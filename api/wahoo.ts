@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { decryptSecret, encryptSecret } from './_lib/cryptoBox.js';
 import { generatePkcePair, signPkceState, verifyPkceState } from './_lib/pkceState.js';
@@ -25,10 +26,20 @@ function actionParam(req: VercelRequest): string {
   return typeof req.query.action === 'string' ? req.query.action : '';
 }
 
-async function ensureFreshWahooToken(
+export async function ensureFreshWahooToken(
   userId: string,
-): Promise<{ accessToken: string }> {
-  const admin = getSupabaseAdmin();
+  opts?: {
+    forceRefresh?: boolean;
+    admin?: SupabaseClient;
+    fetchImpl?: typeof fetch;
+    nowSec?: number;
+    clientId?: string;
+    clientSecret?: string;
+  },
+): Promise<{ accessToken: string; refreshed: boolean }> {
+  const admin = opts?.admin ?? getSupabaseAdmin();
+  const fetchImpl = opts?.fetchImpl ?? fetch;
+  const nowSec = opts?.nowSec ?? Math.floor(Date.now() / 1000);
   const { data: conn } = await admin
     .from('provider_connections')
     .select('access_token_enc, refresh_token_enc, expires_at')
@@ -37,19 +48,26 @@ async function ensureFreshWahooToken(
     .maybeSingle();
   if (!conn) throw new Error('Wahoo Cloud is not connected');
 
-  const nowSec = Math.floor(Date.now() / 1000);
-  if (!conn.expires_at || conn.expires_at > nowSec + 120 || !conn.refresh_token_enc) {
-    return { accessToken: decryptSecret(conn.access_token_enc) };
+  const expiresAt = conn.expires_at != null ? Number(conn.expires_at) : null;
+  const needsRefresh =
+    Boolean(opts?.forceRefresh) || (expiresAt !== null && expiresAt <= nowSec + 120);
+  if (!needsRefresh) {
+    return { accessToken: decryptSecret(conn.access_token_enc), refreshed: false };
+  }
+  if (!conn.refresh_token_enc) {
+    if (opts?.forceRefresh) throw new Error('Wahoo refresh token expired');
+    return { accessToken: decryptSecret(conn.access_token_enc), refreshed: false };
   }
 
-  const clientId = process.env.WAHOO_CLIENT_ID;
-  const clientSecret = process.env.WAHOO_CLIENT_SECRET;
+  const clientId = opts?.clientId ?? process.env.WAHOO_CLIENT_ID;
+  const clientSecret = opts?.clientSecret ?? process.env.WAHOO_CLIENT_SECRET;
   if (!clientId || !clientSecret) {
-    return { accessToken: decryptSecret(conn.access_token_enc) };
+    if (opts?.forceRefresh) throw new Error('Missing Wahoo OAuth configuration');
+    return { accessToken: decryptSecret(conn.access_token_enc), refreshed: false };
   }
 
   const refreshToken = decryptSecret(conn.refresh_token_enc);
-  const resp = await fetch('https://api.wahooligan.com/oauth/token', {
+  const resp = await fetchImpl('https://api.wahooligan.com/oauth/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -65,7 +83,7 @@ async function ensureFreshWahooToken(
   const refreshed = (await resp.json()) as WahooTokenJson;
   if (!refreshed.access_token) throw new Error('Invalid Wahoo refresh response');
 
-  // Persist both new access token and rotated single-use refresh token atomically
+  // Persist refreshed OAuth tokens atomically
   await admin
     .from('provider_connections')
     .update({
@@ -79,7 +97,67 @@ async function ensureFreshWahooToken(
     .eq('user_id', userId)
     .eq('provider', 'wahoo');
 
-  return { accessToken: refreshed.access_token };
+  return { accessToken: refreshed.access_token, refreshed: true };
+}
+
+export async function fetchWahooWorkoutsWithRetry(params: {
+  accessToken: string;
+  refreshAccessToken: () => Promise<string>;
+  fetchImpl?: typeof fetch;
+  perPage?: number;
+}): Promise<{ resp: Response; retriedAuth: boolean; accessToken: string }> {
+  const fetchImpl = params.fetchImpl ?? fetch;
+  const perPage = params.perPage ?? 50;
+  const url = `https://api.wahooligan.com/v1/workouts?per_page=${perPage}`;
+  let currentToken = params.accessToken;
+  let resp = await fetchImpl(url, {
+    headers: { Authorization: `Bearer ${currentToken}` },
+  });
+  let retriedAuth = false;
+  if (resp.status === 401) {
+    retriedAuth = true;
+    currentToken = await params.refreshAccessToken();
+    resp = await fetchImpl(url, {
+      headers: { Authorization: `Bearer ${currentToken}` },
+    });
+  }
+  return { resp, retriedAuth, accessToken: currentToken };
+}
+
+export async function pushWahooPlansWithRetry(params: {
+  workouts: WorkoutPushInput[];
+  ftpWatts: number;
+  accessToken: string;
+  refreshAccessToken: () => Promise<string>;
+  fetchImpl?: typeof fetch;
+}): Promise<{ pushedCount: number; retriedAuth: boolean }> {
+  const fetchImpl = params.fetchImpl ?? fetch;
+  let currentToken = params.accessToken;
+  let pushedCount = 0;
+  let retriedAuth = false;
+
+  const postPlan = (token: string, planPayload: Record<string, unknown>) =>
+    fetchImpl('https://api.wahooligan.com/v1/plans', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ plan: planPayload }),
+    });
+
+  for (const w of params.workouts) {
+    const planPayload = buildWahooPlanPayload(w, params.ftpWatts);
+    let resp = await postPlan(currentToken, planPayload);
+    if (resp.status === 401 && !retriedAuth) {
+      retriedAuth = true;
+      currentToken = await params.refreshAccessToken();
+      resp = await postPlan(currentToken, planPayload);
+    }
+    if (resp.ok) pushedCount += 1;
+  }
+
+  return { pushedCount, retriedAuth };
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -201,10 +279,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (action === 'sync' && req.method === 'POST') {
-      const { accessToken } = await ensureFreshWahooToken(user.id);
+      const { accessToken } = await ensureFreshWahooToken(user.id, { admin });
       const ftpWatts = await fetchLatestUserFtp(admin, user.id);
-      const resp = await fetch('https://api.wahooligan.com/v1/workouts?per_page=30', {
-        headers: { Authorization: `Bearer ${accessToken}` },
+      const { resp } = await fetchWahooWorkoutsWithRetry({
+        accessToken,
+        perPage: 50,
+        refreshAccessToken: async () =>
+          (await ensureFreshWahooToken(user.id, { forceRefresh: true, admin })).accessToken,
       });
       if (!resp.ok) {
         return res.status(502).json({ error: 'Failed to fetch Wahoo Cloud workouts' });
@@ -239,7 +320,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (action === 'push-plan' && req.method === 'POST') {
-      const { accessToken } = await ensureFreshWahooToken(user.id);
+      const { accessToken } = await ensureFreshWahooToken(user.id, { admin });
       const ftpWatts = await fetchLatestUserFtp(admin, user.id);
       const body = (req.body ?? {}) as { workouts?: WorkoutPushInput[] };
       const workouts = Array.isArray(body.workouts) ? body.workouts.slice(0, 14) : [];
@@ -247,19 +328,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: 'No workouts provided' });
       }
 
-      let pushedCount = 0;
-      for (const w of workouts) {
-        const planPayload = buildWahooPlanPayload(w, ftpWatts);
-        const resp = await fetch('https://api.wahooligan.com/v1/plans', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ plan: planPayload }),
-        });
-        if (resp.ok) pushedCount += 1;
-      }
+      const { pushedCount } = await pushWahooPlansWithRetry({
+        workouts,
+        ftpWatts,
+        accessToken,
+        refreshAccessToken: async () =>
+          (await ensureFreshWahooToken(user.id, { forceRefresh: true, admin })).accessToken,
+      });
 
       const syncedAt = new Date().toISOString();
       await admin
@@ -275,6 +350,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (err) {
     if (err instanceof UnauthorizedError) {
       return res.status(401).json({ error: err.message });
+    }
+    if (err instanceof Error && err.message === 'Wahoo Cloud is not connected') {
+      return res.status(400).json({ error: err.message });
     }
     return res.status(500).json({ error: 'Wahoo Cloud connector error' });
   }

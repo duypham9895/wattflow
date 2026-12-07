@@ -11,6 +11,7 @@ import {
   computeRecentDailyRideBurnKcal,
   getEffectiveFtp,
   getIndoorFolderForZone,
+  isWeightCutCycleType,
   POWER_ZONES,
   resolveHrZones,
 } from '../utils/physiology';
@@ -196,7 +197,8 @@ export function ZonesTab() {
 
   const isMaint = activeCycle.type === 'maintenance_4w';
   const isPerf = activeCycle.type === 'performance_12w';
-  const isEndurance = activeCycle.type === 'endurance_build_12w';
+  const isEndurance =
+    !isMaint && !isPerf && !isWeightCutCycleType(activeCycle.type);
   const climateMode: ClimateMode = data.profile.climateMode ?? 'cool';
   const hasDistinctIndoorFtp =
     data.profile.sensorTier === 'power' &&

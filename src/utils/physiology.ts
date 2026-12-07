@@ -949,8 +949,12 @@ export function calcNutrition(input: NutritionInput): NutritionTargets {
 
   const isCut = isWeightCutCycleType(input.cycleType);
   const refWeight = Math.min(input.weightKg, Math.max(50, input.targetWeightKg));
-  const minProt = Math.round(refWeight * (isCut || age >= 40 ? 1.8 : 1.6));
-  const maxProt = Math.round(refWeight * (isCut || age >= 40 ? 2.1 : 1.9));
+  const minProt = Math.round(
+    refWeight * (age >= 50 ? 1.9 : isCut || age >= 40 ? 1.8 : 1.6),
+  );
+  const maxProt = Math.round(
+    refWeight * (age >= 50 ? 2.2 : isCut || age >= 40 ? 2.1 : 1.9),
+  );
   const proteinLabel = `${minProt}–${maxProt} g`;
   const proteinMidG = Math.round((minProt + maxProt) / 2);
 

@@ -59,19 +59,26 @@ def seed_guest_state(
     cycle_type: str = "endurance_build_12w",
     ftp_watts: int = 220,
     weekday_cap: int = 60,
+    weekend_cap: int = 120,
     climate_mode: str = "cool",
+    tid_model: str = "auto",
+    reverse_periodization: bool = False,
+    include_strength: bool = False,
+    birth_year: int = 1995,
+    deload_cadence: str = "3:1",
+    logs: dict | None = None,
     activities: list | None = None,
 ) -> dict:
     today = today_vn()
     start_date = add_days(today, -((datetime.strptime(today, "%Y-%m-%d").weekday())))
-    total_weeks = 16 if cycle_type == "base_cut_16w" else 12
-    target_wt = 70.0 if cycle_type == "base_cut_16w" else 74.0
+    total_weeks = 16 if cycle_type == "base_cut_16w" else (8 if cycle_type in ("cut_8w", "time_crunched_8w", "climbing_8w", "group_ride_8w") else (4 if cycle_type in ("maintenance_4w", "return_to_ride_4w") else 12))
+    target_wt = 70.0 if cycle_type in ("base_cut_16w", "cut_8w", "cut_12w") else 74.0
     return {
         "version": 2,
         "profile": {
             "gender": "male",
             "heightCm": 175,
-            "birthYear": 1995,
+            "birthYear": birth_year,
             "maxHr": 191,
             "lthr": 172,
             "restingHr": 52,
@@ -86,9 +93,13 @@ def seed_guest_state(
             "computerInfo": "GPS Head Unit",
             "weeklyDays": [1, 2, 4, 6, 7],
             "weekdayCapMin": weekday_cap,
-            "weekendCapMin": 120,
+            "weekendCapMin": weekend_cap,
             "baselineVolume": "moderate",
-            "deloadCadence": "3:1",
+            "deloadCadence": deload_cadence,
+            "tidModel": tid_model,
+            "reversePeriodization": reverse_periodization,
+            "includeStrength": include_strength,
+            "dismissedTwoToOneUntil": None,
             "neatLevel": "sedentary",
             "clusterHybrid": True,
             "preferredLang": lang,
@@ -110,7 +121,7 @@ def seed_guest_state(
             }
         ],
         "activeCycleId": "e2e-season-1",
-        "logs": {},
+        "logs": logs or {},
         "ftpHistory": [{"id": "ftp-1", "date": start_date, "watts": ftp_watts, "labelKey": "week1"}],
         "weightHistory": [{"id": "wt-1", "date": start_date, "weightKg": 74.0}],
         "activities": activities or [],
@@ -312,12 +323,136 @@ def run_e2e() -> None:
                     check_layout_and_targets(page, f"E2E-7 Settings {lang}")
                     ctx.close()
 
+                # --- E2E-1 (M4 D11/D12/D13): NewCycleModal lists all 10 goal cycles & creates climbing_8w ---
+                for lang in ["vi", "en"]:
+                    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+                    seed = seed_guest_state(lang=lang)
+                    add_seed_init_script(ctx, lang, seed)
+                    page = ctx.new_page()
+                    page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+                    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+                    page.goto(f"{BASE_URL}/plan", wait_until="networkidle")
+                    page.locator("h1:visible").first.wait_for()
+                    new_btn_text = "Tạo chu kỳ mới" if lang == "vi" else "New Cycle"
+                    page.get_by_role("button", name=new_btn_text).click()
+                    dlg = page.locator("dialog[open]")
+                    dlg.wait_for()
+                    cycle_btns = dlg.locator("button[aria-pressed]")
+                    assert cycle_btns.count() == 10, f"[{lang}] Expected all 10 cycle choices, got {cycle_btns.count()}"
+                    climb_txt = "Leo Đèo & Lực Đạp 8 Tuần" if lang == "vi" else "8-Week Climbing W/kg & Torque"
+                    dlg.get_by_role("button", name=climb_txt).click()
+                    create_txt = "Tạo & Kích hoạt" if lang == "vi" else "Create & Activate"
+                    dlg.get_by_role("button", name=create_txt).click()
+                    page.wait_for_timeout(150)
+                    assert climb_txt in page.locator("main").inner_text(), f"[{lang}] New climbing_8w cycle not activated"
+                    check_layout_and_targets(page, f"E2E-1 Plan NewCycle {lang}")
+                    ctx.close()
+
+                # --- E2E-4 (M4 D10/D11/D12): Settings TID, Reverse Periodization, Strength & 300m cap ---
+                for lang in ["vi", "en"]:
+                    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+                    seed = seed_guest_state(lang=lang)
+                    add_seed_init_script(ctx, lang, seed)
+                    page = ctx.new_page()
+                    page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+                    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+                    page.goto(f"{BASE_URL}/progress/settings", wait_until="networkidle")
+                    page.locator("#progress-settings:visible").wait_for()
+                    page.select_option("#st-tid-model", "polarized")
+                    page.select_option("#st-weekend-cap", "300")
+                    page.locator("#st-reverse-periodization").check()
+                    page.locator("#st-include-strength").check()
+                    page.wait_for_timeout(150)
+                    check_layout_and_targets(page, f"E2E-4 Settings Models {lang}")
+
+                    # Reload verifies persisted Settings cleanly
+                    page.reload(wait_until="networkidle")
+                    page.locator("#progress-settings:visible").wait_for()
+                    assert page.locator("#st-tid-model").input_value() == "polarized"
+                    assert page.locator("#st-weekend-cap").input_value() == "300"
+                    assert page.locator("#st-reverse-periodization").is_checked()
+                    assert page.locator("#st-include-strength").is_checked()
+                    ctx.close()
+
+                # --- E2E-5 (M4 D14): Masters fatigued 2:1 auto-suggestion 1-tap switch ---
+                today_iso = today_vn()
+                prev_day = add_days(today_iso, -1)
+                for lang in ["vi", "en"]:
+                    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+                    fat_logs = {
+                        f"e2e-season-1:{prev_day}": {
+                            "cycleId": "e2e-season-1",
+                            "workoutDate": prev_day,
+                            "completed": True,
+                            "fatigue": 5,
+                            "checklist": {},
+                        }
+                    }
+                    seed = seed_guest_state(
+                        lang=lang,
+                        birth_year=1974,
+                        deload_cadence="3:1",
+                        logs=fat_logs,
+                    )
+                    add_seed_init_script(ctx, lang, seed)
+                    page = ctx.new_page()
+                    page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+                    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+                    page.goto(f"{BASE_URL}/progress", wait_until="networkidle")
+                    banner = page.locator('[data-testid="deload-2to1-banner"]')
+                    banner.wait_for()
+                    check_layout_and_targets(page, f"E2E-5 2:1 Banner {lang}")
+                    accept_lbl = "Chuyển ngay sang 2:1" if lang == "vi" else "Switch to 2:1"
+                    banner.get_by_role("button", name=accept_lbl).click()
+                    page.wait_for_timeout(150)
+                    assert banner.count() == 0, f"[{lang}] 2:1 banner should dismiss after switching"
+
+                    page.goto(f"{BASE_URL}/progress/settings", wait_until="networkidle")
+                    assert page.locator("#st-deload-cadence").input_value() == "2:1"
+                    ctx.close()
+
+                # --- E2E-6 (M5 D15): Off-bike Rønnestad Heavy Strength & Mobility interactive checklists ---
+                for lang, vp in [("vi", {"width": 390, "height": 844}), ("en", {"width": 1280, "height": 800})]:
+                    ctx = browser.new_context(viewport=vp)
+                    seed = seed_guest_state(lang=lang, include_strength=True)
+                    add_seed_init_script(ctx, lang, seed)
+                    page = ctx.new_page()
+                    page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+                    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+                    # Rest Wed w1-d3 in endurance_build_12w (Base Phase 1 -> Rønnestad Heavy Strength 2x)
+                    page.goto(f"{BASE_URL}/today?day=w1-d3", wait_until="networkidle")
+                    off = page.locator('[data-testid="today-offbike-section"]')
+                    off.wait_for()
+                    off_text = off.inner_text()
+                    assert "Rønnestad" in off_text and "Half Squat" in off_text, f"[{lang}] Strength session missing on Rest Wed"
+                    first_cb = off.locator('input[type="checkbox"]').first
+                    first_cb.check()
+                    assert first_cb.is_checked()
+                    check_layout_and_targets(page, f"E2E-6 Strength Day {lang} {vp['width']}px")
+
+                    # Key intensity Mon w1-d1 must NOT show Heavy Strength
+                    page.goto(f"{BASE_URL}/today?day=w1-d1", wait_until="networkidle")
+                    assert page.locator('[data-testid="today-offbike-section"]').count() == 0
+
+                    # Deload W4 Wed w4-d3 gets 1 strength, so Fri w4-d5 gets Knee/Hip/Lumbar Mobility
+                    page.goto(f"{BASE_URL}/today?day=w4-d5", wait_until="networkidle")
+                    mob = page.locator('[data-testid="today-offbike-section"]')
+                    mob.wait_for()
+                    mob_text = mob.inner_text()
+                    assert "Couch Stretch" in mob_text, f"[{lang}] Mobility session missing on remaining Deload Rest Fri"
+                    check_layout_and_targets(page, f"E2E-6 Mobility Day {lang} {vp['width']}px")
+                    ctx.close()
+
             finally:
                 browser.close()
 
             assert len(console_errors) == 0, f"Console errors detected: {console_errors}"
             assert len(page_errors) == 0, f"Page errors detected: {page_errors}"
-            print("test-e2e-playwright PASS (E2E-2, E2E-3 & E2E-7 across VI/EN 390px & 1280px verified)")
+            print("test-e2e-playwright PASS (E2E-1..E2E-7 across VI/EN 390px & 1280px verified)")
     finally:
         try:
             os.killpg(os.getpgid(server.pid), signal.SIGTERM)

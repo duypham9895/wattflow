@@ -45,6 +45,7 @@ import type {
   RideActivity,
   RideMode,
   SensorTier,
+  TidModel,
 } from '../types/wattflow';
 import {
   addDays,
@@ -55,14 +56,18 @@ import {
 } from '../utils/dates';
 import { parseRideFile } from '../utils/fitImporter';
 import { buildNiceAxisScale } from '../utils/chartScale';
-import { calcAgeFromBirthYear, calcWPerKg } from '../utils/physiology';
+import {
+  calcAgeFromBirthYear,
+  calcWPerKg,
+  isWeightCutCycleType,
+} from '../utils/physiology';
 import { detectPlatformEnv } from '../utils/platform';
 import { CloudSyncSettings } from './CloudSyncSettings';
 import { ShareCardModal } from './ShareCardModal';
 
 const ALL_DAYS: DayOfWeekIndex[] = [1, 2, 3, 4, 5, 6, 7];
 const WEEKDAY_CAPS = [30, 45, 60, 75, 90] as const;
-const WEEKEND_CAPS = [60, 90, 120, 150, 180] as const;
+const WEEKEND_CAPS = [60, 90, 120, 150, 180, 240, 300, 360] as const;
 
 interface ChartPoint {
   dayOffset: number;
@@ -545,10 +550,7 @@ export function ProgressTab({
     () => [...(data.activities ?? [])].sort((a, b) => b.startTimeIso.localeCompare(a.startTimeIso)),
     [data.activities],
   );
-  const isWeightCutCycle =
-    activeCycle.type === 'base_cut_16w' ||
-    activeCycle.type === 'cut_8w' ||
-    activeCycle.type === 'cut_12w';
+  const isWeightCutCycle = isWeightCutCycleType(activeCycle.type);
 
   const readinessColorClass =
     diagnostics.readiness === 'red'
@@ -641,6 +643,47 @@ export function ProgressTab({
             </div>
           </div>
         </div>
+      )}
+
+      {diagnostics.deloadRecommendation.shouldSuggestTwoToOne && (
+        <aside
+          data-testid="deload-2to1-banner"
+          className="space-y-2.5 border-l-2 border-[var(--amber)] pl-3 py-1"
+        >
+          <p className="text-[14px] font-bold text-[var(--amber-text)]">
+            {t.progress.deload21Title}
+          </p>
+          <ul className="space-y-0.5 text-[13px] text-[var(--text-secondary)]">
+            {(lang === 'vi'
+              ? diagnostics.deloadRecommendation.reasonsVi
+              : diagnostics.deloadRecommendation.reasonsEn
+            ).map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={() =>
+                updateProfile({ deloadCadence: '2:1', dismissedTwoToOneUntil: null })
+              }
+              className="wf-btn min-h-[44px] rounded-xl bg-[var(--accent-volt)] px-3.5 text-[13px] font-bold text-[var(--accent-volt-ink)]"
+            >
+              {t.progress.deload21AcceptBtn}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                updateProfile({
+                  dismissedTwoToOneUntil: addDays(getTodayVN(), 28),
+                })
+              }
+              className="wf-btn min-h-[44px] rounded-xl border border-[var(--rule-ui)] px-3.5 text-[13px] font-semibold text-[var(--text-secondary)] wf-hover-elevated"
+            >
+              {t.progress.deload21DismissBtn}
+            </button>
+          </div>
+        </aside>
       )}
 
       <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]">
@@ -927,7 +970,11 @@ export function ProgressTab({
                   : 'border-[var(--outdoor)] text-[var(--outdoor-text)]'
               }`}
             >
-              {diagnostics.tid.greyZoneTrapped ? t.progress.tidGreyWarning : t.progress.tidHealthy}
+              {diagnostics.tid.greyZoneTrapped
+                ? t.progress.tidGreyWarning
+                : diagnostics.tid.targetModel === 'sweet_spot'
+                  ? t.progress.tidSweetSpotAligned
+                  : t.progress.tidHealthy}
             </p>
           </div>
         ) : (
@@ -1797,7 +1844,64 @@ export function ProgressTab({
               ))}
             </select>
           </div>
+
+          <div className="col-span-2 space-y-1">
+            <label htmlFor="st-tid-model" className="block text-[13px] font-medium text-[var(--text-secondary)]">
+              {t.progress.tidModelLabel}
+            </label>
+            <select
+              id="st-tid-model"
+              value={data.profile.tidModel}
+              onChange={(e) => updateProfile({ tidModel: e.target.value as TidModel })}
+              className="min-h-[44px] w-full pl-3 pr-9"
+            >
+              {(['auto', 'polarized', 'pyramidal', 'sweet_spot'] as const).map((m) => (
+                <option key={m} value={m}>
+                  {t.tidModels[m].title}
+                </option>
+              ))}
+            </select>
+            <p className="text-[13px] text-[var(--text-muted)]">
+              {t.tidModels[data.profile.tidModel ?? 'auto'].desc}
+            </p>
+          </div>
         </div>
+
+        <label className="flex min-h-[44px] cursor-pointer items-start gap-3 border-t border-[var(--rule)] py-3">
+          <input
+            id="st-reverse-periodization"
+            type="checkbox"
+            checked={Boolean(data.profile.reversePeriodization)}
+            onChange={(e) => updateProfile({ reversePeriodization: e.target.checked })}
+            className="mt-0.5 h-5 w-5 shrink-0"
+          />
+          <span className="min-w-0">
+            <span className="block text-[13px] font-semibold text-[var(--text-primary)]">
+              {t.progress.reversePeriodizationLabel}
+            </span>
+            <span className="block text-[13px] text-[var(--text-secondary)]">
+              {t.progress.reversePeriodizationHint}
+            </span>
+          </span>
+        </label>
+
+        <label className="flex min-h-[44px] cursor-pointer items-start gap-3 border-t border-[var(--rule)] py-3">
+          <input
+            id="st-include-strength"
+            type="checkbox"
+            checked={Boolean(data.profile.includeStrength)}
+            onChange={(e) => updateProfile({ includeStrength: e.target.checked })}
+            className="mt-0.5 h-5 w-5 shrink-0"
+          />
+          <span className="min-w-0">
+            <span className="block text-[13px] font-semibold text-[var(--text-primary)]">
+              {t.progress.includeStrengthLabel}
+            </span>
+            <span className="block text-[13px] text-[var(--text-secondary)]">
+              {t.progress.includeStrengthHint}
+            </span>
+          </span>
+        </label>
 
         {showMastersHint && (
           <p className="border-l-2 border-[var(--amber)] pl-3 py-0.5 text-[13px] leading-relaxed text-[var(--amber-text)]">

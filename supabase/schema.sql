@@ -32,7 +32,7 @@ create table if not exists public.cycles (
   user_id uuid not null references auth.users (id) on delete cascade,
   name_vi text not null,
   name_en text not null,
-  type text not null check (type in ('base_cut_16w', 'cut_8w', 'cut_12w', 'maintenance_4w', 'performance_12w', 'endurance_build_12w')),
+  type text not null check (type in ('base_cut_16w', 'cut_8w', 'cut_12w', 'maintenance_4w', 'performance_12w', 'endurance_build_12w', 'time_crunched_8w', 'climbing_8w', 'group_ride_8w', 'return_to_ride_4w')),
   start_date date not null,
   total_weeks integer not null default 16 check (total_weeks between 1 and 52),
   is_repeating boolean not null default false,

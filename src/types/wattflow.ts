@@ -24,6 +24,8 @@ export type BaselineVolume = 'low' | 'moderate' | 'high';
 
 export type DeloadCadence = '3:1' | '2:1';
 
+export type TidModel = 'auto' | 'polarized' | 'pyramidal' | 'sweet_spot';
+
 export type NeatLevel = 'sedentary' | 'moderate' | 'active';
 
 export type HrZoneMethod = 'lthr' | 'hrr' | 'hrmax';
@@ -41,7 +43,11 @@ export type CycleType =
   | 'cut_12w'
   | 'maintenance_4w'
   | 'performance_12w'
-  | 'endurance_build_12w';
+  | 'endurance_build_12w'
+  | 'time_crunched_8w'
+  | 'climbing_8w'
+  | 'group_ride_8w'
+  | 'return_to_ride_4w';
 
 export type CycleStatus = 'active' | 'completed' | 'archived';
 
@@ -78,6 +84,10 @@ export type WorkoutArchetype =
   | 'outdoor_sat_long'
   | 'outdoor_sat_deload'
   | 'gran_fondo_sat'
+  | 'climbing_torque'
+  | 'outdoor_climbing_torque'
+  | 'group_ride_surge'
+  | 'outdoor_group_surge'
   | 'recovery_sun'
   | 'indoor_tempo_equiv'
   | 'indoor_long_equiv'
@@ -105,6 +115,10 @@ export interface UserProfile {
   weekendCapMin: number;
   baselineVolume: BaselineVolume;
   deloadCadence: DeloadCadence;
+  tidModel: TidModel;
+  reversePeriodization: boolean;
+  includeStrength: boolean;
+  dismissedTwoToOneUntil: string | null;
   neatLevel: NeatLevel;
   clusterHybrid: boolean;
   preferredLang: Language;
@@ -297,6 +311,24 @@ export interface WattFlowDataV2 {
   stravaOAuthEnabled?: boolean;
 }
 
+export interface OffBikeExercise {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  setsRepsVi: string;
+  setsRepsEn: string;
+}
+
+export interface OffBikeSession {
+  kind: 'heavy_strength' | 'mobility';
+  durationMin: number;
+  titleVi: string;
+  titleEn: string;
+  phaseNoteVi: string;
+  phaseNoteEn: string;
+  exercises: OffBikeExercise[];
+}
+
 export interface PlannedDay {
   dayKey: DayKey;
   cycleId: string;
@@ -325,6 +357,7 @@ export interface PlannedDay {
   plannedTss?: number;
   plannedIf?: number;
   progressionLevel?: number;
+  offBike?: OffBikeSession | null;
 }
 
 export interface PlannedWeek {

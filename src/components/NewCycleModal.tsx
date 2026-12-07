@@ -4,6 +4,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type { CycleType } from '../types/wattflow';
 import { addDays, getTodayVN } from '../utils/dates';
+import { isWeightCutCycleType } from '../utils/physiology';
 
 interface NewCycleModalProps {
   dialogRef: RefObject<HTMLDialogElement | null>;
@@ -12,6 +13,10 @@ interface NewCycleModalProps {
 const CYCLE_LIST: CycleType[] = [
   'endurance_build_12w',
   'performance_12w',
+  'time_crunched_8w',
+  'climbing_8w',
+  'group_ride_8w',
+  'return_to_ride_4w',
   'maintenance_4w',
   'cut_8w',
   'cut_12w',
@@ -56,10 +61,7 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
     setTargetWeight(String(Math.max(45, Number((currentWeightKg - 4).toFixed(1)))));
   }, [currentWeightKg]);
 
-  const isWeightNeutralCycle =
-    type === 'maintenance_4w' ||
-    type === 'endurance_build_12w' ||
-    type === 'performance_12w';
+  const isWeightNeutralCycle = !isWeightCutCycleType(type);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
