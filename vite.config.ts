@@ -71,7 +71,7 @@ export default defineConfig({
         background_color: '#0C0D0F',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/today',
+        start_url: '/app',
         scope: '/',
         icons: [
           {
@@ -95,8 +95,18 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,svg}'],
-        globIgnores: ['email/**', 'privacy.html', 'terms.html'],
+        globPatterns: ['**/*.{js,css,html,svg}'],
+        globIgnores: [
+          'email/**',
+          'privacy.html',
+          'terms.html',
+          'index.html',
+          'assets/charts-vendor-*.js',
+          'assets/fit-parser-*.js',
+          'assets/fit-encoder-*.js',
+          'assets/ProgressTab-*.js',
+          'assets/WorkoutLibraryView-*.js',
+        ],
         navigateFallback: '/app.html',
         navigateFallbackDenylist: [
           /^\/api\//,
@@ -105,6 +115,21 @@ export default defineConfig({
           /^\/terms/,
           /^\/home/,
           /^\/$/,
+        ],
+        runtimeCaching: [
+          {
+            urlPattern: ({ sameOrigin, url }) =>
+              sameOrigin && /^\/assets\/.*\.(?:js|css)$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'wattflow-lazy-assets',
+              expiration: {
+                maxEntries: 60,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
         ],
       },
     }),
@@ -117,6 +142,13 @@ export default defineConfig({
       },
       output: {
         manualChunks(id) {
+          const normId = id.replace(/\\/g, '/');
+          if (normId.endsWith('/src/i18n/vi.ts')) {
+            return 'i18n-vi';
+          }
+          if (normId.endsWith('/src/i18n/en.ts')) {
+            return 'i18n-en';
+          }
           if (!id.includes('node_modules')) return;
           if (
             id.includes('/recharts/') ||

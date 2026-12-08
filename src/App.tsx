@@ -12,6 +12,7 @@ import { Header } from './components/Header';
 import { TodayTab } from './components/TodayTab';
 import { findDayByDateInCycle } from './data/cycleGenerator';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
+import type { TranslationSchema } from './i18n/vi';
 import {
   buildPathForRoute,
   hasAuthCallbackParams,
@@ -24,7 +25,7 @@ import {
 } from './lib/router';
 import { getActivePersistedTimerDayDate } from './lib/timerStorage';
 import { useWattFlow, WattFlowProvider } from './store/useWattFlowStore';
-import type { DayKey, TabId } from './types/wattflow';
+import type { DayKey, Language, TabId } from './types/wattflow';
 
 const loadAuthScreen = () => import('./components/AuthScreen');
 const loadOnboardingWizard = () => import('./components/OnboardingWizard');
@@ -167,8 +168,13 @@ function WattFlowActiveShell() {
     if (hasAuthCallbackParams()) return;
     didInitialUrlSyncRef.current = true;
 
+    const hasProviderQuery = parseRouteFromUrl(
+      window.location.pathname,
+      window.location.search,
+    ).hasProviderParam;
     const targetPath = buildPathForRoute(route, todayLookup.day.dayKey);
     if (
+      !hasProviderQuery &&
       (initialResolution.shouldReplaceUrl ||
         window.location.pathname === '/' ||
         window.location.pathname === '/app') &&
@@ -511,9 +517,14 @@ function WattFlowShell() {
   return <WattFlowActiveShell />;
 }
 
-export default function App() {
+export interface AppProps {
+  initialLang: Language;
+  initialDict: TranslationSchema;
+}
+
+export default function App({ initialLang, initialDict }: AppProps) {
   return (
-    <LanguageProvider>
+    <LanguageProvider initialLang={initialLang} initialDict={initialDict}>
       <WattFlowProvider>
         <WattFlowShell />
       </WattFlowProvider>
