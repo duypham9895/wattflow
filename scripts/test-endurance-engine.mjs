@@ -27,7 +27,7 @@ export * from ${JSON.stringify(path.join(root, 'src/i18n/en.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/data/workoutLibrary.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/data/cycleGenerator.ts'))};
 export * from ${JSON.stringify(path.join(root, 'src/store/storageMigration.ts'))};
-export { parseRouteFromUrl, buildPathForRoute } from ${JSON.stringify(path.join(root, 'src/lib/router.ts'))};
+export { parseRouteFromUrl, buildPathForRoute, resolveInitialRoute } from ${JSON.stringify(path.join(root, 'src/lib/router.ts'))};
 `,
 );
 
@@ -903,6 +903,64 @@ MINUTES WATTS
   assert.equal(libParsedRoute.route.tab, 'plan');
   assert.equal(libParsedRoute.route.planView, 'library');
   assert.equal(mod.buildPathForRoute(libParsedRoute.route), '/plan/library');
+
+  const appRootRoute = mod.parseRouteFromUrl('/app', '');
+  assert.equal(appRootRoute.isRootBare, true, '/app without query must be treated as bare root for iOS restore');
+  assert.equal(appRootRoute.hasProviderParam, false);
+
+  const explicitTodayRoute = mod.parseRouteFromUrl('/today', '');
+  assert.equal(explicitTodayRoute.isRootBare, false, 'Explicit /today must not be overridden by persisted UI restore');
+
+  for (const qs of ['?strava=connected', '?intervals=connected', '?wahoo=connected', '?garmin=error']) {
+    const providerRoute = mod.parseRouteFromUrl('/app', qs);
+    assert.equal(providerRoute.route.tab, 'progress', `Expected progress tab for ${qs}`);
+    assert.equal(providerRoute.route.progressView, 'settings', `Expected settings sub-view for ${qs}`);
+    assert.equal(providerRoute.hasStravaParam, true, `Expected hasStravaParam=true for ${qs}`);
+    assert.equal(providerRoute.hasProviderParam, true, `Expected hasProviderParam=true for ${qs}`);
+  }
+
+  const prevWindow = globalThis.window;
+  const prevStorage = globalThis.localStorage;
+  try {
+    const memStore = new Map([
+      [
+        'wattflow_ui_state_v1',
+        JSON.stringify({
+          path: '/plan/library',
+          savedAt: Date.now(),
+          savedDate: '2026-12-08',
+        }),
+      ],
+    ]);
+    globalThis.localStorage = {
+      getItem: (k) => memStore.get(k) ?? null,
+      setItem: (k, v) => memStore.set(k, String(v)),
+      removeItem: (k) => memStore.delete(k),
+    };
+    globalThis.window = {
+      location: { pathname: '/app', search: '', hash: '' },
+    };
+    const restoredFromApp = mod.resolveInitialRoute('2026-12-08', null);
+    assert.equal(restoredFromApp.route.tab, 'plan');
+    assert.equal(restoredFromApp.route.planView, 'library');
+    assert.equal(restoredFromApp.shouldReplaceUrl, true);
+
+    const timerOverride = mod.resolveInitialRoute('2026-12-08', 'w1-d2');
+    assert.equal(timerOverride.route.tab, 'today');
+    assert.equal(timerOverride.route.dayKey, 'w1-d2');
+
+    globalThis.window = {
+      location: { pathname: '/today', search: '', hash: '' },
+    };
+    const explicitTodayResolved = mod.resolveInitialRoute('2026-12-08', null);
+    assert.equal(explicitTodayResolved.route.tab, 'today');
+    assert.equal(explicitTodayResolved.shouldReplaceUrl, false);
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+    if (prevStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevStorage;
+  }
 
   const pickedSample = mod.getLibraryWorkoutById('ss-classic-3x10');
   assert.ok(pickedSample);

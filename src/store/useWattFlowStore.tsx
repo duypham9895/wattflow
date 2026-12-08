@@ -15,8 +15,7 @@ import {
   generateCycle,
   makeLogKey,
 } from '../data/cycleGenerator';
-import { en } from '../i18n/en';
-import { vi } from '../i18n/vi';
+import { loadLocaleDictionary } from '../i18n/LanguageContext';
 import { clearPersistedUiState } from '../lib/router';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { clearPersistedTimer } from '../lib/timerStorage';
@@ -735,7 +734,7 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       const mutationVersionAtStart = localMutationVersionRef.current;
 
       try {
-        const resp = await fetch('/api/bootstrap', {
+        let resp = await fetch('/api/bootstrap', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -744,6 +743,32 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
           body: JSON.stringify({}),
           signal: controller.signal,
         });
+        if (resp.status === 401) {
+          const client = getSupabaseClient();
+          if (client) {
+            const { data: refreshed } = await client.auth.getSession();
+            const freshSession = refreshed.session;
+            if (
+              freshSession?.access_token &&
+              freshSession.access_token !== activeSession.access_token &&
+              !signingOutRef.current &&
+              isMountedRef.current &&
+              reqId === bootstrapReqIdRef.current
+            ) {
+              sessionRef.current = freshSession;
+              setSession(freshSession);
+              resp = await fetch('/api/bootstrap', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${freshSession.access_token}`,
+                },
+                body: JSON.stringify({}),
+                signal: controller.signal,
+              });
+            }
+          }
+        }
         if (!resp.ok) throw new Error('Bootstrap failed');
         const json = (await resp.json()) as BootstrapResponse;
         if (
@@ -959,7 +984,10 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       const reqIdBefore = bootstrapReqIdRef.current;
       try {
         let activeSession = sessionRef.current;
-        if (!activeSession || forceForStrava) {
+        const tokenExpiresSoon =
+          typeof activeSession?.expires_at === 'number' &&
+          activeSession.expires_at * 1000 - Date.now() < 60_000;
+        if (!activeSession || forceForStrava || tokenExpiresSoon) {
           const { data: sessionData } = await client.auth.getSession();
           activeSession = sessionData.session;
           if (
@@ -2127,7 +2155,9 @@ export function WattFlowProvider({ children }: { children: ReactNode }) {
       const cutoffDate = new Date(Date.parse(`${todayIso}T00:00:00Z`) + daysAhead * 86_400_000)
         .toISOString()
         .slice(0, 10);
-      const dict = data.profile.preferredLang === 'en' ? en : vi;
+      const dict = await loadLocaleDictionary(
+        data.profile.preferredLang === 'en' ? 'en' : 'vi',
+      );
       const upcoming = weeks
         .flatMap((w) => w.days)
         .filter(

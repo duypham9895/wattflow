@@ -534,12 +534,84 @@ def run_e2e() -> None:
                     assert target_banner_txt not in lib_root.inner_text(), f"[{lang}] Stale target date banner persisted after switching away"
                     ctx.close()
 
+                # --- E2E-9: iOS Home Screen /app restore, active timer priority, explicit /today, and dynamic VI <-> EN chunk switch ---
+                for vp in [{"width": 390, "height": 844}, {"width": 1280, "height": 800}]:
+                    ctx = browser.new_context(viewport=vp)
+                    seed = seed_guest_state(lang="vi")
+                    add_seed_init_script(ctx, "vi", seed)
+                    page = ctx.new_page()
+                    page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+                    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+                    # 1) Visit /plan/library, then cold-launch /app (PWA start_url) -> restores /plan/library
+                    page.goto(f"{BASE_URL}/plan/library", wait_until="networkidle")
+                    page.locator('[data-testid="workout-library-view"]:visible').wait_for()
+                    page.wait_for_timeout(120)
+                    page.goto(f"{BASE_URL}/app", wait_until="networkidle")
+                    page.locator('[data-testid="workout-library-view"]:visible').wait_for()
+                    assert page.evaluate("() => window.location.pathname") == "/plan/library", (
+                        f"Expected /app to restore /plan/library, got {page.evaluate('() => window.location.href')}"
+                    )
+                    check_layout_and_targets(page, f"E2E-9 PWA Restore Library {vp['width']}px")
+
+                    # 2) Active SessionTimer on a non-today workout day takes priority when launching /app
+                    today = today_vn()
+                    start_date = seed["cycles"][0]["startDate"]
+                    is_tue = datetime.strptime(today, "%Y-%m-%d").weekday() == 1
+                    timer_day_key = "w1-d1" if is_tue else "w1-d2"
+                    timer_day_iso = start_date if is_tue else add_days(start_date, 1)
+                    page.evaluate(
+                        """([dayIso]) => {
+                          localStorage.setItem('wattflow_session_timer_v1', JSON.stringify({
+                            dayDate: dayIso,
+                            running: true,
+                            accumulatedMs: 5000,
+                            startedAtMs: Date.now() - 8000,
+                            expanded: true,
+                          }));
+                        }""",
+                        [timer_day_iso],
+                    )
+                    page.goto(f"{BASE_URL}/app", wait_until="networkidle")
+                    page.locator('button:has-text("Tạm dừng"):visible').wait_for()
+                    restored_href = page.evaluate("() => window.location.pathname + window.location.search")
+                    assert restored_href == f"/today?day={timer_day_key}", (
+                        f"Expected /app with active timer to restore /today?day={timer_day_key}, got {restored_href}"
+                    )
+                    check_layout_and_targets(page, f"E2E-9 Active Timer Restore {vp['width']}px")
+
+                    # 3) Explicit /today link stays on /today even when persisted route points to /progress/settings
+                    page.evaluate(
+                        """([todayIso]) => {
+                          localStorage.removeItem('wattflow_session_timer_v1');
+                          localStorage.setItem('wattflow_ui_state_v1', JSON.stringify({
+                            path: '/progress/settings',
+                            savedAt: Date.now(),
+                            savedDate: todayIso,
+                          }));
+                        }""",
+                        [today],
+                    )
+                    page.goto(f"{BASE_URL}/today", wait_until="networkidle")
+                    page.locator("article:visible").first.wait_for()
+                    assert page.evaluate("() => window.location.pathname") == "/today", (
+                        f"Explicit /today should stay on /today, got {page.evaluate('() => window.location.href')}"
+                    )
+
+                    # 4) Dynamic VI -> EN -> VI locale chunk switching
+                    page.locator('header [role="group"] button', has_text="EN").click()
+                    page.locator('nav[aria-label="Primary navigation"] button:has-text("Today")').wait_for()
+                    check_layout_and_targets(page, f"E2E-9 Dynamic EN Switch {vp['width']}px")
+                    page.locator('header [role="group"] button', has_text="VI").click()
+                    page.locator('nav[aria-label="Điều hướng chính"] button:has-text("Hôm nay")').wait_for()
+                    ctx.close()
+
             finally:
                 browser.close()
 
             assert len(console_errors) == 0, f"Console errors detected: {console_errors}"
             assert len(page_errors) == 0, f"Page errors detected: {page_errors}"
-            print("test-e2e-playwright PASS (E2E-1..E2E-8 across VI/EN 390px & 1280px verified)")
+            print("test-e2e-playwright PASS (E2E-1..E2E-9 across VI/EN 390px & 1280px verified)")
     finally:
         try:
             os.killpg(os.getpgid(server.pid), signal.SIGTERM)

@@ -87,7 +87,7 @@
             (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
 
           if (isStandalone) {
-            loc.replace('/today' + loc.search + loc.hash);
+            loc.replace('/app' + loc.search + loc.hash);
             return;
           }
 
@@ -109,7 +109,7 @@
           }
 
           if (hasGuestFlag || hasCloudMeta || hasAuthToken) {
-            loc.replace('/today' + loc.search + loc.hash);
+            loc.replace('/app' + loc.search + loc.hash);
           }
         } catch (_err) {
           /* Stay safely on the public landing page when storage access is blocked. */

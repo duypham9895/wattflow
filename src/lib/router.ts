@@ -63,20 +63,29 @@ export function hasAuthCallbackParams(loc?: Location): boolean {
   );
 }
 
+const PROVIDER_CALLBACK_KEYS = ['strava', 'intervals', 'wahoo', 'garmin'] as const;
+
 export function parseRouteFromUrl(
   pathname: string,
   search: string,
-): { route: AppRoute; isRootBare: boolean; hasStravaParam: boolean } {
+): {
+  route: AppRoute;
+  isRootBare: boolean;
+  hasStravaParam: boolean;
+  hasProviderParam: boolean;
+} {
   const params = new URLSearchParams(search);
-  const stravaParam = params.get('strava');
-  const hasStravaParam =
-    stravaParam === 'connected' || stravaParam === 'error';
+  const hasProviderParam = PROVIDER_CALLBACK_KEYS.some((key) => {
+    const val = params.get(key);
+    return val === 'connected' || val === 'error';
+  });
 
-  if (hasStravaParam) {
+  if (hasProviderParam) {
     return {
       route: { tab: 'progress', planView: 'schedule', progressView: 'settings' },
       isRootBare: false,
       hasStravaParam: true,
+      hasProviderParam: true,
     };
   }
 
@@ -89,6 +98,7 @@ export function parseRouteFromUrl(
       route: { tab: 'plan', planView: 'library', progressView: 'analytics' },
       isRootBare: false,
       hasStravaParam: false,
+      hasProviderParam: false,
     };
   }
 
@@ -97,6 +107,7 @@ export function parseRouteFromUrl(
       route: { tab: 'plan', planView: 'schedule', progressView: 'analytics' },
       isRootBare: false,
       hasStravaParam: false,
+      hasProviderParam: false,
     };
   }
 
@@ -105,6 +116,7 @@ export function parseRouteFromUrl(
       route: { tab: 'zones', planView: 'schedule', progressView: 'analytics' },
       isRootBare: false,
       hasStravaParam: false,
+      hasProviderParam: false,
     };
   }
 
@@ -113,6 +125,7 @@ export function parseRouteFromUrl(
       route: { tab: 'progress', planView: 'schedule', progressView: 'settings' },
       isRootBare: false,
       hasStravaParam: false,
+      hasProviderParam: false,
     };
   }
 
@@ -121,6 +134,7 @@ export function parseRouteFromUrl(
       route: { tab: 'progress', planView: 'schedule', progressView: 'analytics' },
       isRootBare: false,
       hasStravaParam: false,
+      hasProviderParam: false,
     };
   }
 
@@ -129,6 +143,7 @@ export function parseRouteFromUrl(
       route: { tab: 'today', dayKey, planView: 'schedule', progressView: 'analytics' },
       isRootBare: false,
       hasStravaParam: false,
+      hasProviderParam: false,
     };
   }
 
@@ -137,6 +152,7 @@ export function parseRouteFromUrl(
       route: { tab: 'today', dayKey, planView: 'schedule', progressView: 'analytics' },
       isRootBare: !params.has('day'),
       hasStravaParam: false,
+      hasProviderParam: false,
     };
   }
 
@@ -144,6 +160,7 @@ export function parseRouteFromUrl(
     route: { tab: 'today', planView: 'schedule', progressView: 'analytics' },
     isRootBare: false,
     hasStravaParam: false,
+    hasProviderParam: false,
   };
 }
 
