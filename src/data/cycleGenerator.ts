@@ -355,10 +355,124 @@ function isSameDays(a: DayOfWeekIndex[], b: DayOfWeekIndex[]): boolean {
   return sa.every((v, idx) => v === sb[idx]);
 }
 
+function normalizeActiveDays(weeklyDays: DayOfWeekIndex[]): DayOfWeekIndex[] {
+  const valid = Array.from(
+    new Set(
+      weeklyDays.filter((d): d is DayOfWeekIndex =>
+        [1, 2, 3, 4, 5, 6, 7].includes(d),
+      ),
+    ),
+  ).sort((a, b) => a - b);
+  return valid.length >= 3 ? valid : [...EXACT_DUY_DAYS];
+}
+
+export function getDefaultMostlyIndoorOutdoorDays(
+  weeklyDays: DayOfWeekIndex[],
+): DayOfWeekIndex[] {
+  const activeSorted = normalizeActiveDays(weeklyDays);
+  if (activeSorted.includes(6)) return [6];
+  if (activeSorted.includes(7)) return [7];
+  return [activeSorted[activeSorted.length - 1]];
+}
+
+export function getBalancedHybridOutdoorDays(
+  weeklyDays: DayOfWeekIndex[],
+  clusterHybrid: boolean,
+): DayOfWeekIndex[] {
+  const activeSorted = normalizeActiveDays(weeklyDays);
+  const targetCount = Math.min(2, Math.max(1, activeSorted.length - 1));
+
+  if (clusterHybrid) {
+    if (isSameDays(activeSorted, EXACT_DUY_DAYS)) {
+      return [4, 6];
+    }
+    const candidates = activeSorted.filter((d) => d === 4 || d === 5 || d === 6);
+    if (candidates.length >= targetCount) return candidates.slice(-targetCount);
+    const picked: DayOfWeekIndex[] = [...candidates];
+    for (const d of [...activeSorted.slice(1)].reverse()) {
+      if (picked.length >= targetCount) break;
+      if (!picked.includes(d)) picked.push(d);
+    }
+    return picked.sort((a, b) => a - b);
+  }
+
+  const weekend = activeSorted.filter((d) => d === 6 || d === 7);
+  if (weekend.length >= targetCount) return weekend.slice(-targetCount);
+  const picked: DayOfWeekIndex[] = [...weekend];
+  for (const d of [...activeSorted.slice(1)].reverse()) {
+    if (picked.length >= targetCount) break;
+    if (!picked.includes(d)) picked.push(d);
+  }
+  return picked.sort((a, b) => a - b);
+}
+
+export function resolveHybridOutdoorDays(
+  profile: Pick<UserProfile, 'weeklyDays' | 'hybridOutdoorDays'>,
+): DayOfWeekIndex[] {
+  const activeSorted = normalizeActiveDays(profile.weeklyDays);
+  const activeSet = new Set<DayOfWeekIndex>(activeSorted);
+  if (Array.isArray(profile.hybridOutdoorDays)) {
+    return Array.from(
+      new Set(
+        profile.hybridOutdoorDays.filter((d): d is DayOfWeekIndex => activeSet.has(d)),
+      ),
+    ).sort((a, b) => a - b);
+  }
+  return getDefaultMostlyIndoorOutdoorDays(activeSorted);
+}
+
+export interface HybridSplitSummary {
+  sortedWeeklyDays: DayOfWeekIndex[];
+  resolvedOutdoorDays: DayOfWeekIndex[];
+  mostlyIndoorDays: DayOfWeekIndex[];
+  balancedDays: DayOfWeekIndex[];
+  indoorCount: number;
+  outdoorCount: number;
+  indoorPct: number;
+  isMostlyIndoorPreset: boolean;
+  isBalancedPreset: boolean;
+}
+
+export function computeHybridSplitSummary(
+  weeklyDays: DayOfWeekIndex[],
+  hybridOutdoorDays: DayOfWeekIndex[] | null | undefined,
+  clusterHybrid: boolean,
+): HybridSplitSummary {
+  const sortedWeeklyDays = normalizeActiveDays(weeklyDays);
+  const resolvedOutdoorDays = resolveHybridOutdoorDays({
+    weeklyDays: sortedWeeklyDays,
+    hybridOutdoorDays: hybridOutdoorDays ?? null,
+  });
+  const mostlyIndoorDays = getDefaultMostlyIndoorOutdoorDays(sortedWeeklyDays);
+  const balancedDays = getBalancedHybridOutdoorDays(sortedWeeklyDays, clusterHybrid);
+  const outdoorCount = resolvedOutdoorDays.length;
+  const indoorCount = Math.max(0, sortedWeeklyDays.length - outdoorCount);
+  const indoorPct =
+    sortedWeeklyDays.length > 0
+      ? Math.round((indoorCount / sortedWeeklyDays.length) * 100)
+      : 100;
+  const isMostlyIndoorPreset =
+    hybridOutdoorDays === null ||
+    hybridOutdoorDays === undefined ||
+    isSameDays(resolvedOutdoorDays, mostlyIndoorDays);
+  const isBalancedPreset =
+    !isMostlyIndoorPreset && isSameDays(resolvedOutdoorDays, balancedDays);
+
+  return {
+    sortedWeeklyDays,
+    resolvedOutdoorDays,
+    mostlyIndoorDays,
+    balancedDays,
+    indoorCount,
+    outdoorCount,
+    indoorPct,
+    isMostlyIndoorPreset,
+    isBalancedPreset,
+  };
+}
+
 function assignDayTypes(profile: UserProfile): DayTypeAssignment {
-  const daysSet = new Set<DayOfWeekIndex>(
-    profile.weeklyDays.length >= 3 ? profile.weeklyDays : EXACT_DUY_DAYS,
-  );
+  const activeSorted = normalizeActiveDays(profile.weeklyDays);
   const dayTypes: Record<DayOfWeekIndex, WorkoutType> = {
     1: 'rest',
     2: 'rest',
@@ -379,80 +493,45 @@ function assignDayTypes(profile: UserProfile): DayTypeAssignment {
   };
 
   if (profile.rideMode === 'indoor') {
-    for (const d of daysSet) dayTypes[d] = 'indoor';
+    for (const d of activeSorted) dayTypes[d] = 'indoor';
     return { dayTypes, wheelBanners };
   }
 
   if (profile.rideMode === 'outdoor') {
-    for (const d of daysSet) dayTypes[d] = 'outdoor';
+    for (const d of activeSorted) dayTypes[d] = 'outdoor';
     return { dayTypes, wheelBanners };
   }
 
-  // Hybrid mode
-  if (profile.clusterHybrid && isSameDays(Array.from(daysSet), EXACT_DUY_DAYS)) {
-    dayTypes[1] = 'indoor';
-    dayTypes[2] = 'indoor';
-    dayTypes[3] = 'rest';
-    dayTypes[4] = 'outdoor';
-    dayTypes[5] = 'rest';
-    dayTypes[6] = 'outdoor';
-    dayTypes[7] = 'indoor';
-    wheelBanners[3] = 'dismount';
-    wheelBanners[7] = 'mount';
-    return { dayTypes, wheelBanners };
-  }
-
-  const activeSorted = Array.from(daysSet).sort((a, b) => a - b);
-
-  if (profile.clusterHybrid) {
-    // Cluster Sun(7), Mon(1), Tue(2), Wed(3) as Indoor; Thu(4), Fri(5), Sat(6) as Outdoor
-    const indoorPreferred: DayOfWeekIndex[] = [7, 1, 2, 3];
-    const outdoorPreferred: DayOfWeekIndex[] = [4, 5, 6];
-    for (const d of activeSorted) {
-      if (outdoorPreferred.includes(d)) {
-        dayTypes[d] = 'outdoor';
-      } else if (indoorPreferred.includes(d)) {
-        dayTypes[d] = 'indoor';
-      }
-    }
-    const hasIndoor = activeSorted.some((d) => dayTypes[d] === 'indoor');
-    const hasOutdoor = activeSorted.some((d) => dayTypes[d] === 'outdoor');
-    if (!hasOutdoor && activeSorted.length >= 2) {
-      dayTypes[activeSorted[activeSorted.length - 1]] = 'outdoor';
-    }
-    if (!hasIndoor && activeSorted.length >= 2) {
-      dayTypes[activeSorted[0]] = 'indoor';
-    }
-
-    // Place wheel-swap banners right on transition days
-    const firstOutdoor = activeSorted.find((d) => dayTypes[d] === 'outdoor');
-    const firstIndoor = activeSorted.find((d) => dayTypes[d] === 'indoor');
-    if (firstOutdoor) {
-      const prev = ((firstOutdoor + 5) % 7 + 1) as DayOfWeekIndex;
-      wheelBanners[prev] = 'dismount';
-    }
-    if (firstIndoor) {
-      if (dayTypes[7] === 'indoor' && dayTypes[6] === 'outdoor') {
-        wheelBanners[7] = 'mount';
-      } else {
-        wheelBanners[firstIndoor] = 'mount';
-      }
-    }
-    return { dayTypes, wheelBanners };
-  }
-
-  // Unclustered hybrid: weekend rides (Sat/Sun) outdoor, weekdays indoor
+  const outdoorDays = resolveHybridOutdoorDays(profile);
+  const outdoorSet = new Set<DayOfWeekIndex>(outdoorDays);
   for (const d of activeSorted) {
-    dayTypes[d] = d === 6 || d === 7 ? 'outdoor' : 'indoor';
+    dayTypes[d] = outdoorSet.has(d) ? 'outdoor' : 'indoor';
   }
+
   const hasIndoor = activeSorted.some((d) => dayTypes[d] === 'indoor');
   const hasOutdoor = activeSorted.some((d) => dayTypes[d] === 'outdoor');
-  if (!hasOutdoor && activeSorted.length >= 2) {
-    dayTypes[activeSorted[activeSorted.length - 1]] = 'outdoor';
+
+  if (profile.clusterHybrid && hasIndoor && hasOutdoor) {
+    const n = activeSorted.length;
+    for (let i = 0; i < n; i += 1) {
+      const prevDay = activeSorted[(i - 1 + n) % n];
+      const curDay = activeSorted[i];
+      if (dayTypes[prevDay] === 'outdoor' && dayTypes[curDay] === 'indoor') {
+        wheelBanners[curDay] = 'mount';
+      }
+    }
+    for (let i = 0; i < n; i += 1) {
+      const prevDay = activeSorted[(i - 1 + n) % n];
+      const curDay = activeSorted[i];
+      if (dayTypes[prevDay] === 'indoor' && dayTypes[curDay] === 'outdoor') {
+        const prepDay = (((curDay + 5) % 7) + 1) as DayOfWeekIndex;
+        if (wheelBanners[prepDay] === null) {
+          wheelBanners[prepDay] = 'dismount';
+        }
+      }
+    }
   }
-  if (!hasIndoor && activeSorted.length >= 2) {
-    dayTypes[activeSorted[0]] = 'indoor';
-  }
+
   return { dayTypes, wheelBanners };
 }
 
@@ -1217,16 +1296,28 @@ export function generateCycle(
         ? (firstIndoor ?? ridingDays[0])
         : ridingDays[0];
 
+    const weekendOutdoorNonKey = [...ridingDays]
+      .reverse()
+      .find(
+        (d) =>
+          (d === 6 || d === 7) &&
+          dayTypes[d] === 'outdoor' &&
+          d !== keyIntensityDay,
+      );
+    const weekendAnyNonKey: DayOfWeekIndex | undefined =
+      ridingDays.includes(6) && keyIntensityDay !== 6
+        ? 6
+        : ridingDays.includes(7) && keyIntensityDay !== 7
+          ? 7
+          : undefined;
     const lastOutdoorNonKey = [...ridingDays]
       .reverse()
       .find((d) => dayTypes[d] === 'outdoor' && d !== keyIntensityDay);
     const longDay: DayOfWeekIndex | undefined =
+      weekendOutdoorNonKey ??
+      weekendAnyNonKey ??
       lastOutdoorNonKey ??
-      (ridingDays.includes(6) && keyIntensityDay !== 6
-        ? 6
-        : ridingDays.includes(7) && keyIntensityDay !== 7
-          ? 7
-          : [...ridingDays].reverse().find((d) => d !== keyIntensityDay));
+      [...ridingDays].reverse().find((d) => d !== keyIntensityDay);
 
     let recoveryDay: DayOfWeekIndex | undefined;
     if (ridingDays.length >= 5 && longDay !== undefined) {
@@ -1260,9 +1351,19 @@ export function generateCycle(
       }
     }
 
+    const outdoorNonLongCount = ridingDays.filter(
+      (d) =>
+        dayTypes[d] === 'outdoor' &&
+        d !== keyIntensityDay &&
+        d !== longDay &&
+        d !== recoveryDay,
+    ).length;
+
     let secondaryQualityDay: DayOfWeekIndex | undefined;
     if (
-      (profile.rideMode !== 'hybrid' || effectiveCycleType === 'time_crunched_8w') &&
+      (profile.rideMode !== 'hybrid' ||
+        outdoorNonLongCount === 0 ||
+        effectiveCycleType === 'time_crunched_8w') &&
       ridingDays.length >= 3 &&
       profile.deloadCadence === '3:1' &&
       (profile.baselineVolume !== 'low' || effectiveCycleType === 'time_crunched_8w') &&
@@ -1300,7 +1401,11 @@ export function generateCycle(
         role = 'long_outdoor';
       } else if (d === recoveryDay) {
         role = 'recovery';
-      } else if (dtype === 'outdoor' && profile.rideMode === 'hybrid') {
+      } else if (
+        dtype === 'outdoor' &&
+        profile.rideMode === 'hybrid' &&
+        (keyIntensityDay === undefined || circularDayDistance(d, keyIntensityDay) >= 2)
+      ) {
         role = 'tempo_outdoor';
       } else if (d === secondaryQualityDay) {
         role = dtype === 'outdoor' ? 'tempo_outdoor' : 'secondary_indoor';

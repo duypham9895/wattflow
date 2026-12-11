@@ -135,6 +135,7 @@ export interface TrainingPrefs {
   includeStrength: boolean;
   dismissedTwoToOneUntil: string | null;
   neatLevel: NeatLevel;
+  hybridOutdoorDays: DayOfWeekIndex[] | null;
 }
 
 export const DEFAULT_TRAINING_PREFS: TrainingPrefs = {
@@ -153,6 +154,7 @@ export const DEFAULT_TRAINING_PREFS: TrainingPrefs = {
   includeStrength: false,
   dismissedTwoToOneUntil: null,
   neatLevel: 'sedentary',
+  hybridOutdoorDays: null,
 };
 
 const VALID_FTP_PROTOCOLS: FtpTestProtocol[] = ['ramp', 'coggan_20m', 'kolie_moore'];
@@ -233,6 +235,18 @@ export function parseTrainingPrefs(
     neatLevel: VALID_NEATS.includes(obj.neatLevel as NeatLevel)
       ? (obj.neatLevel as NeatLevel)
       : fallback.neatLevel,
+    hybridOutdoorDays:
+      obj.hybridOutdoorDays === null
+        ? null
+        : Array.isArray(obj.hybridOutdoorDays)
+          ? (Array.from(
+              new Set(
+                obj.hybridOutdoorDays.filter((d): d is DayOfWeekIndex =>
+                  [1, 2, 3, 4, 5, 6, 7].includes(d as DayOfWeekIndex),
+                ),
+              ),
+            ).sort((a, b) => a - b) as DayOfWeekIndex[])
+          : fallback.hybridOutdoorDays,
   };
 }
 
@@ -253,6 +267,7 @@ export function serializeTrainingPrefs(profile: UserProfile): TrainingPrefs {
     includeStrength: profile.includeStrength,
     dismissedTwoToOneUntil: profile.dismissedTwoToOneUntil,
     neatLevel: profile.neatLevel,
+    hybridOutdoorDays: profile.hybridOutdoorDays ?? null,
   };
 }
 

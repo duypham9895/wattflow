@@ -25,7 +25,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { getIdealWeightAtDate } from '../data/cycleGenerator';
+import {
+  computeHybridSplitSummary,
+  getIdealWeightAtDate,
+} from '../data/cycleGenerator';
 import { TOKENS } from '../design/tokens';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
@@ -509,11 +512,30 @@ export function ProgressTab({
     const cur = data.profile.weeklyDays;
     if (cur.includes(d)) {
       if (cur.length <= 3) return;
-      updateProfile({ weeklyDays: cur.filter((x) => x !== d) });
+      const nextDays = cur.filter((x) => x !== d);
+      updateProfile({
+        weeklyDays: nextDays,
+        ...(Array.isArray(data.profile.hybridOutdoorDays)
+          ? { hybridOutdoorDays: data.profile.hybridOutdoorDays.filter((x) => x !== d) }
+          : {}),
+      });
     } else {
       if (cur.length >= 6) return;
       updateProfile({ weeklyDays: [...cur, d].sort((a, b) => a - b) });
     }
+  };
+
+  const hybridSummary = computeHybridSplitSummary(
+    data.profile.weeklyDays,
+    data.profile.hybridOutdoorDays,
+    data.profile.clusterHybrid,
+  );
+
+  const toggleHybridOutdoorDay = (d: DayOfWeekIndex) => {
+    const next = hybridSummary.resolvedOutdoorDays.includes(d)
+      ? hybridSummary.resolvedOutdoorDays.filter((x) => x !== d)
+      : [...hybridSummary.resolvedOutdoorDays, d].sort((a, b) => a - b);
+    updateProfile({ hybridOutdoorDays: next });
   };
 
   const sortedWeights = [...data.weightHistory].sort((a, b) =>
@@ -1886,6 +1908,102 @@ export function ProgressTab({
           </div>
         </div>
 
+        {data.profile.rideMode === 'hybrid' && (
+          <div
+            data-testid="hybrid-outdoor-picker"
+            className="space-y-3 border-t border-[var(--rule)] pt-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                {t.progress.hybridOutdoorDaysLabel}
+              </span>
+              <span
+                data-testid="hybrid-split-summary"
+                className="tabular-nums text-[13px] font-bold text-[var(--accent-volt)]"
+              >
+                {t.progress.hybridSplitSummary
+                  .replace('{in}', String(hybridSummary.indoorCount))
+                  .replace('{out}', String(hybridSummary.outdoorCount))
+                  .replace('{pct}', String(hybridSummary.indoorPct))}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                data-testid="preset-mostly-indoor"
+                aria-pressed={hybridSummary.isMostlyIndoorPreset}
+                onClick={() => updateProfile({ hybridOutdoorDays: null })}
+                className={`wf-btn min-h-[44px] rounded-xl border px-2.5 py-2 text-[13px] font-bold leading-snug ${
+                  hybridSummary.isMostlyIndoorPreset
+                    ? 'border-[var(--accent-volt)] bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                    : 'border-transparent bg-[var(--bg-elevated)] text-[var(--text-secondary)] wf-hover-surface'
+                }`}
+              >
+                {t.progress.hybridPresetMostlyIndoor}
+              </button>
+              <button
+                type="button"
+                data-testid="preset-balanced-hybrid"
+                aria-pressed={hybridSummary.isBalancedPreset}
+                onClick={() =>
+                  updateProfile({ hybridOutdoorDays: hybridSummary.balancedDays })
+                }
+                className={`wf-btn min-h-[44px] rounded-xl border px-2.5 py-2 text-[13px] font-bold leading-snug ${
+                  hybridSummary.isBalancedPreset
+                    ? 'border-[var(--accent-volt)] bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                    : 'border-transparent bg-[var(--bg-elevated)] text-[var(--text-secondary)] wf-hover-surface'
+                }`}
+              >
+                {t.progress.hybridPresetBalanced}
+              </button>
+            </div>
+
+            <div className="-mx-1 flex gap-1.5 overflow-x-auto no-scrollbar px-1 py-0.5 scroll-px-1 snap-x snap-proximity">
+              {hybridSummary.sortedWeeklyDays.map((d) => {
+                const isOut = hybridSummary.resolvedOutdoorDays.includes(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    data-testid={`hybrid-day-${d}`}
+                    aria-pressed={isOut}
+                    onClick={() => toggleHybridOutdoorDay(d)}
+                    className={`wf-btn snap-start flex min-h-[48px] min-w-[52px] flex-1 flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-center ${
+                      isOut
+                        ? 'border-[var(--outdoor)] bg-[var(--outdoor-bg)] text-[var(--outdoor-text)]'
+                        : 'border-transparent bg-[var(--indoor-bg)] text-[var(--indoor-text)] wf-hover-surface'
+                    }`}
+                  >
+                    <span className="text-[13px] font-bold leading-tight">
+                      {t.weekdaysShort[d]}
+                    </span>
+                    <span className="text-[13px] font-semibold leading-tight">
+                      {isOut ? t.progress.hybridDayOutShort : t.progress.hybridDayInShort}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">
+              {t.progress.hybridOutdoorDaysHint}
+            </p>
+
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 border-t border-[var(--rule)] pt-3">
+              <input
+                type="checkbox"
+                checked={data.profile.clusterHybrid}
+                onChange={(e) => updateProfile({ clusterHybrid: e.target.checked })}
+                className="h-5 w-5 shrink-0"
+              />
+              <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                {t.progress.clusterHybridLabel}
+              </span>
+            </label>
+          </div>
+        )}
+
         <label className="flex min-h-[44px] cursor-pointer items-start gap-3 border-t border-[var(--rule)] py-3">
           <input
             id="st-reverse-periodization"
@@ -1926,20 +2044,6 @@ export function ProgressTab({
           <p className="border-l-2 border-[var(--amber)] pl-3 py-0.5 text-[13px] leading-relaxed text-[var(--amber-text)]">
             {t.progress.mastersHint}
           </p>
-        )}
-
-        {data.profile.rideMode === 'hybrid' && (
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 border-y border-[var(--rule)] py-3">
-            <input
-              type="checkbox"
-              checked={data.profile.clusterHybrid}
-              onChange={(e) => updateProfile({ clusterHybrid: e.target.checked })}
-              className="h-5 w-5 shrink-0"
-            />
-            <span className="text-[13px] font-medium text-[var(--text-primary)]">
-              {t.progress.clusterHybridLabel}
-            </span>
-          </label>
         )}
 
         <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">

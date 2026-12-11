@@ -11,16 +11,16 @@ interface NewCycleModalProps {
 }
 
 const CYCLE_LIST: CycleType[] = [
+  'base_cut_16w',
   'endurance_build_12w',
+  'cut_12w',
+  'cut_8w',
   'performance_12w',
   'time_crunched_8w',
   'climbing_8w',
   'group_ride_8w',
   'return_to_ride_4w',
   'maintenance_4w',
-  'cut_8w',
-  'cut_12w',
-  'base_cut_16w',
 ];
 
 export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
@@ -46,7 +46,7 @@ export function NewCycleModal({ dialogRef }: NewCycleModalProps) {
       : todayIso;
   const runningTitle = lang === 'vi' ? runningCycle.nameVi : runningCycle.nameEn;
 
-  const [type, setType] = useState<CycleType>('endurance_build_12w');
+  const [type, setType] = useState<CycleType>('base_cut_16w');
   const [customName, setCustomName] = useState('');
   const [targetWeight, setTargetWeight] = useState(
     String(Math.max(45, Number((currentWeightKg - 4).toFixed(1)))),

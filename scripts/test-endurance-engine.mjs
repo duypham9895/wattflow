@@ -997,7 +997,126 @@ MINUTES WATTS
   assert.equal(tueMw?.importedSource, 'wattflow_library');
   assert.equal(tueMw?.customTitle, pickedSample.titleVi);
 
-  console.log('test-endurance-engine PASS (Zones, Blocks, ZWO/ERG, Library 72, MyWhoosh Sync, NP/TRIMP/Pw:HR, FIT/TCX/GPX, Diagnostics, Strava TTL, D08 Boer FFM RED-S verified)');
+  // 11. Mostly-Indoor Hybrid Outdoor-Day Customization, Secondary Indoor Quality & Circular Wheel-Swap
+  {
+    const mostlyIndoorProfile = {
+      ...mod.DEFAULT_USER_PROFILE,
+      rideMode: 'hybrid',
+      clusterHybrid: true,
+      weeklyDays: [1, 2, 4, 6, 7],
+      hybridOutdoorDays: null,
+    };
+    assert.deepEqual(mod.resolveHybridOutdoorDays(mostlyIndoorProfile), [6]);
+    assert.deepEqual(mod.getDefaultMostlyIndoorOutdoorDays([1, 3, 5, 7]), [7]);
+    assert.deepEqual(mod.getDefaultMostlyIndoorOutdoorDays([1, 2, 3, 4, 5]), [5]);
+
+    const miCycle = mod.createCycleRecord({
+      id: 'mi-base-cut',
+      type: 'base_cut_16w',
+      startDate: '2026-12-07',
+      startWeightKg: 80,
+      targetWeightKg: 74,
+    });
+    const miWeeks = mod.generateCycle(mostlyIndoorProfile, miCycle, '2026-12-07');
+    const miW2 = miWeeks[1].days;
+    assert.equal(miW2.find((d) => d.dayOfWeek === 1)?.type, 'indoor');
+    assert.equal(miW2.find((d) => d.dayOfWeek === 1)?.archetype, 'sweet_spot');
+    assert.equal(miW2.find((d) => d.dayOfWeek === 2)?.type, 'indoor');
+    assert.equal(miW2.find((d) => d.dayOfWeek === 2)?.archetype, 'endurance_tue');
+    assert.equal(miW2.find((d) => d.dayOfWeek === 4)?.type, 'indoor');
+    assert.equal(
+      miW2.find((d) => d.dayOfWeek === 4)?.archetype,
+      'sweet_spot',
+      'Midweek indoor Thu must upgrade to second quality session when only 1 weekend ride is outdoor',
+    );
+    assert.equal(miW2.find((d) => d.dayOfWeek === 5)?.type, 'rest');
+    assert.equal(miW2.find((d) => d.dayOfWeek === 5)?.wheelSwapBanner, 'dismount');
+    assert.equal(miW2.find((d) => d.dayOfWeek === 6)?.type, 'outdoor');
+    assert.equal(miW2.find((d) => d.dayOfWeek === 6)?.archetype, 'outdoor_sat_long');
+    assert.equal(miW2.find((d) => d.dayOfWeek === 7)?.type, 'indoor');
+    assert.equal(miW2.find((d) => d.dayOfWeek === 7)?.archetype, 'recovery_sun');
+    assert.equal(miW2.find((d) => d.dayOfWeek === 7)?.wheelSwapBanner, 'mount');
+
+    // Custom Sunday-only outdoor -> Sat dismount, Mon mount
+    const sunOnlyWeeks = mod.generateCycle(
+      { ...mostlyIndoorProfile, hybridOutdoorDays: [7] },
+      miCycle,
+      '2026-12-07',
+    );
+    const sunW2 = sunOnlyWeeks[1].days;
+    assert.equal(sunW2.find((d) => d.dayOfWeek === 7)?.type, 'outdoor');
+    assert.equal(sunW2.find((d) => d.dayOfWeek === 6)?.type, 'indoor');
+    assert.equal(sunW2.find((d) => d.dayOfWeek === 6)?.wheelSwapBanner, 'dismount');
+    assert.equal(sunW2.find((d) => d.dayOfWeek === 1)?.wheelSwapBanner, 'mount');
+
+    // Custom 0 outdoor days inside hybrid -> 5 indoor, 0 banners, Thu secondary sweet_spot
+    const zeroOutWeeks = mod.generateCycle(
+      { ...mostlyIndoorProfile, hybridOutdoorDays: [] },
+      miCycle,
+      '2026-12-07',
+    );
+    const zeroW2 = zeroOutWeeks[1].days;
+    assert.equal(zeroW2.filter((d) => d.type === 'outdoor').length, 0);
+    assert.equal(zeroW2.filter((d) => d.type === 'indoor').length, 5);
+    assert.equal(zeroW2.filter((d) => d.wheelSwapBanner !== null).length, 0);
+    assert.equal(zeroW2.find((d) => d.dayOfWeek === 4)?.archetype, 'sweet_spot');
+
+    // Balanced preset [4, 6] -> Thu outdoor tempo, Sat outdoor long, Wed dismount, Sun mount
+    const balWeeks = mod.generateCycle(
+      { ...mostlyIndoorProfile, hybridOutdoorDays: [4, 6] },
+      miCycle,
+      '2026-12-07',
+    );
+    const balW2 = balWeeks[1].days;
+    assert.equal(balW2.find((d) => d.dayOfWeek === 4)?.type, 'outdoor');
+    assert.equal(balW2.find((d) => d.dayOfWeek === 4)?.archetype, 'outdoor_thu_tempo');
+    assert.equal(balW2.find((d) => d.dayOfWeek === 6)?.type, 'outdoor');
+    assert.equal(balW2.find((d) => d.dayOfWeek === 6)?.archetype, 'outdoor_sat_long');
+    assert.equal(balW2.find((d) => d.dayOfWeek === 3)?.wheelSwapBanner, 'dismount');
+    assert.equal(balW2.find((d) => d.dayOfWeek === 7)?.wheelSwapBanner, 'mount');
+
+    // TrainingPrefs serialization/parsing round-trip + invalid day filtering
+    assert.equal(mod.parseTrainingPrefs({ hybridOutdoorDays: null }).hybridOutdoorDays, null);
+    assert.deepEqual(mod.parseTrainingPrefs({ hybridOutdoorDays: [] }).hybridOutdoorDays, []);
+    assert.deepEqual(
+      mod.parseTrainingPrefs({ hybridOutdoorDays: [6, 4, 6, 99, 0, true, '5'] }).hybridOutdoorDays,
+      [4, 6],
+    );
+    const serNull = mod.serializeTrainingPrefs({ ...mostlyIndoorProfile, hybridOutdoorDays: null });
+    assert.equal(serNull.hybridOutdoorDays, null);
+    const serCustom = mod.serializeTrainingPrefs({ ...mostlyIndoorProfile, hybridOutdoorDays: [6] });
+    assert.deepEqual(serCustom.hybridOutdoorDays, [6]);
+
+    // Balanced preset consistently picks 2 distinct outdoor days even when <2 days lie in {4,5,6}
+    assert.deepEqual(mod.getBalancedHybridOutdoorDays([1, 2, 3, 6, 7], true), [6, 7]);
+    assert.deepEqual(mod.getBalancedHybridOutdoorDays([1, 2, 4, 7], true), [4, 7]);
+    assert.deepEqual(mod.getBalancedHybridOutdoorDays([1, 2, 4, 5, 6], false), [5, 6]);
+
+    // Weekday-only outdoor [4] preserves Sat long indoor Z2 and prevents back-to-back Tue tempo
+    const weekdayOnlyWeeks = mod.generateCycle(
+      { ...mostlyIndoorProfile, hybridOutdoorDays: [4] },
+      miCycle,
+      '2026-12-07',
+    );
+    const wkOnlyW2 = weekdayOnlyWeeks[1].days;
+    assert.equal(wkOnlyW2.find((d) => d.dayOfWeek === 4)?.type, 'outdoor');
+    assert.equal(wkOnlyW2.find((d) => d.dayOfWeek === 4)?.archetype, 'outdoor_thu_tempo');
+    assert.equal(wkOnlyW2.find((d) => d.dayOfWeek === 6)?.type, 'indoor');
+    assert.equal(wkOnlyW2.find((d) => d.dayOfWeek === 6)?.durationMin, 95);
+
+    const adjOutWeeks = mod.generateCycle(
+      { ...mostlyIndoorProfile, hybridOutdoorDays: [2, 6] },
+      miCycle,
+      '2026-12-07',
+    );
+    assert.equal(
+      adjOutWeeks[1].days.find((d) => d.dayOfWeek === 2)?.archetype,
+      'outdoor_endurance',
+      'Outdoor day immediately following Mon key intensity must stay easy Z2 endurance',
+    );
+  }
+
+  console.log('test-endurance-engine PASS (Zones, Blocks, ZWO/ERG, Library 72, MyWhoosh Sync, NP/TRIMP/Pw:HR, FIT/TCX/GPX, Diagnostics, Strava TTL, D08 Boer FFM RED-S, Mostly-Indoor Hybrid verified)');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

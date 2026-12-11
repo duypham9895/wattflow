@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { computeHybridSplitSummary } from '../data/cycleGenerator';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useWattFlow } from '../store/useWattFlowStore';
 import type {
@@ -21,15 +22,15 @@ import {
 import { Header } from './Header';
 
 const CYCLE_ORDER: CycleType[] = [
+  'base_cut_16w',
   'endurance_build_12w',
+  'cut_12w',
+  'cut_8w',
   'performance_12w',
   'time_crunched_8w',
   'climbing_8w',
   'group_ride_8w',
   'return_to_ride_4w',
-  'base_cut_16w',
-  'cut_8w',
-  'cut_12w',
   'maintenance_4w',
 ];
 
@@ -58,12 +59,13 @@ export function OnboardingWizard() {
   const [baselineVolume, setBaselineVolume] = useState<BaselineVolume>('moderate');
   const [rideMode, setRideMode] = useState<RideMode>('hybrid');
   const [clusterHybrid, setClusterHybrid] = useState(true);
+  const [hybridOutdoorDays, setHybridOutdoorDays] = useState<DayOfWeekIndex[] | null>(null);
   const [indoorApp, setIndoorApp] = useState<IndoorApp>('MyWhoosh');
   const [planSource, setPlanSource] = useState<PlanSource>('wattflow');
   const [sensorTier, setSensorTier] = useState<SensorTier>('hr');
 
   // Step 3: Season & Start Date
-  const [cycleType, setCycleType] = useState<CycleType>('endurance_build_12w');
+  const [cycleType, setCycleType] = useState<CycleType>('base_cut_16w');
   const [startDate, setStartDate] = useState(() => getUpcomingMondayIso(getTodayVN()));
 
   useEffect(() => {
@@ -73,14 +75,29 @@ export function OnboardingWizard() {
   const minLabel = lang === 'vi' ? 'phút' : 'min';
 
   const toggleDay = (d: DayOfWeekIndex) => {
-    setWeeklyDays((prev) => {
-      if (prev.includes(d)) {
-        if (prev.length <= 3) return prev;
-        return prev.filter((x) => x !== d);
-      }
-      if (prev.length >= 6) return prev;
-      return [...prev, d].sort((a, b) => a - b);
-    });
+    if (weeklyDays.includes(d)) {
+      if (weeklyDays.length <= 3) return;
+      setWeeklyDays(weeklyDays.filter((x) => x !== d));
+      setHybridOutdoorDays((outPrev) =>
+        Array.isArray(outPrev) ? outPrev.filter((x) => x !== d) : outPrev,
+      );
+    } else {
+      if (weeklyDays.length >= 6) return;
+      setWeeklyDays([...weeklyDays, d].sort((a, b) => a - b));
+    }
+  };
+
+  const hybridSummary = computeHybridSplitSummary(
+    weeklyDays,
+    hybridOutdoorDays,
+    clusterHybrid,
+  );
+
+  const toggleHybridOutdoorDay = (d: DayOfWeekIndex) => {
+    const next = hybridSummary.resolvedOutdoorDays.includes(d)
+      ? hybridSummary.resolvedOutdoorDays.filter((x) => x !== d)
+      : [...hybridSummary.resolvedOutdoorDays, d].sort((a, b) => a - b);
+    setHybridOutdoorDays(next);
   };
 
   const handleFinish = async () => {
@@ -105,6 +122,7 @@ export function OnboardingWizard() {
         deloadCadence: age >= 40 ? '2:1' : '3:1',
         rideMode,
         clusterHybrid,
+        hybridOutdoorDays,
         indoorApp,
         planSource,
         sensorTier,
@@ -378,22 +396,104 @@ export function OnboardingWizard() {
             </div>
 
             {rideMode === 'hybrid' && (
-              <label className="flex min-h-[44px] cursor-pointer items-start gap-3 border-y border-[var(--rule)] py-3">
-                <input
-                  type="checkbox"
-                  checked={clusterHybrid}
-                  onChange={(e) => setClusterHybrid(e.target.checked)}
-                  className="mt-0.5 h-5 w-5 shrink-0"
-                />
-                <div className="min-w-0">
-                  <span className="block text-sm font-semibold text-[var(--text-primary)]">
-                    {t.onboarding.clusterLabel}
-                  </span>
-                  <span className="block text-[13px] text-[var(--text-secondary)]">
-                    {t.onboarding.clusterHint}
-                  </span>
+              <div className="space-y-3 border-y border-[var(--rule)] py-3">
+                <div
+                  data-testid="hybrid-outdoor-picker"
+                  className="space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                      {t.progress.hybridOutdoorDaysLabel}
+                    </span>
+                    <span
+                      data-testid="hybrid-split-summary"
+                      className="tabular-nums text-[13px] font-bold text-[var(--accent-volt)]"
+                    >
+                      {t.progress.hybridSplitSummary
+                        .replace('{in}', String(hybridSummary.indoorCount))
+                        .replace('{out}', String(hybridSummary.outdoorCount))
+                        .replace('{pct}', String(hybridSummary.indoorPct))}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-testid="preset-mostly-indoor"
+                      aria-pressed={hybridSummary.isMostlyIndoorPreset}
+                      onClick={() => setHybridOutdoorDays(null)}
+                      className={`wf-btn min-h-[44px] rounded-xl border px-2.5 py-2 text-[13px] font-bold leading-snug ${
+                        hybridSummary.isMostlyIndoorPreset
+                          ? 'border-[var(--accent-volt)] bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                          : 'border-transparent bg-[var(--bg-elevated)] text-[var(--text-secondary)] wf-hover-surface'
+                      }`}
+                    >
+                      {t.progress.hybridPresetMostlyIndoor}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="preset-balanced-hybrid"
+                      aria-pressed={hybridSummary.isBalancedPreset}
+                      onClick={() => setHybridOutdoorDays(hybridSummary.balancedDays)}
+                      className={`wf-btn min-h-[44px] rounded-xl border px-2.5 py-2 text-[13px] font-bold leading-snug ${
+                        hybridSummary.isBalancedPreset
+                          ? 'border-[var(--accent-volt)] bg-[var(--accent-volt)] text-[var(--accent-volt-ink)]'
+                          : 'border-transparent bg-[var(--bg-elevated)] text-[var(--text-secondary)] wf-hover-surface'
+                      }`}
+                    >
+                      {t.progress.hybridPresetBalanced}
+                    </button>
+                  </div>
+
+                  <div className="-mx-1 flex gap-1.5 overflow-x-auto no-scrollbar px-1 py-0.5 scroll-px-1 snap-x snap-proximity">
+                    {hybridSummary.sortedWeeklyDays.map((d) => {
+                      const isOut = hybridSummary.resolvedOutdoorDays.includes(d);
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          data-testid={`hybrid-day-${d}`}
+                          aria-pressed={isOut}
+                          onClick={() => toggleHybridOutdoorDay(d)}
+                          className={`wf-btn snap-start flex min-h-[48px] min-w-[52px] flex-1 flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-center ${
+                            isOut
+                              ? 'border-[var(--outdoor)] bg-[var(--outdoor-bg)] text-[var(--outdoor-text)]'
+                              : 'border-transparent bg-[var(--indoor-bg)] text-[var(--indoor-text)] wf-hover-surface'
+                          }`}
+                        >
+                          <span className="text-[13px] font-bold leading-tight">
+                            {t.weekdaysShort[d]}
+                          </span>
+                          <span className="text-[13px] font-semibold leading-tight">
+                            {isOut ? t.progress.hybridDayOutShort : t.progress.hybridDayInShort}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">
+                    {t.progress.hybridOutdoorDaysHint}
+                  </p>
                 </div>
-              </label>
+
+                <label className="flex min-h-[44px] cursor-pointer items-start gap-3 border-t border-[var(--rule)] pt-3">
+                  <input
+                    type="checkbox"
+                    checked={clusterHybrid}
+                    onChange={(e) => setClusterHybrid(e.target.checked)}
+                    className="mt-0.5 h-5 w-5 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <span className="block text-sm font-semibold text-[var(--text-primary)]">
+                      {t.onboarding.clusterLabel}
+                    </span>
+                    <span className="block text-[13px] text-[var(--text-secondary)]">
+                      {t.onboarding.clusterHint}
+                    </span>
+                  </div>
+                </label>
+              </div>
             )}
 
             {rideMode !== 'outdoor' && (

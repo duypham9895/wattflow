@@ -458,6 +458,13 @@ export interface TranslationSchema {
     heightLabel: string;
     rideModeLabel: string;
     clusterHybridLabel: string;
+    hybridOutdoorDaysLabel: string;
+    hybridSplitSummary: string;
+    hybridPresetMostlyIndoor: string;
+    hybridPresetBalanced: string;
+    hybridDayInShort: string;
+    hybridDayOutShort: string;
+    hybridOutdoorDaysHint: string;
     indoorAppLabel: string;
     planSourceLabel: string;
     sensorTierLabel: string;
@@ -751,7 +758,7 @@ export const vi: TranslationSchema = {
     },
     hybrid: {
       title: 'Kết hợp Indoor + Outdoor',
-      desc: 'Trong tuần tập máy gọn nhẹ, cuối tuần đạp đường dài ngoài trời.',
+      desc: 'Mặc định chủ yếu Indoor (1 buổi Outdoor cuối tuần), chạm chọn ngày ngoài trời tuỳ ý.',
     },
   },
   indoorApps: {
@@ -871,8 +878,8 @@ export const vi: TranslationSchema = {
     weekendCapLabel: 'Thời lượng cuối tuần',
     baselineVolumeLabel: 'Tải đạp hiện tại (4 tuần qua)',
     rideModeLabel: 'Hình thức tập',
-    clusterLabel: 'Gom cụm ngày Indoor liền nhau & Outdoor liền nhau',
-    clusterHint: 'Giảm số lần tháo lắp bánh sau khi dùng chung 1 xe cho Smart Trainer.',
+    clusterLabel: 'Nhắc tháo lắp bánh sau khi đổi Indoor / Outdoor',
+    clusterHint: 'Tự báo ngày tháo xe khỏi Smart Trainer và lắp lại khi bạn dùng chung 1 xe.',
     indoorAppLabel: 'Ứng dụng tập Indoor',
     planSourceLabel: 'Nguồn giáo án ưu tiên',
     sensorTierLabel: 'Cảm biến đang có',
@@ -1518,7 +1525,15 @@ export const vi: TranslationSchema = {
     birthYearLabel: 'Năm sinh',
     heightLabel: 'Chiều cao (cm)',
     rideModeLabel: 'Hình thức tập',
-    clusterHybridLabel: 'Gom cụm Indoor / Outdoor',
+    clusterHybridLabel: 'Nhắc tháo lắp bánh sau (chung 1 xe)',
+    hybridOutdoorDaysLabel: 'Ngày đạp ngoài trời (Outdoor)',
+    hybridSplitSummary: '{in} Indoor · {out} Outdoor ({pct}% trong nhà)',
+    hybridPresetMostlyIndoor: 'Chủ yếu Indoor (1 buổi ngoài)',
+    hybridPresetBalanced: 'Cân bằng (2 buổi ngoài)',
+    hybridDayInShort: 'In',
+    hybridDayOutShort: 'Out',
+    hybridOutdoorDaysHint:
+      'Chạm từng ngày để đổi Indoor hoặc Outdoor. Khi có 0 hoặc 1 buổi ngoài trời, buổi Indoor giữa tuần tự nâng lên bài chất lượng thứ 2.',
     indoorAppLabel: 'App Indoor',
     planSourceLabel: 'Nguồn giáo án',
     sensorTierLabel: 'Cảm biến',
