@@ -642,6 +642,23 @@ try {
       `Polarized key workout must target Z4/Z5, got ${polKey.archetype}`,
     );
 
+    // Explicit Balanced hybrid [4, 6] under Polarized MUST still strip outdoor_thu_tempo -> outdoor_endurance
+    const polBalancedWeeks = mod.generateCycle(
+      { ...polProfile, hybridOutdoorDays: [4, 6] },
+      endCycle,
+      '2026-12-07',
+    );
+    const w2PolBal = polBalancedWeeks[1];
+    assert.equal(
+      w2PolBal.days.some((d) => d.archetype === 'outdoor_thu_tempo'),
+      false,
+      'Balanced Polarized TID must also strip grey-zone outdoor_thu_tempo',
+    );
+    assert.equal(
+      w2PolBal.days.find((d) => d.dayOfWeek === 4)?.archetype,
+      'outdoor_endurance',
+    );
+
     // 38% Tempo/Sweet Spot mid-zone volume in last 28d -> flagged under Polarized, OK under Sweet Spot Base
     const midZoneActs = [];
     for (let d = 0; d < 28; d += 2) {
@@ -942,7 +959,117 @@ try {
     assert.ok(icsText.includes('Rønnestad'), 'Calendar .ics export must include scheduled Rønnestad Strength sessions');
   }
 
-  console.log('test-user-scenarios PASS (S1–S10 verified across Fueling, Heat, TID, Seasons, Adaptive 2:1 & Strength)');
+  // Scenario S11: Mostly-Indoor Fitness + Weight Cut (4 Indoor + 1 Outdoor, 2 Quality Sessions, Periodized Deficit Protection)
+  {
+    const miCutProfile = {
+      ...mod.DEFAULT_USER_PROFILE,
+      gender: 'male',
+      heightCm: 175,
+      birthYear: 1995,
+      rideMode: 'hybrid',
+      clusterHybrid: true,
+      weeklyDays: [1, 2, 4, 6, 7],
+      hybridOutdoorDays: null,
+      weekdayCapMin: 60,
+      weekendCapMin: 120,
+      baselineVolume: 'moderate',
+      tidModel: 'auto',
+      neatLevel: 'sedentary',
+    };
+    const miCutCycle = mod.createCycleRecord({
+      id: 's11-mostly-indoor-cut',
+      type: 'base_cut_16w',
+      startDate: '2026-12-07',
+      startWeightKg: 82,
+      targetWeightKg: 75,
+    });
+    const miWeeks = mod.generateCycle(miCutProfile, miCutCycle, '2026-12-07');
+    const w2Days = miWeeks[1].days;
+
+    assert.equal(w2Days.filter((d) => d.type === 'indoor').length, 4);
+    assert.equal(w2Days.filter((d) => d.type === 'outdoor').length, 1);
+
+    const mon = w2Days.find((d) => d.dayOfWeek === 1);
+    const tue = w2Days.find((d) => d.dayOfWeek === 2);
+    const wed = w2Days.find((d) => d.dayOfWeek === 3);
+    const thu = w2Days.find((d) => d.dayOfWeek === 4);
+    const fri = w2Days.find((d) => d.dayOfWeek === 5);
+    const sat = w2Days.find((d) => d.dayOfWeek === 6);
+    const sun = w2Days.find((d) => d.dayOfWeek === 7);
+
+    assert.equal(mod.classifyDayFuelingTier(mon), 'key_intensity');
+    assert.equal(mod.classifyDayFuelingTier(thu), 'key_intensity');
+    assert.equal(mod.classifyDayFuelingTier(sat), 'long_ride');
+    assert.equal(mod.classifyDayFuelingTier(tue), 'easy_z2');
+    assert.equal(mod.classifyDayFuelingTier(sun), 'easy_z2');
+    assert.equal(mod.classifyDayFuelingTier(wed), 'rest');
+    assert.equal(mod.classifyDayFuelingTier(fri), 'rest');
+
+    const weeklyRideMinutes = w2Days
+      .filter((d) => d.type !== 'rest')
+      .reduce((s, d) => s + d.durationMin, 0);
+    const nut = mod.calcNutrition({
+      weightKg: 82,
+      heightCm: 175,
+      birthYear: 1995,
+      gender: 'male',
+      cycleType: 'base_cut_16w',
+      targetWeightKg: 75,
+      totalWeeks: 16,
+      startWeightKg: 82,
+      neatLevel: 'sedentary',
+      weeklyRideMinutes,
+      ftpWatts: 220,
+      referenceWeekDays: w2Days,
+    });
+    assert.ok(nut.deltaCalories < 0, 'Weight-cut cycle must prescribe a calorie deficit');
+
+    const restFuel = mod.calcDayFueling({
+      nutrition: nut,
+      weightKg: 82,
+      heightCm: 175,
+      gender: 'male',
+      tier: 'rest',
+      rideKcal: 0,
+      isCut: true,
+    });
+    const thuFuel = mod.calcDayFueling({
+      nutrition: nut,
+      weightKg: 82,
+      heightCm: 175,
+      gender: 'male',
+      tier: 'key_intensity',
+      rideKcal: mod.estimateDayRideKcal({
+        durationMin: thu.durationMin,
+        primaryZone: mod.resolvePrimaryPowerZone(thu.powerZones),
+        ftpWatts: 220,
+        weightKg: 82,
+        plannedBlocks: thu.plannedBlocks,
+      }),
+      isCut: true,
+    });
+    const satFuel = mod.calcDayFueling({
+      nutrition: nut,
+      weightKg: 82,
+      heightCm: 175,
+      gender: 'male',
+      tier: 'long_ride',
+      rideKcal: mod.estimateDayRideKcal({
+        durationMin: sat.durationMin,
+        primaryZone: mod.resolvePrimaryPowerZone(sat.powerZones),
+        ftpWatts: 220,
+        weightKg: 82,
+        plannedBlocks: sat.plannedBlocks,
+      }),
+      isCut: true,
+    });
+    assert.equal(thuFuel.deficitProtected, true);
+    assert.equal(satFuel.deficitProtected, true);
+    assert.ok(thuFuel.carbsG > restFuel.carbsG, 'Thursday indoor quality day must protect carbs above rest days');
+    assert.ok(satFuel.carbsG >= thuFuel.carbsG, 'Saturday long outdoor ride must carry highest carb fueling');
+  }
+
+  console.log('test-user-scenarios PASS (S1–S11 verified across Fueling, Heat, TID, Seasons, Adaptive 2:1, Strength & Mostly-Indoor Cut)');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

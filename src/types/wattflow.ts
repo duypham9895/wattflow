@@ -178,6 +178,7 @@ export interface UserProfile {
   dismissedTwoToOneUntil: string | null;
   neatLevel: NeatLevel;
   clusterHybrid: boolean;
+  hybridOutdoorDays: DayOfWeekIndex[] | null;
   preferredLang: Language;
   onboarded: boolean;
 }

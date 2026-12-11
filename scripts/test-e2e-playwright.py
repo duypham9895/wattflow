@@ -606,12 +606,78 @@ def run_e2e() -> None:
                     page.locator('nav[aria-label="Điều hướng chính"] button:has-text("Hôm nay")').wait_for()
                     ctx.close()
 
+                # --- E2E-10: Mostly-Indoor Hybrid picker, W2 Thu indoor quality, wheel swap & persistence ---
+                for lang, vp in [("vi", {"width": 390, "height": 844}), ("en", {"width": 1280, "height": 800})]:
+                    ctx = browser.new_context(viewport=vp)
+                    seed = seed_guest_state(lang=lang, cycle_type="base_cut_16w")
+                    add_seed_init_script(ctx, lang, seed)
+                    page = ctx.new_page()
+                    page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+                    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+                    page.goto(f"{BASE_URL}/progress/settings", wait_until="networkidle")
+                    picker = page.locator('[data-testid="hybrid-outdoor-picker"]')
+                    picker.wait_for()
+                    split_txt = page.locator('[data-testid="hybrid-split-summary"]').inner_text()
+                    assert "4 Indoor · 1 Outdoor (80%" in split_txt, f"[{lang}] Expected default 4 Indoor / 1 Outdoor (80%), got {split_txt}"
+                    assert page.locator('[data-testid="hybrid-day-6"]').get_attribute("aria-pressed") == "true"
+                    assert page.locator('[data-testid="hybrid-day-4"]').get_attribute("aria-pressed") == "false"
+                    check_layout_and_targets(page, f"E2E-10 Settings MostlyIndoor {lang} {vp['width']}px")
+
+                    # Week 2 Thu (w2-d4) is Indoor Sweet Spot
+                    page.goto(f"{BASE_URL}/today?day=w2-d4", wait_until="networkidle")
+                    page.locator("article:visible").first.wait_for()
+                    thu_text = page.locator("main").inner_text()
+                    indoor_badge = "TRONG NHÀ · ERG" if lang == "vi" else "INDOOR · ERG"
+                    assert indoor_badge in thu_text, f"[{lang}] Expected Indoor badge on W2 Thu"
+                    assert "Sweet Spot" in thu_text, f"[{lang}] Expected Sweet Spot title on W2 Thu"
+                    check_layout_and_targets(page, f"E2E-10 Today W2 Thu {lang} {vp['width']}px")
+
+                    # Week 2 Fri (w2-d5) carries dismount wheel-swap notice
+                    page.goto(f"{BASE_URL}/today?day=w2-d5", wait_until="networkidle")
+                    page.locator("article:visible").first.wait_for()
+                    fri_text = page.locator("main").inner_text()
+                    dismount_marker = "Tháo xe khỏi trainer" if lang == "vi" else "Remove bike from trainer"
+                    assert dismount_marker in fri_text, f"[{lang}] Expected wheel dismount banner on W2 Fri"
+
+                    # Week 2 Sat (w2-d6) is Outdoor
+                    page.goto(f"{BASE_URL}/today?day=w2-d6", wait_until="networkidle")
+                    page.locator("article:visible").first.wait_for()
+                    sat_text = page.locator("main").inner_text()
+                    outdoor_badge = "NGOÀI TRỜI" if lang == "vi" else "OUTDOOR"
+                    assert outdoor_badge in sat_text, f"[{lang}] Expected Outdoor badge on W2 Sat"
+
+                    # Switch Balanced -> Mostly Indoor -> 0 Outdoor (100% Indoor) & verify persistence across reload
+                    page.goto(f"{BASE_URL}/progress/settings", wait_until="networkidle")
+                    picker.wait_for()
+                    page.locator('[data-testid="preset-balanced-hybrid"]').click()
+                    page.wait_for_timeout(120)
+                    bal_split = page.locator('[data-testid="hybrid-split-summary"]').inner_text()
+                    assert "3 Indoor · 2 Outdoor (60%" in bal_split, f"[{lang}] Expected Balanced 60% indoor, got {bal_split}"
+
+                    page.locator('[data-testid="preset-mostly-indoor"]').click()
+                    page.wait_for_timeout(120)
+                    mi_split = page.locator('[data-testid="hybrid-split-summary"]').inner_text()
+                    assert "4 Indoor · 1 Outdoor (80%" in mi_split, f"[{lang}] Expected Mostly Indoor 80% indoor, got {mi_split}"
+
+                    page.locator('[data-testid="hybrid-day-6"]').click()
+                    page.wait_for_timeout(120)
+                    full_in_split = page.locator('[data-testid="hybrid-split-summary"]').inner_text()
+                    assert "5 Indoor · 0 Outdoor (100%" in full_in_split, f"[{lang}] Expected 5 Indoor / 0 Outdoor (100%), got {full_in_split}"
+
+                    page.reload(wait_until="networkidle")
+                    page.locator('[data-testid="hybrid-outdoor-picker"]').wait_for()
+                    reloaded_split = page.locator('[data-testid="hybrid-split-summary"]').inner_text()
+                    assert "5 Indoor · 0 Outdoor (100%" in reloaded_split, f"[{lang}] Expected persisted 100% indoor after reload, got {reloaded_split}"
+                    check_layout_and_targets(page, f"E2E-10 Settings Reloaded {lang} {vp['width']}px")
+                    ctx.close()
+
             finally:
                 browser.close()
 
             assert len(console_errors) == 0, f"Console errors detected: {console_errors}"
             assert len(page_errors) == 0, f"Page errors detected: {page_errors}"
-            print("test-e2e-playwright PASS (E2E-1..E2E-9 across VI/EN 390px & 1280px verified)")
+            print("test-e2e-playwright PASS (E2E-1..E2E-10 across VI/EN 390px & 1280px verified)")
     finally:
         try:
             os.killpg(os.getpgid(server.pid), signal.SIGTERM)
